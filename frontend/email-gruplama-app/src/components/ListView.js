@@ -4,14 +4,13 @@ import colors from '../constants/colors';
 import ApplicationCard from './ApplicationCard';
 import { COLUMN_ORDER } from '../utils/classify';
 
-// props: { applications: normalize edilmiş başvuru dizisi }
 const SORT_OPTIONS = [
   { key: 'date_desc', label: 'Tarih ↓' },
   { key: 'date_asc', label: 'Tarih ↑' },
   { key: 'position', label: 'Pozisyon' },
 ];
 
-export default function ListView({ applications }) {
+export default function ListView({ applications, onChangeCategory }) {
   const [sortKey, setSortKey] = useState('date_desc');
 
   const sorted = useMemo(() => {
@@ -49,7 +48,13 @@ export default function ListView({ applications }) {
       <FlatList
         data={sorted}
         keyExtractor={(item) => String(item.id)}
-        renderItem={({ item }) => <ApplicationCard item={item} style={styles.card} />}
+        renderItem={({ item }) => (
+          <ApplicationCard
+            item={item}
+            style={styles.card}
+            onChangeCategory={onChangeCategory}
+          />
+        )}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
       />

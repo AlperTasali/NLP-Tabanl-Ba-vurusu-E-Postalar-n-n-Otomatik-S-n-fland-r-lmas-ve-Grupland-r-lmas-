@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import colors from '../constants/colors';
 import { UNCLASSIFIED, formatDate } from '../utils/classify';
 
@@ -14,24 +14,26 @@ const CATEGORY_STYLES = {
 export const getCategoryStyle = (category) =>
   CATEGORY_STYLES[category] || CATEGORY_STYLES[UNCLASSIFIED];
 
-// Güven skoruna göre renk: yüksek yeşil, orta turuncu, düşük kırmızı
 const confidenceColor = (score) => {
   if (score >= 0.8) return colors.success;
   if (score >= 0.5) return '#D97706';
   return colors.error;
 };
 
-// props: { item: { id, aday_adi, tarih, predicted_category, confidence_score, category }, style }
-export default function ApplicationCard({ item, style }) {
+export default function ApplicationCard({ item, style, onChangeCategory }) {
   const catStyle = getCategoryStyle(item.category);
   const hasScore = typeof item.confidence_score === 'number';
   const percent = hasScore ? Math.round(item.confidence_score * 100) : null;
-  const initials = item.aday_adi
+  const initials = (item.aday_adi || '?')
     .split(' ')
     .map((p) => p[0])
     .slice(0, 2)
     .join('')
     .toUpperCase();
+
+  const displayedCategory = item.isManual
+    ? item.category
+    : item.predicted_category || 'Tahmin yok';
 
   return (
     <View style={[styles.card, style]}>
@@ -43,20 +45,46 @@ export default function ApplicationCard({ item, style }) {
           <Text style={styles.name} numberOfLines={1}>{item.aday_adi}</Text>
           <Text style={styles.date}>{formatDate(item.tarih)}</Text>
         </View>
+
+        {onChangeCategory && (
+          <TouchableOpacity
+            style={styles.editBtn}
+            onPress={() => onChangeCategory(item)}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.editBtnText}>Değiştir</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       <View style={styles.badges}>
-        <View style={[styles.badge, { backgroundColor: catStyle.bg }]}>
+        <TouchableOpacity
+          style={[styles.badge, { backgroundColor: catStyle.bg }]}
+          onPress={() => onChangeCategory && onChangeCategory(item)}
+          activeOpacity={0.75}
+          disabled={!onChangeCategory}
+        >
           <Text style={[styles.badgeText, { color: catStyle.fg }]} numberOfLines={1}>
-            {item.predicted_category || 'Tahmin yok'}
+            {displayedCategory}
           </Text>
-        </View>
+        </TouchableOpacity>
 
         {hasScore && (
-          <View style={[styles.badge, { backgroundColor: confidenceColor(item.confidence_score) + '20' }]}>
+          <View
+            style={[
+              styles.badge,
+              { backgroundColor: confidenceColor(item.confidence_score) + '20' },
+            ]}
+          >
             <Text style={[styles.badgeText, { color: confidenceColor(item.confidence_score) }]}>
               %{percent}
             </Text>
+          </View>
+        )}
+
+        {item.isManual && (
+          <View style={styles.manualBadge}>
+            <Text style={styles.manualBadgeText}>Manuel</Text>
           </View>
         )}
       </View>
@@ -90,7 +118,25 @@ const styles = StyleSheet.create({
   headerText: { marginLeft: 10, flex: 1 },
   name: { fontSize: 15, fontWeight: '600', color: colors.text },
   date: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
+  editBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  editBtnText: { fontSize: 11, fontWeight: '600', color: colors.primary },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
   badgeText: { fontSize: 12, fontWeight: '600' },
+  manualBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: '#E0F2FE',
+    borderWidth: 1,
+    borderColor: '#7DD3FC',
+  },
+  manualBadgeText: { fontSize: 11, fontWeight: '700', color: '#0369A1' },
 });

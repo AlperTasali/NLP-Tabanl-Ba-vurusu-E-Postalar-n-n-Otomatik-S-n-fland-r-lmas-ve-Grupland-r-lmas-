@@ -4,8 +4,7 @@ import colors from '../constants/colors';
 import ApplicationCard, { getCategoryStyle } from './ApplicationCard';
 import { COLUMN_ORDER, groupByCategory } from '../utils/classify';
 
-// props: { applications: normalize edilmiş başvuru dizisi }
-export default function KanbanBoard({ applications }) {
+export default function KanbanBoard({ applications, onChangeCategory }) {
   const groups = useMemo(() => groupByCategory(applications), [applications]);
 
   return (
@@ -29,7 +28,13 @@ export default function KanbanBoard({ applications }) {
             <FlatList
               data={items}
               keyExtractor={(item) => String(item.id)}
-              renderItem={({ item }) => <ApplicationCard item={item} style={styles.card} />}
+              renderItem={({ item }) => (
+                <ApplicationCard
+                  item={item}
+                  style={styles.card}
+                  onChangeCategory={onChangeCategory}
+                />
+              )}
               showsVerticalScrollIndicator={false}
               ListEmptyComponent={<Text style={styles.empty}>Bu kategoride başvuru yok</Text>}
               nestedScrollEnabled
