@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import CompanyProfileScreen from '../screens/CompanyProfileScreen';
@@ -37,7 +38,11 @@ export default function MainNavigator() {
   component={ApplicationsScreen}
   options={{ title: 'Başvurular' }}
 />
-
+<Stack.Screen
+  name="ImapSettings"
+  component={ImapSettingsScreen}
+  options={{ title: 'IMAP Ayarları' }}
+/>
     </Stack.Navigator>
   );
 }
