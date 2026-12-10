@@ -53,6 +53,10 @@ class EmailApplicationSerializer(serializers.ModelSerializer):
     """Liste + oluşturma görünümü. Gövde önizlemesi clean_text'ten gelir."""
 
     preview = serializers.SerializerMethodField()
+    has_duplicate = serializers.SerializerMethodField()
+
+    def get_has_duplicate(self, obj):
+        return (getattr(obj, "dup_count", 0) or 0) > 1
 
     class Meta:
         model = EmailApplication
@@ -71,6 +75,8 @@ class EmailApplicationSerializer(serializers.ModelSerializer):
             "confidence_score",
             "extracted_data",
             "attachment_count",
+            "source",
+            "has_duplicate",
             "status",
             "message_id",
             "created_at",
@@ -84,6 +90,8 @@ class EmailApplicationSerializer(serializers.ModelSerializer):
             "confidence_score",
             "extracted_data",
             "attachment_count",
+            "source",
+            "has_duplicate",
             "message_id",
             "created_at",
             "updated_at",
@@ -122,6 +130,10 @@ class EmailApplicationDetailSerializer(serializers.ModelSerializer):
     """Detay görünümü. body_html yalnızca burada döner; arayüz ham HTML render etmez."""
 
     attachments = ApplicationAttachmentSerializer(many=True, read_only=True)
+    has_duplicate = serializers.SerializerMethodField()
+
+    def get_has_duplicate(self, obj):
+        return (getattr(obj, "dup_count", 0) or 0) > 1
 
     class Meta:
         model = EmailApplication
@@ -143,6 +155,8 @@ class EmailApplicationDetailSerializer(serializers.ModelSerializer):
             "extracted_data",
             "attachment_count",
             "attachments",
+            "source",
+            "has_duplicate",
             "status",
             "mailbox",
             "message_id",

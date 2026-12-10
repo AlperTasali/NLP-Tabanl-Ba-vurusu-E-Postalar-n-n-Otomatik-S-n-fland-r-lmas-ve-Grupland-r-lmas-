@@ -37,6 +37,21 @@ _TOKEN_MAP = {
 
 UNCLASSIFIED = ""
 
+# Model kartı (ml-info ucu ve işlem günlüğü sayfası bunu gösterir)
+MODEL_INFO = {
+    "adapter": "Adapter-1",
+    "name": "Kural tabanlı anahtar-kelime sınıflandırıcı",
+    "version": "1.0",
+    "type": "Kural tabanlı (anahtar kelime ağırlıkları)",
+    "description": (
+        "Konu + gövde + CV ek metni, her kategori için tanımlı anahtar "
+        "kelimelerle puanlanır; en yüksek puanlı kategori seçilir, güven "
+        "skoru en iyi kategorinin toplam eşleşmedeki payıdır (tavan %95). "
+        "Eşleşme yoksa başvuru Sınıflandırılmamış kuyruğuna düşer."
+    ),
+    "categories": list(_TOKEN_MAP.keys()),
+}
+
 
 def _normalize(text: str) -> str:
     # Türkçe-duyarlı küçük harf: İ->i, I->ı (aksi halde 'İ'.lower() bozulur)

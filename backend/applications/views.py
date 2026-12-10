@@ -2,7 +2,7 @@ import csv
 import uuid
 from collections import Counter
 
-from django.db.models import Q
+from django.db.models import Count, OuterRef, Subquery, Q
 from django.http import FileResponse, Http404, HttpResponse
 from django.utils import timezone
 from rest_framework import generics, status
@@ -13,13 +13,14 @@ from rest_framework.views import APIView
 
 from mailbox.imap_service import clean_text
 
-from .classifier import classify
+from .classifier import MODEL_INFO, classify
 from .extraction import extract_structured
 from .models import (
     ApplicationAttachment,
     ApplicationNote,
     EmailApplication,
     PredictionHistory,
+    ProcessingEvent,
 )
 from .serializers import (
     ApplicationNoteSerializer,
@@ -45,7 +46,55 @@ def _company_queryset(request):
     company_id = getattr(request.user, "company_id", None)
     if company_id is None:
         return EmailApplication.objects.none()
-    return EmailApplication.objects.filter(company_id=company_id)
+    dup_qs = (
+        EmailApplication.objects.filter(
+            company=OuterRef("company"),
+            sender_email=OuterRef("sender_email"),
+            sender_email__gt="",
+        )
+        .values("sender_email")
+        .annotate(c=Count("id"))
+        .values("c")
+    )
+    return EmailApplication.objects.filter(company_id=company_id).annotate(
+        dup_count=Subquery(dup_qs)
+    )
+
+
+def _log_pipeline_events(application, *, source_label, received_detail, classified_detail, extracted):
+    ProcessingEvent.objects.bulk_create(
+        [
+            ProcessingEvent(
+                application=application,
+                step=ProcessingEvent.Step.RECEIVED,
+                detail={"source": source_label, **received_detail},
+            ),
+            ProcessingEvent(
+                application=application,
+                step=ProcessingEvent.Step.CLEANED,
+                detail={"chars": len(application.clean_text or "")},
+            ),
+            ProcessingEvent(
+                application=application,
+                step=ProcessingEvent.Step.CLASSIFIED,
+                detail=classified_detail,
+            ),
+            ProcessingEvent(
+                application=application,
+                step=ProcessingEvent.Step.EXTRACTED,
+                detail={
+                    "phone_found": bool((extracted or {}).get("phone")),
+                    "skills_count": len((extracted or {}).get("skills") or []),
+                    "experience_years": (extracted or {}).get("experience_years"),
+                },
+            ),
+            ProcessingEvent(
+                application=application,
+                step=ProcessingEvent.Step.SAVED,
+                detail={"source": source_label},
+            ),
+        ]
+    )
 
 
 def _filtered_queryset(request):
@@ -149,6 +198,19 @@ class EmailApplicationListCreateView(generics.ListCreateAPIView):
             confidence_score=confidence if category else None,
             prediction_reason=reasons,
             extracted_data=extracted,
+            source=EmailApplication.Source.MANUAL,
+        )
+        _log_pipeline_events(
+            application,
+            source_label="manual",
+            received_detail={"channel": "api"},
+            classified_detail={
+                "adapter": "Adapter-1 (kural tabanlı)",
+                "category": category or "Sınıflandırılmamış",
+                "confidence": confidence if category else 0,
+                "reasons": reasons,
+            },
+            extracted=extracted,
         )
         PredictionHistory.objects.create(
             application=application,
@@ -393,8 +455,21 @@ class TestEmailView(APIView):
             confidence_score=confidence if category else None,
             prediction_reason=reasons,
             extracted_data=extracted,
+            source=EmailApplication.Source.TEST,
             message_id=f"<test-{uuid.uuid4().hex}@local>",
             sent_at=timezone.now(),
+        )
+        _log_pipeline_events(
+            application,
+            source_label="test",
+            received_detail={"channel": "test-email"},
+            classified_detail={
+                "adapter": "Adapter-1 (kural tabanlı)",
+                "category": category or "Sınıflandırılmamış",
+                "confidence": confidence if category else 0,
+                "reasons": reasons,
+            },
+            extracted=extracted,
         )
         PredictionHistory.objects.create(
             application=application,
@@ -407,4 +482,121 @@ class TestEmailView(APIView):
         return Response(
             EmailApplicationDetailSerializer(application).data,
             status=status.HTTP_201_CREATED,
+        )
+
+
+class ProcessingLogView(APIView):
+    """GET: pipeline adım günlüğü + manuel geçmişin birleşik zaman çizelgesi."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        application = _company_queryset(request).filter(id=pk).first()
+        if application is None:
+            raise Http404("Başvuru bulunamadı.")
+
+        items = []
+        for event in application.processing_events.all():
+            items.append(
+                {
+                    "step": event.step,
+                    "label": event.get_step_display(),
+                    "detail": event.detail or {},
+                    "created_at": event.created_at,
+                    "actor_email": None,
+                    "_sort": (event.created_at, 0, event.id),
+                }
+            )
+        for entry in application.history.exclude(kind=PredictionHistory.Kind.AUTO):
+            if entry.kind == PredictionHistory.Kind.MANUAL:
+                step, label = "manual_corrected", "Manuel düzeltme"
+                detail = {
+                    "from": entry.old_category or "-",
+                    "to": entry.new_category or "Sınıflandırılmamış",
+                }
+            else:
+                step, label = "status_changed", "Durum değişikliği"
+                detail = {"from": entry.old_status, "to": entry.new_status}
+            items.append(
+                {
+                    "step": step,
+                    "label": label,
+                    "detail": detail,
+                    "created_at": entry.created_at,
+                    "actor_email": entry.actor.email if entry.actor else None,
+                    "_sort": (entry.created_at, 1, entry.id),
+                }
+            )
+
+        items.sort(key=lambda x: x["_sort"])
+        for item in items:
+            item.pop("_sort", None)
+        return Response(items)
+
+
+class MlInfoView(APIView):
+    """GET: aktif model kartı + veri seti bilgisi + canlı istatistikler."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        qs = _company_queryset(request)
+        total = qs.count()
+        classified = qs.exclude(
+            Q(manual_category="unclassified")
+            | Q(
+                Q(manual_category="")
+                & (Q(predicted_category="") | Q(predicted_category__isnull=True))
+            )
+        ).count()
+        manual_corrections = PredictionHistory.objects.filter(
+            application__company_id=request.user.company_id,
+            kind=PredictionHistory.Kind.MANUAL,
+        ).count()
+        last_sync_at = None
+        config = getattr(request.user.company, "imap_config", None)
+        if config is not None:
+            last_sync_at = config.last_sync_at
+
+        return Response(
+            {
+                "active_adapter": MODEL_INFO["adapter"],
+                "model": MODEL_INFO,
+                "adapters": [
+                    {
+                        "name": "Adapter-1",
+                        "type": "Kural tabanlı anahtar kelime sınıflandırıcı",
+                        "status": "production",
+                        "macro_f1": 1.0,
+                        "accuracy": 1.0,
+                    },
+                    {
+                        "name": "Adapter-2",
+                        "type": "Hugging Face zero-shot (mDeBERTa-v3-base-mnli-xnli)",
+                        "status": "evaluated-not-in-production",
+                        "macro_f1": 0.77,
+                        "accuracy": 0.77,
+                        "report": "ml/ADAPTER2_RAPORU.md",
+                    },
+                ],
+                "dataset": {
+                    "name": "Sentetik değerlendirme seti (ml/dataset.py)",
+                    "size": 13,
+                    "per_class": {
+                        "Frontend Developer": 3,
+                        "Backend Developer": 3,
+                        "Data Scientist": 3,
+                        "Network Engineer": 2,
+                        "Sınıflandırılmamış": 2,
+                    },
+                    "note": "Adapter-1 ve Adapter-2 aynı setle değerlendirildi; gerçek etiketli doğrulama seti henüz yok.",
+                },
+                "live_stats": {
+                    "total_applications": total,
+                    "classified": classified,
+                    "unclassified": total - classified,
+                    "manual_corrections": manual_corrections,
+                    "last_sync_at": last_sync_at,
+                },
+            }
         )

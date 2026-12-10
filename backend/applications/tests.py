@@ -288,6 +288,47 @@ class ApplicationApiTests(TestCase):
         )
         self.assertEqual(res.status_code, 404)
 
+    def test_processing_log_endpoint_and_events(self):
+        res = self.client.post(
+            "/api/test-emails/",
+            {
+                "name": "Günlük Aday",
+                "email": "gunluk@ornek.com",
+                "body": "React frontend deneyimim var.",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201, res.content)
+        res = self.client.get(f"/api/applications/{res.data['id']}/processing-log/")
+        self.assertEqual(res.status_code, 200, res.content)
+        steps = [e["step"] for e in res.data]
+        self.assertIn("received", steps)
+        self.assertIn("classified", steps)
+        self.assertIn("saved", steps)
+
+    def test_processing_log_other_company_404(self):
+        res = self.client.get(f"/api/applications/{self.app_b.id}/processing-log/")
+        self.assertEqual(res.status_code, 404)
+
+    def test_ml_info_shape(self):
+        res = self.client.get("/api/ml-info/")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.data["active_adapter"], "Adapter-1")
+        self.assertEqual(res.data["dataset"]["size"], 13)
+        self.assertEqual(res.data["live_stats"]["total_applications"], 1)
+        self.assertEqual(len(res.data["adapters"]), 2)
+
+    def test_duplicate_flag(self):
+        EmailApplication.objects.create(
+            company=self.company_a,
+            sender_email="aday@ornek.com",
+            subject="Mükerrer aday",
+            message_id="<dup@local>",
+        )
+        res = self.client.get(f"/api/applications/{self.app_a.id}/")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertTrue(res.data["has_duplicate"])
+
     def test_prediction_reason_stored_on_create(self):
         res = self.client.post(
             "/api/applications/",

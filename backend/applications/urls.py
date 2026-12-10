@@ -9,6 +9,7 @@ from .views import (
     ApplicationsSummaryView,
     EmailApplicationDetailView,
     EmailApplicationListCreateView,
+    ProcessingLogView,
 )
 
 urlpatterns = [
@@ -41,6 +42,11 @@ urlpatterns = [
         "<int:pk>/history/",
         ApplicationHistoryView.as_view(),
         name="application-history",
+    ),
+    path(
+        "<int:pk>/processing-log/",
+        ProcessingLogView.as_view(),
+        name="application-processing-log",
     ),
     path(
         "<int:pk>/notes/",

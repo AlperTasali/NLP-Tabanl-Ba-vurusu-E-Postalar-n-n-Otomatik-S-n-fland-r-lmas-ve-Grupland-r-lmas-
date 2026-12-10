@@ -71,6 +71,16 @@ class EmailApplication(models.Model):
     # Ek sayısı; metin çıkarılamadıysa UI'da uyarı için (G12)
     attachment_count = models.PositiveIntegerField("ek sayısı", default=0)
 
+    # Başvurunun geldiği kanal (sunum/demo izlenebilirliği)
+    class Source(models.TextChoices):
+        IMAP = "imap", "E-posta (IMAP)"
+        TEST = "test", "Test başvurusu"
+        MANUAL = "manual", "Manuel"
+
+    source = models.CharField(
+        "kaynak", max_length=16, choices=Source.choices, default=Source.MANUAL
+    )
+
     # Süreç durumu (İK aşaması)
     status = models.CharField(
         "durum",
@@ -173,6 +183,44 @@ class PredictionHistory(models.Model):
 
     def __str__(self):
         return f"{self.application_id} · {self.kind} · {self.created_at:%Y-%m-%d %H:%M}"
+
+
+class ProcessingEvent(models.Model):
+    """Pipeline adım günlüğü: mail geldi → parse → ek çıkarımı → temizlik →
+    sınıflandırma → çıkarma → kayıt; ayrıca manuel düzeltmeler (history ile
+    birlikte sorguda birleştirilir).
+    """
+
+    class Step(models.TextChoices):
+        FETCHED = "fetched", "Posta kutusundan çekildi"
+        PARSED = "parsed", "E-posta ayrıştırıldı"
+        ATTACHMENT_EXTRACTED = "attachment_extracted", "Ek metni çıkarıldı"
+        CLEANED = "cleaned", "Metin temizlendi"
+        CLASSIFIED = "classified", "Sınıflandırıldı"
+        EXTRACTED = "extracted", "Yapılandırılmış alanlar çıkarıldı"
+        SAVED = "saved", "Kaydedildi"
+        RECEIVED = "received", "Başvuru alındı"
+        MANUAL_CORRECTED = "manual_corrected", "Manuel düzeltme"
+        STATUS_CHANGED = "status_changed", "Durum değişikliği"
+
+    application = models.ForeignKey(
+        EmailApplication, on_delete=models.CASCADE, related_name="processing_events"
+    )
+    step = models.CharField("adım", max_length=32, choices=Step.choices)
+    detail = models.JSONField("detay", blank=True, default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        indexes = [
+            models.Index(
+                fields=["application", "created_at"],
+                name="proc_app_created_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.application_id} · {self.step}"
 
 
 class ApplicationAttachment(models.Model):

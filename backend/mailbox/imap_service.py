@@ -25,6 +25,7 @@ from applications.models import (
     ApplicationAttachment,
     EmailApplication,
     PredictionHistory,
+    ProcessingEvent,
 )
 from companies.models import Company
 
@@ -350,6 +351,7 @@ def save_email(
     category, confidence, reasons = classify(classification_text)
     try:
         with transaction.atomic():  # IntegrityError sonrası bağlantı bozulmasın
+            extracted = extract_structured(classification_text)
             application = EmailApplication.objects.create(
                 company=company,
                 mailbox=config.mailbox,
@@ -367,8 +369,72 @@ def save_email(
                 predicted_category=category,
                 confidence_score=confidence if category else None,
                 prediction_reason=reasons,
-                extracted_data=extract_structured(classification_text),
+                extracted_data=extracted,
                 attachment_count=len(parsed.attachments or []),
+                source=EmailApplication.Source.IMAP,
+            )
+            ProcessingEvent.objects.bulk_create(
+                [
+                    ProcessingEvent(
+                        application=application,
+                        step=ProcessingEvent.Step.FETCHED,
+                        detail={
+                            "mailbox": config.mailbox,
+                            "uid": parsed.uid,
+                            "uid_validity": uid_validity,
+                            "host": config.host,
+                        },
+                    ),
+                    ProcessingEvent(
+                        application=application,
+                        step=ProcessingEvent.Step.PARSED,
+                        detail={
+                            "subject": parsed.subject,
+                            "sender_email": parsed.sender_email,
+                            "body_chars": len(parsed.body_text or ""),
+                            "html_chars": len(parsed.body_html or ""),
+                            "message_id": parsed.message_id,
+                        },
+                    ),
+                    ProcessingEvent(
+                        application=application,
+                        step=ProcessingEvent.Step.ATTACHMENT_EXTRACTED,
+                        detail={
+                            "count": len(parsed.attachments or []),
+                            "filenames": [a["filename"] for a in (parsed.attachments or [])],
+                            "text_chars": len(parsed.attachment_text or ""),
+                        },
+                    ),
+                    ProcessingEvent(
+                        application=application,
+                        step=ProcessingEvent.Step.CLEANED,
+                        detail={"chars": len(parsed.clean_text or "")},
+                    ),
+                    ProcessingEvent(
+                        application=application,
+                        step=ProcessingEvent.Step.CLASSIFIED,
+                        detail={
+                            "adapter": "Adapter-1 (kural tabanlı)",
+                            "category": category or "Sınıflandırılmamış",
+                            "confidence": confidence if category else 0,
+                            "reasons": reasons,
+                        },
+                    ),
+                    ProcessingEvent(
+                        application=application,
+                        step=ProcessingEvent.Step.EXTRACTED,
+                        detail={
+                            "phone_found": bool(extracted.get("phone")),
+                            "skills_count": len(extracted.get("skills") or []),
+                            "experience_years": extracted.get("experience_years"),
+                        },
+                    ),
+                    ProcessingEvent(
+                        application=application,
+                        step=ProcessingEvent.Step.SAVED,
+                        detail={"source": "imap"},
+                    ),
+                ]
             )
             for item in parsed.attachments or []:
                 safe_name = os.path.basename(item["filename"])[:255] or "ek"
