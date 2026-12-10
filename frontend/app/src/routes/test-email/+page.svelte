@@ -195,6 +195,20 @@
     flex-direction: column;
     gap: var(--space-2);
     max-width: 680px;
+    margin-inline: auto;
+  }
+
+  .page-title {
+    margin-inline: auto;
+    max-width: 680px;
+  }
+
+  .page-sub {
+    margin-inline: auto;
+  }
+
+  .result {
+    margin-inline: auto;
   }
 
   .grid-2 {

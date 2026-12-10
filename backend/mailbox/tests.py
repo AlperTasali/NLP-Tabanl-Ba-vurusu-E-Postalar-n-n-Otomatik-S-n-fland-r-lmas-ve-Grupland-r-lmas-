@@ -96,6 +96,38 @@ def _make_pdf(lines):
     return bytes(out)
 
 
+def _make_pdf_with_image():
+    """İçinde 8x8 kırmızı görüntü olan minimal PDF üretir."""
+    import zlib
+
+    raw = b"".join(b"\xff\x00\x00" * 8 for _ in range(8))
+    comp = zlib.compress(raw)
+    stream = b"q 100 0 0 100 72 650 cm /Im1 Do Q"
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+        b"/Resources << /XObject << /Im1 5 0 R >> >> >>",
+        b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream",
+        b"<< /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB "
+        b"/BitsPerComponent 8 /Filter /FlateDecode /Length " + str(len(comp)).encode() + b" >>\nstream\n" + comp + b"\nendstream",
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for i, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n".encode() + body + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n".encode() + b"0000000000 65535 f \n"
+    for offset in offsets:
+        out += f"{offset:010d} 00000 n \n".encode()
+    out += (
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
+        f"startxref\n{xref}\n%%EOF\n"
+    ).encode()
+    return bytes(out)
+
+
 class PdfAttachmentTests(TestCase):
     def setUp(self):
         self.company = Company.objects.create(name="PDF Şirketi", email="pdf@test.com")
@@ -140,6 +172,37 @@ class PdfAttachmentTests(TestCase):
 
         # Ayni posta ikinci kez kaydolmaz
         self.assertFalse(save_email(self.company, config, 111, parsed))
+
+    def test_extract_photo_and_save_as_attachment(self):
+        from email.message import EmailMessage
+
+        from applications.models import ApplicationAttachment
+
+        from .imap_service import ImapConfig, _extract_photo, save_email
+
+        pdf = _make_pdf_with_image()
+        photo = _extract_photo(pdf)
+        self.assertIsNotNone(photo)
+        filename, data, content_type = photo
+        self.assertTrue(content_type.startswith("image/"))
+        self.assertGreater(len(data), 0)
+
+        msg = EmailMessage()
+        msg["From"] = "Aday <aday@ornek.com>"
+        msg["Subject"] = "Basvuru"
+        msg["Message-ID"] = "<pdf-photo-1@ornek.com>"
+        msg.set_content("Merhaba, CV dosyam ektedir.")
+        msg.add_attachment(pdf, maintype="application", subtype="pdf", filename="cv.pdf")
+
+        parsed = parse_email(11, msg.as_bytes())
+        self.assertIsNotNone(parsed.photo)
+        config = ImapConfig(host="imap.test", username="u", password="p")
+        self.assertTrue(save_email(self.company, config, 222, parsed))
+
+        image_rows = ApplicationAttachment.objects.filter(
+            application__company=self.company, content_type__startswith="image/"
+        )
+        self.assertEqual(image_rows.count(), 1)
 
 
 class ImapSettingsApiTests(TestCase):

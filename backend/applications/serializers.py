@@ -54,9 +54,16 @@ class EmailApplicationSerializer(serializers.ModelSerializer):
 
     preview = serializers.SerializerMethodField()
     has_duplicate = serializers.SerializerMethodField()
+    photo_attachment_id = serializers.SerializerMethodField()
 
     def get_has_duplicate(self, obj):
         return (getattr(obj, "dup_count", 0) or 0) > 1
+
+    def get_photo_attachment_id(self, obj):
+        for attachment in obj.attachments.all():
+            if (attachment.content_type or "").startswith("image/"):
+                return attachment.id
+        return None
 
     class Meta:
         model = EmailApplication
@@ -77,6 +84,7 @@ class EmailApplicationSerializer(serializers.ModelSerializer):
             "attachment_count",
             "source",
             "has_duplicate",
+            "photo_attachment_id",
             "status",
             "message_id",
             "created_at",
@@ -92,6 +100,7 @@ class EmailApplicationSerializer(serializers.ModelSerializer):
             "attachment_count",
             "source",
             "has_duplicate",
+            "photo_attachment_id",
             "message_id",
             "created_at",
             "updated_at",
@@ -144,9 +153,16 @@ class EmailApplicationDetailSerializer(serializers.ModelSerializer):
 
     attachments = ApplicationAttachmentSerializer(many=True, read_only=True)
     has_duplicate = serializers.SerializerMethodField()
+    photo_attachment_id = serializers.SerializerMethodField()
 
     def get_has_duplicate(self, obj):
         return (getattr(obj, "dup_count", 0) or 0) > 1
+
+    def get_photo_attachment_id(self, obj):
+        for attachment in obj.attachments.all():
+            if (attachment.content_type or "").startswith("image/"):
+                return attachment.id
+        return None
 
     class Meta:
         model = EmailApplication
@@ -170,6 +186,7 @@ class EmailApplicationDetailSerializer(serializers.ModelSerializer):
             "attachments",
             "source",
             "has_duplicate",
+            "photo_attachment_id",
             "status",
             "mailbox",
             "message_id",

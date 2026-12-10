@@ -216,6 +216,16 @@
     flex-direction: column;
     gap: var(--space-2);
     max-width: 640px;
+    margin-inline: auto;
+  }
+
+  .page-title {
+    margin-inline: auto;
+    max-width: 640px;
+  }
+
+  .page-sub {
+    margin-inline: auto;
   }
 
   .providers {

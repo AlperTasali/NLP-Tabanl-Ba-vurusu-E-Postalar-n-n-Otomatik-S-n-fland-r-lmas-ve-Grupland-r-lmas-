@@ -14,7 +14,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from mailbox.imap_service import clean_text
+from mailbox.imap_service import _extract_photo, clean_text, save_photo_attachment
 
 from .classifier import MODEL_INFO, adapter_name_for, classify
 from .extraction import extract_structured
@@ -59,8 +59,10 @@ def _company_queryset(request):
         .annotate(c=Count("id"))
         .values("c")
     )
-    return EmailApplication.objects.filter(company_id=company_id).annotate(
-        dup_count=Subquery(dup_qs)
+    return (
+        EmailApplication.objects.filter(company_id=company_id)
+        .annotate(dup_count=Subquery(dup_qs))
+        .prefetch_related("attachments")
     )
 
 
@@ -384,7 +386,7 @@ class ApplicationsExportView(APIView):
                 "confidence_score", "skills",
             ]
         )
-        for app in qs.iterator():
+        for app in qs.iterator(chunk_size=100):
             extracted = app.extracted_data or {}
             writer.writerow(
                 [
@@ -417,7 +419,7 @@ class ApplicationsSummaryView(APIView):
 
         for predicted, manual in qs.values_list(
             "predicted_category", "manual_category"
-        ).iterator():
+        ).iterator(chunk_size=100):
             effective = "" if manual == "unclassified" else (manual or predicted)
             if effective:
                 category_counts[effective] += 1
@@ -516,6 +518,10 @@ class TestEmailView(APIView):
             )
             attachment_row.file.save(safe_name, ContentFile(attachment_bytes), save=False)
             attachment_row.save()
+            if attachment_type == "application/pdf" or safe_name.lower().endswith(".pdf"):
+                photo = _extract_photo(attachment_bytes)
+                if photo:
+                    save_photo_attachment(application, photo)
         _log_pipeline_events(
             application,
             source_label="test",

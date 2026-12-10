@@ -16,13 +16,16 @@
     await initSession();
   });
 
+  const AUTH_ROUTES = ['/login', '/register'];
+
   $effect(() => {
     if (!$session.ready) return;
     const path = page.url.pathname;
     const isPublic = PUBLIC_ROUTES.includes(path);
     if (!$session.user && !isPublic) {
       goto('/login', { replaceState: true });
-    } else if ($session.user && isPublic) {
+    } else if ($session.user && AUTH_ROUTES.includes(path)) {
+      // Landing ('/') giris yapmis kullaniciya da acik; yalniz giris/kayit yonlendirir
       goto('/applications', { replaceState: true });
     }
   });
@@ -61,7 +64,7 @@
 {#if $session.ready}
   {#if $session.user}
     <header class="topbar">
-      <a class="brand" href="/applications">
+      <a class="brand" href="/" aria-label="Ana sayfa">
         <span class="brand-mark" aria-hidden="true"></span>
         <span class="brand-word">BAŞVURU</span>
       </a>
@@ -114,7 +117,7 @@
     </button>
   {/if}
 
-  <main class="page" class:page-wide={$session.user}>
+  <main class="page" class:page-wide={$session.user} class:page-landing={path === '/'}>
     {@render children()}
   </main>
 {:else}
@@ -287,5 +290,10 @@
 
   .page-wide {
     max-width: 1360px;
+  }
+
+  .page-landing {
+    max-width: 1560px;
+    padding-inline: var(--space-5);
   }
 </style>

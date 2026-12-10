@@ -3,6 +3,7 @@
   import { formatDateTime, formatPercent } from '../tr.js';
   import CategoryChip from './CategoryChip.svelte';
   import CategoryIcon from './CategoryIcon.svelte';
+  import PhotoAvatar from './PhotoAvatar.svelte';
 
   let { item, onopen = () => {}, isNewFlag = false } = $props();
   const meta = $derived(categoryMeta(item.manual_category || item.predicted_category));
@@ -20,7 +21,12 @@
 <button type="button" class="card cat-{effectiveCategoryKey(item)}" onclick={() => onopen(item)}>
   <span class="card-top">
     <span class="card-top-main">
-      <span class="avatar" aria-hidden="true">{initials}</span>
+      <PhotoAvatar
+        applicationId={item.id}
+        attachmentId={item.photo_attachment_id}
+        {initials}
+        tone={`var(--cat-${effectiveCategoryKey(item)}-solid)`}
+      />
       <CategoryChip categoryValue={meta.name} small />
     </span>
     {#if item.confidence_score !== null && item.confidence_score !== undefined}

@@ -65,7 +65,7 @@ services:
       # CV ekleri (ApplicationAttachment dosyaları) kalıcı olsun
       - ../backend/media:/app/media:Z
       # Eğitilmiş model artifact'ları (imaja girmez, runtime'da)
-      - ../backend/ml_artifacts:/app/ml_artifacts:ro
+      - ../backend/ml_artifacts:/app/ml_artifacts:ro,Z
     depends_on:
       postgres:
         condition: service_healthy

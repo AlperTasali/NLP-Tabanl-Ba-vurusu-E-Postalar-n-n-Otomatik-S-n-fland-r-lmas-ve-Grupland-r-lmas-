@@ -71,6 +71,8 @@ class ParsedEmail:
     attachment_text: str = ""
     # [{filename, content_type, data}] — orijinal dosya baytları saklanır (G3)
     attachments: list = None
+    # (filename, bytes, content_type) — PDF içindeki en olası aday fotoğrafı
+    photo: tuple = None
 
     def __post_init__(self):
         if self.attachments is None:
@@ -292,6 +294,69 @@ def _extract_attachments(msg):
     return joined[:20000], items
 
 
+def _extract_photo(data: bytes):
+    """PDF içindeki en büyük görüntüyü (aday fotoğrafı adayı) çıkarır.
+
+    Döner: (filename, bytes, content_type) veya None. Azami 2 MB.
+    """
+    try:
+        from io import BytesIO
+
+        from pypdf import PdfReader
+
+        reader = PdfReader(BytesIO(data))
+        best = None
+        for page in reader.pages:
+            for image in page.images:
+                payload = image.data or b""
+                if not payload or len(payload) > 2 * 1024 * 1024:
+                    continue
+                name = (image.name or "foto.jpg").split("/")[-1]
+                lower = name.lower()
+                # Uzantı belirsizse sihirli baytlardan türü çıkar
+                if payload[:2] == b"\xff\xd8":
+                    content_type = "image/jpeg"
+                    if not lower.endswith((".jpg", ".jpeg")):
+                        name += ".jpg"
+                elif payload[:8] == b"\x89PNG\r\n\x1a\n":
+                    content_type = "image/png"
+                    if not lower.endswith(".png"):
+                        name += ".png"
+                elif lower.endswith((".jpg", ".jpeg")):
+                    content_type = "image/jpeg"
+                elif lower.endswith(".png"):
+                    content_type = "image/png"
+                elif lower.endswith(".gif"):
+                    content_type = "image/gif"
+                else:
+                    continue
+                if best is None or len(payload) > len(best[1]):
+                    best = (name, payload, content_type)
+        return best
+    except Exception:
+        logger.warning("PDF gorseli cikarilamadi", exc_info=True)
+        return None
+
+
+def save_photo_attachment(application, photo):
+    """Çıkarılan fotoğrafı ApplicationAttachment olarak kaydeder."""
+    if not photo:
+        return None
+    from applications.models import ApplicationAttachment
+
+    filename, data, content_type = photo
+    safe_name = os.path.basename(filename)[:255] or "foto.jpg"
+    row = ApplicationAttachment(
+        application=application,
+        filename=safe_name,
+        content_type=content_type,
+        size=len(data),
+    )
+    row.file.save(safe_name, ContentFile(data), save=False)
+    row.save()
+    return row
+
+
 def _parse_date(value) -> Optional[datetime]:
     if not value:
         return None
@@ -325,6 +390,12 @@ def parse_email(uid: int, raw_message: bytes) -> ParsedEmail:
     cleaned = clean_text(text) or clean_text(html)
 
     attachment_text, attachments = _extract_attachments(msg)
+    photo = None
+    for item in attachments:
+        if item["content_type"] == "application/pdf":
+            photo = _extract_photo(item["data"])
+            if photo:
+                break
     return ParsedEmail(
         uid=uid,
         message_id=_normalize_message_id(raw_message, msg.get("Message-ID")),
@@ -337,6 +408,7 @@ def parse_email(uid: int, raw_message: bytes) -> ParsedEmail:
         clean_text=cleaned,
         attachment_text=attachment_text,
         attachments=attachments,
+        photo=photo,
     )
 
 
@@ -446,6 +518,8 @@ def save_email(
                 )
                 attachment.file.save(safe_name, ContentFile(item["data"]), save=False)
                 attachment.save()
+            if parsed.photo:
+                save_photo_attachment(application, parsed.photo)
             PredictionHistory.objects.create(
                 application=application,
                 kind=PredictionHistory.Kind.AUTO,

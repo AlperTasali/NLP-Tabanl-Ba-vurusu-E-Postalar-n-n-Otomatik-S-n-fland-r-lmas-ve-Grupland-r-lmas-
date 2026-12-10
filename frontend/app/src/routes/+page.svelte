@@ -11,7 +11,7 @@
   let demoError = $state('');
 
   onMount(() => {
-    if ($session.user) goto('/applications', { replaceState: true });
+    // Giris yapmis kullanici da landing'i gorebilir; otomatik yonlendirme yok.
   });
 
   async function enterDemo() {
@@ -109,8 +109,14 @@
         <p class="demo-error mono-meta" role="alert">{demoError}</p>
       {/if}
       <div class="hero-ctas">
-        <Button variant="primary" loading={demoBusy} onclick={enterDemo}>Demoyu aç</Button>
-        <Button variant="outline" onclick={() => goto('/register')}>Kayıt ol</Button>
+        {#if $session.user}
+          <Button variant="primary" onclick={() => goto('/applications')}>
+            Başvurulara git
+          </Button>
+        {:else}
+          <Button variant="primary" loading={demoBusy} onclick={enterDemo}>Demoyu aç</Button>
+          <Button variant="outline" onclick={() => goto('/register')}>Kayıt ol</Button>
+        {/if}
       </div>
       <p class="mono-meta hero-note">Demo hesabı hazır gelir: 10 başvuru, gerçek senkron kayıtlarıyla.</p>
     </div>
@@ -207,9 +213,9 @@
 
 <style>
   .landing {
-    max-width: 1180px;
+    max-width: none;
     margin: 0 auto;
-    padding: 0 var(--space-4) var(--space-7);
+    padding: 0 0 var(--space-7);
   }
 
   .landing-bar {
@@ -267,7 +273,7 @@
 
   .hero {
     display: grid;
-    grid-template-columns: 1.15fr 0.85fr;
+    grid-template-columns: 1.3fr 0.7fr;
     gap: var(--space-6);
     align-items: center;
     padding: var(--space-7) 0 var(--space-6);

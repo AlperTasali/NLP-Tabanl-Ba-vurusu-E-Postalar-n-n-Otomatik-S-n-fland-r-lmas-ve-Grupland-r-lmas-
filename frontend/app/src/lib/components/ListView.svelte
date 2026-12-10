@@ -3,6 +3,7 @@
   import { formatDateTime, formatPercent } from '../tr.js';
   import CategoryChip from './CategoryChip.svelte';
   import CategoryIcon from './CategoryIcon.svelte';
+  import PhotoAvatar from './PhotoAvatar.svelte';
 
   let { items = [], onopen = () => {}, selectedIds = $bindable([]), isNew = () => false } = $props();
 
@@ -39,15 +40,18 @@
         />
       </label>
       <button type="button" class="row-main-btn" onclick={() => onopen(item)}>
-        <span class="avatar" aria-hidden="true">
-          {(item.sender_name || item.sender_email || '?')
+        <PhotoAvatar
+          applicationId={item.id}
+          attachmentId={item.photo_attachment_id}
+          tone={`var(--cat-${effectiveCategoryKey(item)}-solid)`}
+          initials={(item.sender_name || item.sender_email || '?')
             .trim()
             .split(/\s+/)
             .slice(0, 2)
             .map((w) => w[0])
             .join('')
             .toLocaleUpperCase('tr-TR')}
-        </span>
+        />
         <CategoryChip
           categoryValue={item.manual_category === 'unclassified'
             ? ''

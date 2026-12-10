@@ -10,6 +10,7 @@
   import KanbanBoard from '#lib/components/KanbanBoard.svelte';
   import ListView from '#lib/components/ListView.svelte';
   import Modal from '#lib/components/Modal.svelte';
+  import PhotoAvatar from '#lib/components/PhotoAvatar.svelte';
   import SegmentedControl from '#lib/components/SegmentedControl.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { COLUMNS, STATUS_LABELS, effectiveCategoryKey } from '#lib/categories.js';
@@ -78,13 +79,7 @@
     return !!item?.id && newIds.has(item.id);
   }
 
-  let columns = $state({
-    frontend: [],
-    backend: [],
-    data: [],
-    network: [],
-    unclassified: [],
-  });
+  let columns = $state(Object.fromEntries(COLUMNS.map((c) => [c.key, []])));
 
   let selected = $state(null);
   let detail = $state(null);
@@ -96,14 +91,11 @@
   let actionBusy = $state(false);
 
   function groupColumns(list) {
-    const grouped = {
-      frontend: [],
-      backend: [],
-      data: [],
-      network: [],
-      unclassified: [],
-    };
-    for (const item of list) grouped[effectiveCategoryKey(item)].push(item);
+    const grouped = Object.fromEntries(COLUMNS.map((c) => [c.key, []]));
+    for (const item of list) {
+      const key = effectiveCategoryKey(item);
+      (grouped[key] ?? (grouped[key] = [])).push(item);
+    }
     return grouped;
   }
 
@@ -526,7 +518,24 @@
   {#if detailLoading}
     <Skeleton rows={3} />
   {:else if detail}
-    <h3 class="detail-subject headline">{detail.subject || '(konusuz)'}</h3>
+    <div class="detail-head">
+      {#if detail.photo_attachment_id}
+        <PhotoAvatar
+          applicationId={detail.id}
+          attachmentId={detail.photo_attachment_id}
+          initials={(detail.sender_name || detail.sender_email || '?')
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((w) => w[0])
+            .join('')
+            .toLocaleUpperCase('tr-TR')}
+          tone={`var(--cat-${effectiveCategoryKey(detail)}-solid)`}
+          large
+        />
+      {/if}
+      <h3 class="detail-subject headline">{detail.subject || '(konusuz)'}</h3>
+    </div>
 
     <div class="meta-grid mono-meta">
       <span>Gönderen</span>
@@ -879,6 +888,17 @@
   .detail-subject {
     font-size: 22px;
     margin-bottom: var(--space-4);
+  }
+
+  .detail-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+
+  .detail-head .detail-subject {
+    margin-bottom: 0;
   }
 
   .meta-grid {
