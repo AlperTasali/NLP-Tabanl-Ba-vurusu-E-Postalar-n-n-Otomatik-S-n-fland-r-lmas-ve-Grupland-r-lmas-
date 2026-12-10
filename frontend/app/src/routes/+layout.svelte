@@ -271,6 +271,20 @@
     padding: var(--space-5) var(--space-4) var(--space-7);
   }
 
+  @media (max-width: 720px) {
+    .topnav {
+      order: 3;
+      flex-basis: 100%;
+      border-top: 2px solid var(--ink);
+      margin: 0 calc(-1 * var(--space-4));
+      padding: 0 var(--space-4);
+    }
+
+    .topnav a {
+      min-height: 52px;
+    }
+  }
+
   .page-wide {
     max-width: 1360px;
   }
