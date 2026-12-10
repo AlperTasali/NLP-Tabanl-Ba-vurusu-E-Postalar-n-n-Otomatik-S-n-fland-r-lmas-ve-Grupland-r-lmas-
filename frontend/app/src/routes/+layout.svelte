@@ -10,7 +10,7 @@
 
   let { children } = $props();
 
-  const PUBLIC_ROUTES = ['/login', '/register'];
+  const PUBLIC_ROUTES = ['/', '/login', '/register'];
 
   onMount(async () => {
     await initSession();

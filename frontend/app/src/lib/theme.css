@@ -105,6 +105,59 @@
   --cat-uiux-solid: #fb923c;
 }
 
+:root {
+  --hard-shadow: #171410;
+  --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
+}
+
+[data-theme='dark'] {
+  --hard-shadow: #000000;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes marquee-x {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.reveal {
+  animation: rise 0.45s var(--ease-out-expo) both;
+  animation-delay: var(--d, 0ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -117,6 +170,9 @@ body {
 
 body {
   background: var(--paper);
+  /* Halftone nokta dokusu: kağıt baskı hissi (anlam taşımaz, dekoratif, çok hafif) */
+  background-image: radial-gradient(color-mix(in srgb, var(--hairline) 55%, transparent) 1px, transparent 1.3px);
+  background-size: 22px 22px;
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 15px;

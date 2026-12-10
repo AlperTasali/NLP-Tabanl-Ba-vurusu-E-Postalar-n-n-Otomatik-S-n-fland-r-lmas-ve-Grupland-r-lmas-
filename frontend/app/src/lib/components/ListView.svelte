@@ -39,6 +39,15 @@
         />
       </label>
       <button type="button" class="row-main-btn" onclick={() => onopen(item)}>
+        <span class="avatar" aria-hidden="true">
+          {(item.sender_name || item.sender_email || '?')
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((w) => w[0])
+            .join('')
+            .toLocaleUpperCase('tr-TR')}
+        </span>
         <CategoryChip
           categoryValue={item.manual_category === 'unclassified'
             ? ''
@@ -154,6 +163,30 @@
   .cat-network { border-left-color: var(--cat-network-solid); }
   .cat-unclassified { border-left-color: var(--cat-unclassified-solid); }
   .cat-mobile { border-left-color: var(--cat-mobile-solid); }
+
+  .avatar {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--ink);
+    color: #fff;
+    font-weight: 900;
+    font-stretch: 115%;
+    font-size: 12px;
+  }
+
+  .cat-frontend .avatar { background: var(--cat-frontend-solid); }
+  .cat-backend .avatar { background: var(--cat-backend-solid); }
+  .cat-mobile .avatar { background: var(--cat-mobile-solid); }
+  .cat-data .avatar { background: var(--cat-data-solid); }
+  .cat-devops .avatar { background: var(--cat-devops-solid); }
+  .cat-qa .avatar { background: var(--cat-qa-solid); }
+  .cat-uiux .avatar { background: var(--cat-uiux-solid); }
+  .cat-network .avatar { background: var(--cat-network-solid); }
+  .cat-unclassified .avatar { background: var(--cat-unclassified-solid); }
   .cat-devops { border-left-color: var(--cat-devops-solid); }
   .cat-qa { border-left-color: var(--cat-qa-solid); }
   .cat-uiux { border-left-color: var(--cat-uiux-solid); }

@@ -6,11 +6,23 @@
 
   let { item, onopen = () => {}, isNewFlag = false } = $props();
   const meta = $derived(categoryMeta(item.manual_category || item.predicted_category));
+  const initials = $derived(
+    (item.sender_name || item.sender_email || '?')
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join('')
+      .toLocaleUpperCase('tr-TR'),
+  );
 </script>
 
 <button type="button" class="card cat-{effectiveCategoryKey(item)}" onclick={() => onopen(item)}>
   <span class="card-top">
-    <CategoryChip categoryValue={meta.name} small />
+    <span class="card-top-main">
+      <span class="avatar" aria-hidden="true">{initials}</span>
+      <CategoryChip categoryValue={meta.name} small />
+    </span>
     {#if item.confidence_score !== null && item.confidence_score !== undefined}
       <span class="mono-meta conf">{formatPercent(item.confidence_score)}</span>
     {/if}
@@ -58,8 +70,43 @@
     min-height: 44px;
   }
 
+  .card {
+    transition:
+      transform 0.14s var(--ease-out-expo),
+      box-shadow 0.14s var(--ease-out-expo);
+  }
+
+  .card:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 var(--hard-shadow);
+  }
+
   .card:active {
     transform: translate(2px, 2px);
+    box-shadow: 0 0 0 var(--hard-shadow);
+  }
+
+  .avatar {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--ink);
+    color: #fff;
+    font-family: var(--font-body);
+    font-weight: 900;
+    font-stretch: 115%;
+    font-size: 13px;
+    letter-spacing: 0.02em;
+  }
+
+  .card-top-main {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
   }
 
   .cat-frontend {
@@ -172,6 +219,16 @@
   .cat-unclassified .conf-fill {
     background: var(--cat-unclassified-solid);
   }
+  .cat-frontend .avatar { background: var(--cat-frontend-solid); }
+  .cat-backend .avatar { background: var(--cat-backend-solid); }
+  .cat-mobile .avatar { background: var(--cat-mobile-solid); }
+  .cat-data .avatar { background: var(--cat-data-solid); }
+  .cat-devops .avatar { background: var(--cat-devops-solid); }
+  .cat-qa .avatar { background: var(--cat-qa-solid); }
+  .cat-uiux .avatar { background: var(--cat-uiux-solid); }
+  .cat-network .avatar { background: var(--cat-network-solid); }
+  .cat-unclassified .avatar { background: var(--cat-unclassified-solid); }
+
   .cat-mobile .conf-fill {
     background: var(--cat-mobile-solid);
   }

@@ -44,8 +44,20 @@
     color: var(--ink);
   }
 
+  .btn {
+    transition:
+      transform 0.12s var(--ease-out-expo),
+      box-shadow 0.12s var(--ease-out-expo);
+  }
+
+  .btn:hover:not(:disabled) {
+    box-shadow: 4px 4px 0 var(--hard-shadow);
+    transform: translate(-1px, -1px);
+  }
+
   .btn:active:not(:disabled) {
     transform: translate(2px, 2px);
+    box-shadow: 0 0 0 var(--hard-shadow);
   }
 
   .btn:disabled {
