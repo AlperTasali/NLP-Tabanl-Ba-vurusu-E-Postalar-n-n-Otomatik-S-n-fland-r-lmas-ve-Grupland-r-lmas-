@@ -1,0 +1,8 @@
+{
+  "appId": "com.recruitflow.basvuru",
+  "appName": "Başvuru",
+  "webDir": "build",
+  "server": {
+    "androidScheme": "https"
+  }
+}

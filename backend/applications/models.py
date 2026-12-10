@@ -111,7 +111,13 @@ class EmailApplication(models.Model):
 
     @property
     def effective_category(self):
-        """Kanban kolonunu belirleyen kategori: manuel > tahmin > sınıflandırılmamış."""
+        """Kanban kolonunu belirleyen kategori.
+
+        ``manual_category == "unclassified"`` zorla sınıflandırılmamış demektir
+        (örn. kartın Sınıflandırılmamış sütununa sürüklenmesi).
+        """
+        if self.manual_category == "unclassified":
+            return ""
         if self.manual_category:
             return self.manual_category
         return self.predicted_category or ""

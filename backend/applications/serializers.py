@@ -42,7 +42,16 @@ class EmailApplicationSerializer(serializers.ModelSerializer):
 
 
 class EmailApplicationUpdateSerializer(serializers.ModelSerializer):
-    """PATCH: yalnızca süreç durumu ve manuel kategori değiştirilebilir."""
+    """PATCH: yalnızca süreç durumu ve manuel kategori değiştirilebilir.
+
+    ``manual_category="unclassified"`` zorla sınıflandırılmamış anlamına gelir.
+    """
+
+    manual_category = serializers.ChoiceField(
+        choices=[*(c for c, _ in EmailApplication.Category.choices), "unclassified"],
+        allow_blank=True,
+        required=False,
+    )
 
     class Meta:
         model = EmailApplication

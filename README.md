@@ -10,8 +10,9 @@ ve gruplandıran bir SaaS platformudur.
 ## Kullanılan Teknolojiler
 
 ### Frontend
-- React Native
-- TypeScript
+- SvelteKit (Svelte 5) — statik SPA build
+- Capacitor (Android/iOS kabuğu)
+- Tasarım: Konstrüktivist editoryal dil (bkz. `docs/analiz-ve-plan.md`)
 
 ### Backend
 - Python
@@ -29,16 +30,53 @@ ve gruplandıran bir SaaS platformudur.
 
 ## Proje Klasör Yapısı
 
-- `frontend/` → React Native kullanıcı arayüzü
+- `frontend/app/` → SvelteKit uygulaması (web + Capacitor mobil)
 - `backend/` → Python, Django ve REST API
-- `ml/` → NLP modeli, veri ön işleme, eğitim ve tahmin
-- `database/` → PostgreSQL, SQL şemaları ve sorgular
-- `docs/` → Proje mimarisi ve teknik dokümantasyon
+- `ml/` → NLP sınıflandırıcı değerlendirme (`evaluate.py`; Adapter-1 kural tabanlı, Adapter-2 HF planı)
+- `database/` → PostgreSQL compose + SQL şemaları (referans)
+- `docs/` → Analiz, tasarım sistemi ve düzeltme planı (`analiz-ve-plan.md`)
+
+## Çalıştırma
+
+Backend (Docker ile tam stack: PostgreSQL + backend):
+
+```bash
+cd database
+cp .env.example .env   # POSTGRES_* değerlerini düzenleyin
+podman compose up --build   # veya: docker compose up --build
+# API: http://localhost:8000/api/health/
+```
+
+Backend (Docker'sız, sqlite ile yerel geliştirme):
+
+```bash
+cd backend
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py runserver
+```
+
+Frontend (web geliştirme):
+
+```bash
+cd frontend/app
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # statik build -> build/
+```
+
+Android APK (Capacitor):
+
+```bash
+cd frontend/app
+npx cap sync android
+npx cap build android   # Node >=24 ve JDK 17+ gerekir (sistem JDK 25 ile doğrulandı)
+```
 
 ## Ekip Görev Dağılımı
 
 ### Kişi 1 - Frontend
-React Native ile:
+SvelteKit + Capacitor ile:
 - Login ekranı
 - Dashboard
 - Kanban/Liste görünümü
@@ -79,7 +117,7 @@ E-posta
 → NLP Sınıflandırma Modeli
 → PostgreSQL
 → Django REST API
-→ React Native
+→ SvelteKit (web) / Capacitor (mobil)
 
 ## Amaç
 

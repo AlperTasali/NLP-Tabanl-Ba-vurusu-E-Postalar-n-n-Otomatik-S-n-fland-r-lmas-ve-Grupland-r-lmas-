@@ -124,6 +124,18 @@ class ApplicationApiTests(TestCase):
         self.assertEqual(history.new_category, "Backend Developer")
         self.assertEqual(history.actor_id, self.user_a.id)
 
+    def test_patch_unclassified_forces_unclassified(self):
+        res = self.client.patch(
+            f"/api/applications/{self.app_a.id}/",
+            {"manual_category": "unclassified"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        self.app_a.refresh_from_db()
+        self.assertEqual(self.app_a.effective_category, "")
+        res = self.client.get("/api/applications/summary/")
+        self.assertEqual(res.data["unclassified"], 1)
+
     def test_patch_status_writes_history(self):
         res = self.client.patch(
             f"/api/applications/{self.app_a.id}/",

@@ -1,0 +1,8 @@
+node_modules
+/build
+/.svelte-kit
+android/app/build
+android/.gradle
+android/.idea
+*.jks
+.DS_Store

@@ -1,0 +1,16 @@
+{
+  "name": "basvuru-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "cap:sync": "vite build && cap sync",
+    "cap:android": "vite build && cap sync android && cap build android"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  }
+}

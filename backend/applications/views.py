@@ -51,7 +51,15 @@ class EmailApplicationListCreateView(generics.ListCreateAPIView):
             qs = qs.filter(status=status_value)
 
         category = params.get("category")
-        if category:
+        if category == "unclassified":
+            qs = qs.filter(
+                Q(manual_category="unclassified")
+                | Q(
+                    Q(manual_category="")
+                    & (Q(predicted_category="") | Q(predicted_category__isnull=True))
+                )
+            )
+        elif category:
             qs = qs.filter(
                 Q(manual_category=category)
                 | Q(
@@ -148,7 +156,7 @@ class ApplicationsSummaryView(APIView):
         for predicted, manual in qs.values_list(
             "predicted_category", "manual_category"
         ).iterator():
-            effective = manual or predicted
+            effective = "" if manual == "unclassified" else (manual or predicted)
             if effective:
                 category_counts[effective] += 1
             else:

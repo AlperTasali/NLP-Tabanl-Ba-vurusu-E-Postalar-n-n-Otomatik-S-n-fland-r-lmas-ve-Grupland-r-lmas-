@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Başvuru</string>
+    <string name="title_activity_main">Başvuru</string>
+    <string name="package_name">com.recruitflow.basvuru</string>
+    <string name="custom_url_scheme">com.recruitflow.basvuru</string>
+</resources>
