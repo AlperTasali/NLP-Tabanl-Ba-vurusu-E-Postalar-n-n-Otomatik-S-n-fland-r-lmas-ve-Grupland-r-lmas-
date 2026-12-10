@@ -157,6 +157,7 @@ export const api = {
     patch: (id, payload) =>
       request(`/applications/${id}/`, { method: 'PATCH', body: payload }),
     summary: () => request('/applications/summary/'),
+    processingLog: (id) => request(`/applications/${id}/processing-log/`),
     create: (payload) => request('/applications/', { method: 'POST', body: payload }),
     history: (id) => request(`/applications/${id}/history/`),
     notes: (id) => request(`/applications/${id}/notes/`),
@@ -194,6 +195,8 @@ export const api = {
   testEmail: {
     send: (payload) => request('/test-emails/', { method: 'POST', body: payload }),
   },
+
+  mlInfo: () => request('/ml-info/'),
 
   imap: {
     getSettings: () => request('/mailbox/settings/'),

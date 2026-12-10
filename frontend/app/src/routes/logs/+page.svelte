@@ -1,0 +1,532 @@
+<script>
+  import { onMount } from 'svelte';
+
+  import Banner from '#lib/components/Banner.svelte';
+  import CategoryChip from '#lib/components/CategoryChip.svelte';
+  import EmptyState from '#lib/components/EmptyState.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
+  import { api } from '#lib/api.js';
+  import { COLUMNS, categoryMeta } from '#lib/categories.js';
+  import { formatDateTime, formatPercent } from '#lib/tr.js';
+
+  let info = $state(null);
+  let applications = $state([]);
+  let selectedId = $state(null);
+  let events = $state([]);
+  let loading = $state(true);
+  let logLoading = $state(false);
+  let error = $state('');
+
+  const STEP_ICONS = {
+    fetched: '01',
+    received: '01',
+    parsed: '02',
+    attachment_extracted: '03',
+    cleaned: '04',
+    classified: '05',
+    extracted: '06',
+    saved: '07',
+    manual_corrected: '08',
+    status_changed: '09',
+  };
+
+  function detailLines(event) {
+    const d = event.detail ?? {};
+    switch (event.step) {
+      case 'fetched':
+        return [
+          `Posta kutusu: ${d.mailbox ?? '-'} · UID ${d.uid ?? '-'} · UIDVALIDITY ${d.uid_validity ?? '-'}`,
+          d.host ? `Sunucu: ${d.host}` : null,
+        ].filter(Boolean);
+      case 'received':
+        return [`Kanal: ${d.channel ?? d.source ?? '-'}`];
+      case 'parsed':
+        return [
+          `Konu: ${d.subject ?? '-'}`,
+          `Gönderen: ${d.sender_email ?? '-'}`,
+          `Gövde: ${d.body_chars ?? 0} karakter · HTML: ${d.html_chars ?? 0} karakter`,
+          d.message_id ? `Message-ID: ${d.message_id}` : null,
+        ].filter(Boolean);
+      case 'attachment_extracted':
+        return [
+          `${d.count ?? 0} ek işlendi · ${d.text_chars ?? 0} karakter metin çıkarıldı`,
+          d.filenames?.length ? `Dosyalar: ${d.filenames.join(', ')}` : null,
+        ].filter(Boolean);
+      case 'cleaned':
+        return [`Temiz metin: ${d.chars ?? 0} karakter`];
+      case 'classified':
+        return [
+          `${d.adapter ?? ''}`,
+          `Kategori: ${d.category ?? '-'} · Güven: ${formatPercent(d.confidence)}`,
+          d.reasons?.length ? `Gerekçe: ${d.reasons.join(', ')}` : 'Gerekçe: eşleşen anahtar kelime yok',
+        ];
+      case 'extracted':
+        return [
+          `Telefon: ${d.phone_found ? 'bulundu' : 'bulunamadı'} · Beceri: ${d.skills_count ?? 0} · Deneyim: ${d.experience_years ? `${d.experience_years} yıl` : '-'}`,
+        ];
+      case 'saved':
+        return [`Kaynak: ${d.source ?? '-'}`];
+      case 'manual_corrected':
+        return [`${d.from ?? '-'} → ${d.to ?? '-'}${event.actor_email ? ` · ${event.actor_email}` : ''}`];
+      case 'status_changed':
+        return [`${d.from ?? '-'} → ${d.to ?? '-'}${event.actor_email ? ` · ${event.actor_email}` : ''}`];
+      default:
+        return Object.entries(d).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : v}`);
+    }
+  }
+
+  async function selectApplication(id) {
+    selectedId = id;
+    logLoading = true;
+    events = [];
+    try {
+      events = await api.applications.processingLog(id);
+    } catch (err) {
+      error = err.message || 'Günlük yüklenemedi.';
+    } finally {
+      logLoading = false;
+    }
+  }
+
+  onMount(async () => {
+    try {
+      const [infoData, listData] = await Promise.all([
+        api.mlInfo(),
+        api.applications.listAll({}),
+      ]);
+      info = infoData;
+      applications = listData.slice(0, 30);
+      if (applications.length) {
+        await selectApplication(applications[0].id);
+      }
+    } catch (err) {
+      error = err.message || 'Bilgiler yüklenemedi.';
+    } finally {
+      loading = false;
+    }
+  });
+
+  const datasetTotal = $derived(
+    info ? Object.values(info.dataset.per_class).reduce((a, b) => a + b, 0) : 0,
+  );
+</script>
+
+<h1 class="display page-title">İşlem Günlüğü</h1>
+<p class="page-sub">
+  Bir başvurunun kutudan karta dönüş yolculuğu ve onu sınıflandıran modelin karnesi.
+</p>
+
+{#if error}
+  <Banner kind="error" title="Hata">{error}</Banner>
+{/if}
+
+{#if loading}
+  <Skeleton rows={4} />
+{:else if info}
+  <div class="model-grid">
+    <section class="model-card active-card" aria-label="Aktif model">
+      <p class="mono-label card-tag">Aktif model · {info.model.version}</p>
+      <h2 class="display model-name">{info.model.name}</h2>
+      <p class="model-desc">{info.model.description}</p>
+      <div class="chip-row">
+        {#each info.model.categories as category}
+          <span class="reason-chip">{category}</span>
+        {/each}
+      </div>
+      <p class="mono-meta card-note">
+        Tip: {info.model.type} · Eşik davranışı: eşleşme yoksa Sınıflandırılmamış;
+        güven tavanı %95.
+      </p>
+    </section>
+
+    <section class="model-card muted-card" aria-label="Değerlendirilen model">
+      <p class="mono-label card-tag">Adapter-2 · üretimde değil</p>
+      <h2 class="headline model-name-small">Hugging Face zero-shot</h2>
+      <p class="model-desc">
+        {info.adapters[1].type} — aynı sentetik sette değerlendirildi.
+      </p>
+      <div class="f1-row mono-meta">
+        <span>Makro-F1: <strong>{info.adapters[1].macro_f1.toFixed(3)}</strong></span>
+        <span>Doğruluk: %{Math.round(info.adapters[1].accuracy * 100)}</span>
+        <span>Durum: değerlendirildi, üretimde değil</span>
+      </div>
+      <p class="mono-meta card-note">
+        Adapter-1 aynı sette Macro-F1 {info.adapters[0].macro_f1.toFixed(3)} aldığı için
+        üretimde kalıyor. Rapor: {info.adapters[1].report}
+      </p>
+    </section>
+
+    <section class="model-card" aria-label="Veri seti">
+      <p class="mono-label card-tag">Değerlendirme veri seti</p>
+      <h2 class="headline model-name-small">{info.dataset.name}</h2>
+      <p class="model-desc">{info.dataset.note}</p>
+      <div class="dist">
+        {#each COLUMNS as col (col.key)}
+          {@const count =
+            col.key === 'unclassified'
+              ? (info.dataset.per_class['Sınıflandırılmamış'] ?? 0)
+              : (info.dataset.per_class[col.name] ?? 0)}
+          <div class="dist-row">
+            <span class="dist-label mono-meta">
+              {col.key === 'unclassified' ? 'Sınıflandırılmamış' : col.short}
+            </span>
+            <span class="dist-bar">
+              <span class="dist-fill fill-{col.key}" style="width: {datasetTotal ? Math.round((count / datasetTotal) * 100) : 0}%"></span>
+            </span>
+            <span class="mono-meta dist-count">{count}</span>
+          </div>
+        {/each}
+      </div>
+      <p class="mono-meta card-note">Toplam {info.dataset.size} örnek (tüm sınıflar yukarıda).</p>
+    </section>
+
+    <section class="model-card stats-card" aria-label="Canlı istatistikler">
+      <p class="mono-label card-tag">Şirketinizde canlı</p>
+      <div class="live-stats">
+        <div class="live-stat">
+          <span class="display live-num">{info.live_stats.total_applications}</span>
+          <span class="mono-label">işlenen başvuru</span>
+        </div>
+        <div class="live-stat">
+          <span class="display live-num">{info.live_stats.classified}</span>
+          <span class="mono-label">sınıflandırıldı</span>
+        </div>
+        <div class="live-stat">
+          <span class="display live-num live-alert">{info.live_stats.unclassified}</span>
+          <span class="mono-label">sınıflandırılmamış</span>
+        </div>
+        <div class="live-stat">
+          <span class="display live-num">{info.live_stats.manual_corrections}</span>
+          <span class="mono-label">manuel düzeltme</span>
+        </div>
+      </div>
+      <p class="mono-meta card-note">
+        Son senkron: {info.live_stats.last_sync_at
+          ? formatDateTime(info.live_stats.last_sync_at)
+          : 'henüz yapılmadı'}
+      </p>
+    </section>
+  </div>
+
+  <div class="log-layout">
+    <section class="selector" aria-label="Başvuru seç">
+      <p class="mono-label selector-title">Başvurular ({applications.length})</p>
+      {#if applications.length === 0}
+        <p class="mono-meta muted-text">Henüz başvuru yok.</p>
+      {:else}
+        {#each applications as app (app.id)}
+          <button
+            type="button"
+            class="selector-item"
+            class:active={selectedId === app.id}
+            onclick={() => selectApplication(app.id)}
+          >
+            <span class="selector-subject">{app.subject || '(konusuz)'}</span>
+            <span class="selector-meta mono-meta">
+              {app.sender_name || app.sender_email} · {formatDateTime(app.sent_at || app.created_at)}
+            </span>
+            <CategoryChip
+              categoryValue={app.manual_category === 'unclassified'
+                ? ''
+                : app.manual_category || app.predicted_category}
+              small
+            />
+          </button>
+        {/each}
+      {/if}
+    </section>
+
+    <section class="timeline-wrap" aria-label="İşlem adımları">
+      <p class="mono-label selector-title">Pipeline zaman çizelgesi</p>
+      {#if logLoading}
+        <Skeleton rows={5} />
+      {:else if events.length === 0}
+        <EmptyState
+          title="Günlük kaydı yok"
+          hint="Bu başvuru için adım günlüğü bulunamadı. Yeni senkron veya test başvurusu sonrası adımlar burada görünür."
+        />
+      {:else}
+        <ol class="timeline">
+          {#each events as event (event.step + event.created_at)}
+            <li class="step" class:step-classified={event.step === 'classified'}>
+              <span class="step-num" aria-hidden="true">{STEP_ICONS[event.step] ?? '•'}</span>
+              <div class="step-body">
+                <div class="step-head">
+                  <span class="step-label mono-label">{event.label}</span>
+                  <span class="step-time mono-meta">{formatDateTime(event.created_at)}</span>
+                </div>
+                {#each detailLines(event) as line}
+                  <p class="step-line mono-meta">{line}</p>
+                {/each}
+              </div>
+            </li>
+          {/each}
+        </ol>
+      {/if}
+    </section>
+  </div>
+{/if}
+
+<style>
+  .page-title {
+    font-size: 34px;
+    margin-bottom: var(--space-2);
+  }
+
+  .page-sub {
+    color: var(--muted);
+    margin: 0 0 var(--space-5);
+    max-width: 640px;
+  }
+
+  .model-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: var(--space-4);
+    margin-bottom: var(--space-6);
+  }
+
+  .model-card {
+    border: var(--border);
+    background: var(--card);
+    padding: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .active-card {
+    border-top: 8px solid var(--signal);
+  }
+
+  .muted-card {
+    border-top: 8px solid var(--muted);
+  }
+
+  .card-tag {
+    color: var(--signal-text);
+  }
+
+  .muted-card .card-tag {
+    color: var(--muted);
+  }
+
+  .model-name {
+    font-size: 26px;
+  }
+
+  .model-name-small {
+    font-size: 20px;
+  }
+
+  .model-desc {
+    margin: 0;
+    line-height: 1.55;
+  }
+
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .reason-chip {
+    border: 2px solid var(--ink);
+    background: var(--paper);
+    padding: 1px var(--space-2);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .card-note {
+    color: var(--muted);
+    margin: auto 0 0;
+    padding-top: var(--space-2);
+  }
+
+  .f1-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  .dist {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .dist-row {
+    display: grid;
+    grid-template-columns: 130px 1fr 30px;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .dist-label {
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .dist-bar {
+    display: block;
+    height: 12px;
+    border: 2px solid var(--ink);
+    background: var(--paper);
+  }
+
+  .dist-fill {
+    display: block;
+    height: 100%;
+  }
+
+  .fill-frontend { background: var(--cat-frontend-solid); }
+  .fill-backend { background: var(--cat-backend-solid); }
+  .fill-data { background: var(--cat-data-solid); }
+  .fill-network { background: var(--cat-network-solid); }
+  .fill-unclassified { background: var(--cat-unclassified-solid); }
+
+  .dist-count {
+    text-align: right;
+  }
+
+  .live-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-4);
+  }
+
+  .live-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .live-num {
+    font-size: 34px;
+    line-height: 1;
+  }
+
+  .live-alert {
+    color: var(--signal-text);
+  }
+
+  .log-layout {
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: var(--space-5);
+    align-items: start;
+  }
+
+  @media (max-width: 900px) {
+    .log-layout {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .selector-title {
+    margin-bottom: var(--space-3);
+    display: block;
+  }
+
+  .selector {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .selector-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    text-align: left;
+    border: var(--border);
+    background: var(--card);
+    border-radius: 0;
+    padding: var(--space-3);
+    color: var(--ink);
+    min-height: 64px;
+  }
+
+  .selector-item.active {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .selector-item.active .selector-meta {
+    color: var(--paper);
+  }
+
+  .selector-subject {
+    font-weight: 600;
+  }
+
+  .selector-meta {
+    color: var(--muted);
+  }
+
+  .muted-text {
+    color: var(--muted);
+  }
+
+  .timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-left: 3px solid var(--ink);
+    margin-left: 19px;
+    padding-left: var(--space-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .step {
+    position: relative;
+  }
+
+  .step-num {
+    position: absolute;
+    left: calc(-1 * var(--space-5) - 21px);
+    top: 0;
+    width: 38px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--card);
+    border: var(--border);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .step-classified .step-num {
+    background: var(--signal);
+    color: #fff;
+  }
+
+  .step-head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+  }
+
+  .step-time {
+    color: var(--muted);
+  }
+
+  .step-line {
+    margin: 2px 0 0;
+    color: var(--ink);
+    word-break: break-word;
+  }
+
+  .step-classified .step-label {
+    color: var(--signal-text);
+  }
+</style>

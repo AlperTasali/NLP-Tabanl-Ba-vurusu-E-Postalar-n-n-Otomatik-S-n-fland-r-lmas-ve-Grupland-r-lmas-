@@ -52,6 +52,7 @@
         <a href="/profile" class:active={isActive('/profile')}>Şirket</a>
         <a href="/imap" class:active={isActive('/imap')}>IMAP</a>
         <a href="/test-email" class:active={isActive('/test-email')}>Test E-postası</a>
+        <a href="/logs" class:active={isActive('/logs')}>İşlem Günlüğü</a>
       </nav>
       <div class="topbar-user">
         <span class="mono-meta user-mail">{$session.user.email}</span>

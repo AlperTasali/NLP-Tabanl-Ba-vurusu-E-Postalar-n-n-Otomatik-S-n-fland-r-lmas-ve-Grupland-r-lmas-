@@ -20,7 +20,13 @@
   let summary = $state(null);
   let loading = $state(true);
   let error = $state('');
-  let view = $state('kanban');
+  let view = $state((() => {
+    try {
+      return JSON.parse(localStorage.getItem('applications.viewprefs') ?? '{}').view ?? 'kanban';
+    } catch {
+      return 'kanban';
+    }
+  })());
 
   const PREFS_KEY = 'applications.viewprefs';
   const LAST_SEEN_KEY = 'applications.lastSeen';
@@ -39,12 +45,26 @@
   let ordering = $state(savedPrefs.ordering ?? '');
   let dateFrom = $state(savedPrefs.dateFrom ?? '');
   let dateTo = $state(savedPrefs.dateTo ?? '');
-  view = savedPrefs.view ?? view;
 
   let selectedIds = $state([]);
   let actionMessage = $state('');
   let bulkBusy = $state(false);
   let exportBusy = $state(false);
+  let syncBusy = $state(false);
+
+  async function syncNow() {
+    syncBusy = true;
+    error = '';
+    try {
+      const res = await api.imap.sync();
+      actionMessage = `Senkron tamamlandı: ${res.saved} yeni başvuru eklendi (${res.fetched} posta çekildi, ${res.duplicates} mükerrer atlandı, ${res.failed} hatalı).`;
+      await load();
+    } catch (err) {
+      error = err.message || 'Senkron başarısız.';
+    } finally {
+      syncBusy = false;
+    }
+  }
   let newIds = $state(new Set());
 
   $effect(() => {
@@ -389,6 +409,9 @@
   <Button type="button" variant="outline" loading={exportBusy} onclick={exportCsv}>
     CSV indir
   </Button>
+  <Button type="button" variant="ink" loading={syncBusy} onclick={syncNow}>
+    Senkronize et
+  </Button>
 </form>
 
 {#if actionMessage}
@@ -530,6 +553,14 @@
       </span>
       <span>Durum</span>
       <span>{STATUS_LABELS[detail.status] ?? detail.status}</span>
+      <span>Kaynak</span>
+      <span>
+        {detail.source === 'imap'
+          ? 'E-posta (IMAP)'
+          : detail.source === 'test'
+            ? 'Test başvurusu'
+            : 'Manuel / API'}
+      </span>
       {#if detail.prediction_reason?.length}
         <span>Gerekçe</span>
         <span class="reason-chips">
@@ -555,6 +586,12 @@
         <span>{detail.extracted_data.experience_years} yıl</span>
       {/if}
     </div>
+
+    {#if detail.has_duplicate}
+      <Banner kind="warning" title="Mükerrer olabilir">
+        Aynı gönderen adresinden başka başvuru(lar) var. Detay için arama kutusunu kullanın.
+      </Banner>
+    {/if}
 
     <div class="detail-body">
       {(detail.clean_text || detail.body_text || '').trim() || 'Gövde metni yok.'}

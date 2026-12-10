@@ -2,6 +2,7 @@
   import { STATUS_LABELS, effectiveCategoryKey } from '../categories.js';
   import { formatDateTime, formatPercent } from '../tr.js';
   import CategoryChip from './CategoryChip.svelte';
+  import CategoryIcon from './CategoryIcon.svelte';
 
   let { items = [], onopen = () => {}, selectedIds = $bindable([]), isNew = () => false } = $props();
 
@@ -51,6 +52,12 @@
           </span>
           <span class="row-sender mono-meta">
             {item.sender_name || item.sender_email}
+            {#if item.attachment_count > 0}
+              · <CategoryIcon icon="clip" size={12} /> {item.attachment_count} ek
+            {/if}
+            {#if item.has_duplicate}
+              · <span class="dup-badge">mükerrer olabilir</span>
+            {/if}
           </span>
         </span>
         <span class="row-date mono-meta">{formatDateTime(item.sent_at || item.created_at)}</span>
@@ -172,6 +179,17 @@
     font-weight: 600;
     letter-spacing: 0.06em;
     padding: 2px 6px;
+  }
+
+  .dup-badge {
+    border: 2px solid var(--warning-text);
+    background: var(--warning-bg);
+    color: var(--warning-text);
+    padding: 0 4px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
   }
 
   .row-sender,

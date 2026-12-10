@@ -18,7 +18,7 @@ class Command(BaseCommand):
         for app in apps.iterator():
             extracted = app.extracted_data or {}
             documents = []
-            if app.source == EmailApplication.Source.IMAP:
+            if app.source == EmailApplication.Source.IMAP or app.uid is not None:
                 documents.append(
                     ProcessingEvent(
                         application=app,
@@ -89,9 +89,16 @@ class Command(BaseCommand):
                 ProcessingEvent(
                     application=app,
                     step=ProcessingEvent.Step.SAVED,
-                    detail={"source": app.source, "note": "backfill"},
+                    detail={
+                        "source": "imap" if app.uid is not None else app.source,
+                        "note": "backfill",
+                    },
                 )
             )
             ProcessingEvent.objects.bulk_create(documents)
+            # Zaman çizelgesi tutarlılığı: adımlar kaydın kendi oluşma zamanını taşır
+            ProcessingEvent.objects.filter(application=app).update(
+                created_at=app.created_at
+            )
             created += 1
         self.stdout.write(f"Backfill tamam: {created} başvuruya günlük üretildi.")

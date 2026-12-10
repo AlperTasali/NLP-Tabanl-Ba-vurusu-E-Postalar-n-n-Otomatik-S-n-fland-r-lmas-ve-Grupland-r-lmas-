@@ -29,6 +29,10 @@
     <circle cx="5" cy="19" r="2.5" />
     <circle cx="19" cy="19" r="2.5" />
     <path d="M12 7.5 6.5 16.8M12 7.5l5.5 9.3M7.5 19h9" />
+  {:else if icon === 'clip'}
+    <path
+      d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"
+    />
   {:else if icon === 'wedge'}
     <path d="M4 20 20 4v16z" fill="currentColor" stroke="none" />
     <rect x="3" y="3" width="4" height="4" fill="currentColor" stroke="none" />
