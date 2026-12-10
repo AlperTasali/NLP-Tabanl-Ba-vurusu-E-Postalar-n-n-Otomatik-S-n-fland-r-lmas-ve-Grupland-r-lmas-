@@ -36,6 +36,12 @@ export async function register(payload) {
   return data;
 }
 
+export async function refreshUser() {
+  const user = await api.auth.me();
+  session.update((s) => ({ ...s, user }));
+  return user;
+}
+
 export async function logout() {
   await clearTokens();
   session.set({ user: null, ready: true });

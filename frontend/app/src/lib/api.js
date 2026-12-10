@@ -120,6 +120,9 @@ export const api = {
       return data;
     },
     me: () => request('/auth/me/'),
+    updateMe: (payload) => request('/auth/me/', { method: 'PATCH', body: payload }),
+    changePassword: (payload) =>
+      request('/auth/change-password/', { method: 'POST', body: payload }),
   },
 
   company: {
@@ -155,6 +158,37 @@ export const api = {
       request(`/applications/${id}/`, { method: 'PATCH', body: payload }),
     summary: () => request('/applications/summary/'),
     create: (payload) => request('/applications/', { method: 'POST', body: payload }),
+    history: (id) => request(`/applications/${id}/history/`),
+    notes: (id) => request(`/applications/${id}/notes/`),
+    addNote: (id, text) =>
+      request(`/applications/${id}/notes/`, { method: 'POST', body: { text } }),
+    bulk: (payload) =>
+      request('/applications/bulk/', { method: 'POST', body: payload }),
+    delete: (id) => request(`/applications/${id}/`, { method: 'DELETE' }),
+    async exportCsv(params = {}) {
+      const qs = new URLSearchParams(
+        Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null),
+      ).toString();
+      const token = await storageGet(TOKEN_KEYS.access);
+      const res = await fetch(`${API_BASE}/applications/export/${qs ? `?${qs}` : ''}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new ApiError(res.status, data?.detail || 'Dışa aktarma başarısız.');
+      }
+      return res.blob();
+    },
+    async attachmentUrl(applicationId, attachmentId) {
+      const token = await storageGet(TOKEN_KEYS.access);
+      const res = await fetch(
+        `${API_BASE}/applications/${applicationId}/attachments/${attachmentId}/download/`,
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+      );
+      if (!res.ok) throw new ApiError(res.status, 'CV dosyası açılamadı.');
+      const blob = await res.blob();
+      return URL.createObjectURL(blob);
+    },
   },
 
   testEmail: {

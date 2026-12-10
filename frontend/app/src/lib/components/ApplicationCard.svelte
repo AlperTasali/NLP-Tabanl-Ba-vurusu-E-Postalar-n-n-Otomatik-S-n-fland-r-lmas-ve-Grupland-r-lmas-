@@ -3,7 +3,7 @@
   import { formatDateTime, formatPercent } from '../tr.js';
   import CategoryChip from './CategoryChip.svelte';
 
-  let { item, onopen = () => {} } = $props();
+  let { item, onopen = () => {}, isNewFlag = false } = $props();
   const meta = $derived(categoryMeta(item.manual_category || item.predicted_category));
 </script>
 
@@ -14,7 +14,10 @@
       <span class="mono-meta conf">{formatPercent(item.confidence_score)}</span>
     {/if}
   </span>
-  <span class="card-subject">{item.subject || '(konusuz)'}</span>
+  <span class="card-subject">
+    {item.subject || '(konusuz)'}
+    {#if isNewFlag}<span class="new-badge">YENİ</span>{/if}
+  </span>
   <span class="card-sender mono-meta">
     {item.sender_name || item.sender_email}
   </span>
@@ -97,5 +100,22 @@
   .card-meta {
     color: var(--muted);
     margin-top: auto;
+  }
+
+  .card-subject {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+
+  .new-badge {
+    background: var(--signal);
+    color: #fff;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    padding: 2px 6px;
   }
 </style>

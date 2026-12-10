@@ -6,7 +6,7 @@
   import Sunburst from '#lib/components/Sunburst.svelte';
   import TextInput from '#lib/components/TextInput.svelte';
   import { api } from '#lib/api.js';
-  import { session } from '#lib/store.js';
+  import { refreshUser, session } from '#lib/store.js';
 
   let form = $state({
     name: '',
@@ -43,6 +43,68 @@
       loading = false;
     }
   });
+
+  let accountForm = $state({ first_name: '', last_name: '' });
+  let accountEmail = $state('');
+  let accountBusy = $state(false);
+  let accountError = $state('');
+  let accountSuccess = $state('');
+  let passwordForm = $state({ current_password: '', new_password: '', confirm: '' });
+  let passwordBusy = $state(false);
+  let passwordError = $state('');
+  let passwordSuccess = $state('');
+
+  $effect(() => {
+    if ($session.user) {
+      accountForm = {
+        first_name: $session.user.first_name ?? '',
+        last_name: $session.user.last_name ?? '',
+      };
+      accountEmail = $session.user.email ?? '';
+    }
+  });
+
+  async function saveAccount(event) {
+    event.preventDefault();
+    accountBusy = true;
+    accountError = '';
+    accountSuccess = '';
+    try {
+      await api.auth.updateMe({
+        first_name: accountForm.first_name.trim(),
+        last_name: accountForm.last_name.trim(),
+      });
+      await refreshUser();
+      accountSuccess = 'Kullanıcı bilgileri güncellendi.';
+    } catch (err) {
+      accountError = err.message || 'Güncellenemedi.';
+    } finally {
+      accountBusy = false;
+    }
+  }
+
+  async function changePassword(event) {
+    event.preventDefault();
+    passwordError = '';
+    passwordSuccess = '';
+    if (passwordForm.new_password !== passwordForm.confirm) {
+      passwordError = 'Yeni parolalar eşleşmiyor.';
+      return;
+    }
+    passwordBusy = true;
+    try {
+      await api.auth.changePassword({
+        current_password: passwordForm.current_password,
+        new_password: passwordForm.new_password,
+      });
+      passwordForm = { current_password: '', new_password: '', confirm: '' };
+      passwordSuccess = 'Parola değiştirildi.';
+    } catch (err) {
+      passwordError = err.message || 'Parola değiştirilemedi.';
+    } finally {
+      passwordBusy = false;
+    }
+  }
 
   async function save(event) {
     event.preventDefault();
@@ -93,6 +155,48 @@
       <Button type="submit" variant="primary" loading={saving}>Kaydet</Button>
     {/if}
   </form>
+
+  <section class="account-section">
+    <h2 class="headline account-title">Hesabım</h2>
+    {#if accountError}<Banner kind="error" title="Hata">{accountError}</Banner>{/if}
+    {#if accountSuccess}<Banner kind="success" title="Güncellendi">{accountSuccess}</Banner>{/if}
+    <form class="account-form" onsubmit={saveAccount}>
+      <TextInput label="E-posta" bind:value={accountEmail} disabled />
+      <div class="grid-2">
+        <TextInput label="Ad" autocomplete="given-name" bind:value={accountForm.first_name} />
+        <TextInput label="Soyad" autocomplete="family-name" bind:value={accountForm.last_name} />
+      </div>
+      <Button type="submit" variant="ink" loading={accountBusy}>Bilgileri kaydet</Button>
+    </form>
+
+    <h3 class="mono-label password-heading">Parola değiştir</h3>
+    {#if passwordError}<Banner kind="error" title="Hata">{passwordError}</Banner>{/if}
+    {#if passwordSuccess}<Banner kind="success" title="Tamam">{passwordSuccess}</Banner>{/if}
+    <form class="account-form" onsubmit={changePassword}>
+      <TextInput
+        label="Mevcut parola"
+        type="password"
+        autocomplete="current-password"
+        bind:value={passwordForm.current_password}
+        required
+      />
+      <TextInput
+        label="Yeni parola"
+        type="password"
+        autocomplete="new-password"
+        bind:value={passwordForm.new_password}
+        required
+      />
+      <TextInput
+        label="Yeni parola (tekrar)"
+        type="password"
+        autocomplete="new-password"
+        bind:value={passwordForm.confirm}
+        required
+      />
+      <Button type="submit" variant="primary" loading={passwordBusy}>Parolayı değiştir</Button>
+    </form>
+  </section>
 </div>
 
 <style>
@@ -153,5 +257,28 @@
     width: 22px;
     height: 22px;
     accent-color: var(--signal);
+  }
+
+  .account-section {
+    border-top: var(--border);
+    padding: var(--space-5) var(--space-4) var(--space-6);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .account-title {
+    font-size: 22px;
+  }
+
+  .account-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+  }
+
+  .password-heading {
+    margin-top: var(--space-3);
   }
 </style>

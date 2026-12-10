@@ -22,10 +22,41 @@
   let error = $state('');
   let view = $state('kanban');
 
-  let searchDraft = $state('');
-  let search = $state('');
-  let statusFilter = $state('');
-  let categoryFilter = $state('');
+  const PREFS_KEY = 'applications.viewprefs';
+  const LAST_SEEN_KEY = 'applications.lastSeen';
+  const savedPrefs = (() => {
+    try {
+      return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}');
+    } catch {
+      return {};
+    }
+  })();
+
+  let searchDraft = $state(savedPrefs.search ?? '');
+  let search = $state(savedPrefs.search ?? '');
+  let statusFilter = $state(savedPrefs.statusFilter ?? '');
+  let categoryFilter = $state(savedPrefs.categoryFilter ?? '');
+  let ordering = $state(savedPrefs.ordering ?? '');
+  let dateFrom = $state(savedPrefs.dateFrom ?? '');
+  let dateTo = $state(savedPrefs.dateTo ?? '');
+  view = savedPrefs.view ?? view;
+
+  let selectedIds = $state([]);
+  let actionMessage = $state('');
+  let bulkBusy = $state(false);
+  let exportBusy = $state(false);
+  let newIds = $state(new Set());
+
+  $effect(() => {
+    localStorage.setItem(
+      PREFS_KEY,
+      JSON.stringify({ search, statusFilter, categoryFilter, view, ordering, dateFrom, dateTo }),
+    );
+  });
+
+  function isNew(item) {
+    return !!item?.id && newIds.has(item.id);
+  }
 
   let columns = $state({
     frontend: [],
@@ -37,6 +68,10 @@
 
   let selected = $state(null);
   let detail = $state(null);
+  let detailHistory = $state([]);
+  let detailNotes = $state([]);
+  let noteText = $state('');
+  let deleteConfirm = $state(false);
   let detailLoading = $state(false);
   let actionBusy = $state(false);
 
@@ -56,7 +91,14 @@
     loading = true;
     error = '';
     try {
-      const params = { search, status: statusFilter, category: categoryFilter };
+      const params = {
+        search,
+        status: statusFilter,
+        category: categoryFilter,
+        ordering,
+        date_from: dateFrom,
+        date_to: dateTo,
+      };
       const [listData, summaryData] = await Promise.all([
         api.applications.listAll(params),
         api.applications.summary(),
@@ -64,6 +106,20 @@
       items = listData;
       summary = summaryData;
       columns = groupColumns(listData);
+      selectedIds = selectedIds.filter((id) => listData.some((i) => i.id === id));
+
+      const lastSeenRaw = localStorage.getItem(LAST_SEEN_KEY);
+      if (lastSeenRaw) {
+        const lastSeen = Number(lastSeenRaw);
+        newIds = new Set(
+          listData
+            .filter((i) => i.created_at && new Date(i.created_at).getTime() > lastSeen)
+            .map((i) => i.id),
+        );
+      } else {
+        newIds = new Set();
+      }
+      localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
     } catch (err) {
       error = err.message || 'Başvurular yüklenemedi.';
     } finally {
@@ -98,14 +154,116 @@
   async function openDetail(item) {
     selected = item;
     detail = null;
+    detailHistory = [];
+    detailNotes = [];
+    noteText = '';
+    deleteConfirm = false;
     detailLoading = true;
     try {
-      detail = await api.applications.get(item.id);
+      const [detailData, historyData, notesData] = await Promise.all([
+        api.applications.get(item.id),
+        api.applications.history(item.id).catch(() => ({ results: [] })),
+        api.applications.notes(item.id).catch(() => ({ results: [] })),
+      ]);
+      detail = detailData;
+      detailHistory = historyData.results ?? historyData;
+      detailNotes = notesData.results ?? notesData;
     } catch (err) {
       error = err.message || 'Detay açılamadı.';
       selected = null;
     } finally {
       detailLoading = false;
+    }
+  }
+
+  async function refreshDetailExtras() {
+    if (!detail) return;
+    const [historyData, notesData] = await Promise.all([
+      api.applications.history(detail.id).catch(() => ({ results: detailHistory })),
+      api.applications.notes(detail.id).catch(() => ({ results: detailNotes })),
+    ]);
+    detailHistory = historyData.results ?? historyData;
+    detailNotes = notesData.results ?? notesData;
+  }
+
+  async function addNote() {
+    const text = noteText.trim();
+    if (!text || !detail) return;
+    actionBusy = true;
+    try {
+      await api.applications.addNote(detail.id, text);
+      noteText = '';
+      await refreshDetailExtras();
+    } catch (err) {
+      error = err.message || 'Not eklenemedi.';
+    } finally {
+      actionBusy = false;
+    }
+  }
+
+  async function openAttachment(attachment) {
+    try {
+      const url = await api.applications.attachmentUrl(detail.id, attachment.id);
+      window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      error = err.message || 'CV dosyası açılamadı.';
+    }
+  }
+
+  async function deleteSelected() {
+    if (!detail) return;
+    actionBusy = true;
+    try {
+      await api.applications.delete(detail.id);
+      selected = null;
+      detail = null;
+      await load();
+    } catch (err) {
+      error = err.message || 'Başvuru silinemedi.';
+    } finally {
+      actionBusy = false;
+    }
+  }
+
+  async function applyBulk(payload) {
+    if (!selectedIds.length) return;
+    bulkBusy = true;
+    try {
+      const res = await api.applications.bulk({ ids: [...selectedIds], ...payload });
+      error = '';
+      selectedIds = [];
+      await load();
+      actionMessage = `${res.updated} kayıt güncellendi${res.skipped ? `, ${res.skipped} atlandı` : ''}.`;
+    } catch (err) {
+      error = err.message || 'Toplu işlem başarısız.';
+    } finally {
+      bulkBusy = false;
+    }
+  }
+
+  async function exportCsv() {
+    exportBusy = true;
+    try {
+      const blob = await api.applications.exportCsv({
+        search,
+        status: statusFilter,
+        category: categoryFilter,
+        ordering,
+        date_from: dateFrom,
+        date_to: dateTo,
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'basvurular.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      error = '';
+    } catch (err) {
+      error = err.message || 'CSV indirilemedi.';
+    } finally {
+      exportBusy = false;
     }
   }
 
@@ -122,6 +280,7 @@
     } finally {
       actionBusy = false;
     }
+    await refreshDetailExtras();
   }
 
   const totalForBar = $derived(summary?.total || 1);
@@ -169,6 +328,14 @@
     <p class="mono-meta last-sync">
       Son senkron: {summary.last_sync_at ? formatDateTime(summary.last_sync_at) : 'henüz yok'}
     </p>
+    {#if summary.by_status && Object.keys(summary.by_status).length}
+      <p class="mono-meta status-summary">
+        Durumlar:
+        {#each Object.entries(summary.by_status) as [value, count]}
+          <span class="status-chip">{STATUS_LABELS[value] ?? value}: {count}</span>
+        {/each}
+      </p>
+    {/if}
   </section>
 {/if}
 
@@ -202,9 +369,67 @@
       {/each}
     </select>
   </label>
+  <label class="select-box">
+    <span class="mono-label">Sırala</span>
+    <select bind:value={ordering} onchange={load} aria-label="Sıralama">
+      <option value="">Tarih (yeni→eski)</option>
+      <option value="sent_at">Tarih (eski→yeni)</option>
+      <option value="-confidence_score">Güven (yüksek→düşük)</option>
+      <option value="confidence_score">Güven (düşük→yüksek)</option>
+    </select>
+  </label>
+  <label class="select-box">
+    <span class="mono-label">Başlangıç</span>
+    <input type="date" bind:value={dateFrom} onchange={load} aria-label="Başlangıç tarihi" />
+  </label>
+  <label class="select-box">
+    <span class="mono-label">Bitiş</span>
+    <input type="date" bind:value={dateTo} onchange={load} aria-label="Bitiş tarihi" />
+  </label>
+  <Button type="button" variant="outline" loading={exportBusy} onclick={exportCsv}>
+    CSV indir
+  </Button>
 </form>
 
-{#if search || statusFilter || categoryFilter}
+{#if actionMessage}
+  <Banner kind="success" title="Tamam">{actionMessage}</Banner>
+{/if}
+
+{#if selectedIds.length}
+  <div class="bulk-bar" role="region" aria-label="Toplu işlemler">
+    <span class="mono-label bulk-count">{selectedIds.length} seçili</span>
+    <Button type="button" variant="ink" loading={bulkBusy} onclick={() => applyBulk({ status: 'accepted' })}>
+      Kabul et
+    </Button>
+    <Button type="button" variant="outline" loading={bulkBusy} onclick={() => applyBulk({ status: 'rejected' })}>
+      Reddet
+    </Button>
+    <label class="bulk-cat">
+      <span class="mono-label">Kategori</span>
+      <select id="bulk-category" aria-label="Toplu kategori">
+        <option value="">Seç…</option>
+        <option value="unclassified">Sınıflandırılmamış</option>
+        {#each COLUMNS.filter((c) => c.key !== 'unclassified') as col}
+          <option value={col.name}>{col.name}</option>
+        {/each}
+      </select>
+    </label>
+    <Button
+      type="button"
+      variant="primary"
+      loading={bulkBusy}
+      onclick={() => {
+        const v = document.getElementById('bulk-category')?.value;
+        if (v) applyBulk({ manual_category: v });
+      }}
+    >
+      Uygula
+    </Button>
+    <Button type="button" variant="ghost" onclick={() => (selectedIds = [])}>Temizle</Button>
+  </div>
+{/if}
+
+{#if search || statusFilter || categoryFilter || dateFrom || dateTo}
   <div class="active-filters">
     <span class="mono-label">Filtreler:</span>
     {#if search}
@@ -235,6 +460,16 @@
         }}
       />
     {/if}
+    {#if dateFrom || dateTo}
+      <FilterChip
+        label={`tarih: ${dateFrom || '…'} → ${dateTo || '…'}`}
+        onremove={() => {
+          dateFrom = '';
+          dateTo = '';
+          load();
+        }}
+      />
+    {/if}
   </div>
 {/if}
 
@@ -255,12 +490,12 @@
       </Button>
     </EmptyState>
   {:else if view === 'kanban'}
-    <KanbanBoard bind:columns onmove={handleMove} onopen={openDetail} />
+    <KanbanBoard bind:columns onmove={handleMove} onopen={openDetail} isNewFn={isNew} />
     <p class="mono-meta drag-hint">
       Kartı sürükleyerek veya kart detayından “Şu kategoriye taşı” ile kategoriyi değiştir.
     </p>
   {:else}
-    <ListView {items} onopen={openDetail} />
+    <ListView {items} onopen={openDetail} bind:selectedIds {isNew} />
   {/if}
 </div>
 
@@ -295,6 +530,30 @@
       </span>
       <span>Durum</span>
       <span>{STATUS_LABELS[detail.status] ?? detail.status}</span>
+      {#if detail.prediction_reason?.length}
+        <span>Gerekçe</span>
+        <span class="reason-chips">
+          {#each detail.prediction_reason as reason}
+            <span class="reason-chip">{reason}</span>
+          {/each}
+        </span>
+      {/if}
+      {#if detail.extracted_data?.phone}
+        <span>Telefon</span>
+        <span><a href={`tel:${detail.extracted_data.phone}`}>{detail.extracted_data.phone}</a></span>
+      {/if}
+      {#if detail.extracted_data?.skills?.length}
+        <span>Beceriler</span>
+        <span class="reason-chips">
+          {#each detail.extracted_data.skills as skill}
+            <span class="reason-chip">{skill}</span>
+          {/each}
+        </span>
+      {/if}
+      {#if detail.extracted_data?.experience_years}
+        <span>Deneyim</span>
+        <span>{detail.extracted_data.experience_years} yıl</span>
+      {/if}
     </div>
 
     <div class="detail-body">
@@ -304,6 +563,28 @@
     {#if detail.attachment_text}
       <h4 class="mono-label section-label">CV metni (PDF ekinden çıkarıldı)</h4>
       <div class="detail-body attachment-body">{detail.attachment_text}</div>
+    {:else if detail.attachment_count > 0}
+      <h4 class="mono-label section-label">Ek(ler)</h4>
+      <Banner kind="warning" title="Metin çıkarılamadı">
+        Ek dosyada okunabilir metin bulunamadı (taranmış PDF olabilir). Orijinal dosyayı indirme butonundan inceleyin.
+      </Banner>
+    {/if}
+
+    {#if detail.attachments?.length}
+      <h4 class="mono-label section-label">Ek dosyalar</h4>
+      <div class="attachment-list">
+        {#each detail.attachments as attachment}
+          <div class="attachment-row">
+            <span class="attachment-name mono-meta">{attachment.filename}</span>
+            <span class="mono-meta attachment-size">
+              {Math.max(1, Math.round(attachment.size / 1024))} KB
+            </span>
+            <Button type="button" variant="outline" onclick={() => openAttachment(attachment)}>
+              CV'yi aç / indir
+            </Button>
+          </div>
+        {/each}
+      </div>
     {/if}
 
     <h4 class="mono-label section-label">Şu kategoriye taşı</h4>
@@ -343,6 +624,70 @@
           {label}
         </button>
       {/each}
+    </div>
+
+    <h4 class="mono-label section-label section-gap">Notlar</h4>
+    <div class="notes-list">
+      {#each detailNotes as note (note.id)}
+        <div class="note-row">
+          <p class="note-text">{note.text}</p>
+          <p class="mono-meta note-meta">{note.author_email ?? 'sistem'} · {formatDateTime(note.created_at)}</p>
+        </div>
+      {:else}
+        <p class="mono-meta notes-empty">Henüz not yok.</p>
+      {/each}
+    </div>
+    <form
+      class="note-form"
+      onsubmit={(e) => {
+        e.preventDefault();
+        addNote();
+      }}
+    >
+      <input
+        type="text"
+        placeholder="Not ekle…"
+        bind:value={noteText}
+        aria-label="Yeni not"
+      />
+      <Button type="submit" variant="ink" loading={actionBusy}>Ekle</Button>
+    </form>
+
+    <h4 class="mono-label section-label section-gap">Geçmiş</h4>
+    <div class="history-list">
+      {#each detailHistory as entry (entry.id)}
+        <div class="history-row mono-meta">
+          <span class="history-kind">{entry.kind === 'auto' ? 'OTOMATİK' : entry.kind === 'manual' ? 'MANUEL' : 'DURUM'}</span>
+          <span>
+            {#if entry.kind === 'status'}
+              {STATUS_LABELS[entry.old_status] ?? entry.old_status} → {STATUS_LABELS[entry.new_status] ?? entry.new_status}
+            {:else}
+              {entry.old_category || '-'} → {entry.new_category || '-'}
+            {/if}
+          </span>
+          <span class="history-meta">{formatDateTime(entry.created_at)}{entry.actor_email ? ` · ${entry.actor_email}` : ' · sistem'}</span>
+        </div>
+      {:else}
+        <p class="mono-meta notes-empty">Geçmiş kaydı yok.</p>
+      {/each}
+    </div>
+
+    <div class="danger-zone">
+      {#if deleteConfirm}
+        <p class="mono-label danger-text">Bu başvuru ve CV dosyası kalıcı silinecek. Emin misiniz?</p>
+        <div class="danger-actions">
+          <Button type="button" variant="primary" loading={actionBusy} onclick={deleteSelected}>
+            Evet, sil
+          </Button>
+          <Button type="button" variant="outline" onclick={() => (deleteConfirm = false)}>
+            Vazgeç
+          </Button>
+        </div>
+      {:else}
+        <Button type="button" variant="ghost" onclick={() => (deleteConfirm = true)}>
+          Başvuruyu sil
+        </Button>
+      {/if}
     </div>
   {/if}
 </Modal>
@@ -614,6 +959,186 @@
     width: 12px;
     height: 12px;
     background: var(--ink);
+  }
+
+  .status-summary {
+    grid-column: 1 / -1;
+    color: var(--muted);
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+  }
+
+  .status-chip {
+    border: 2px solid var(--ink);
+    background: var(--card);
+    padding: 2px var(--space-2);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .bulk-bar {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+    border: var(--border);
+    background: var(--ink);
+    color: var(--paper);
+    padding: var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+
+  .bulk-bar .bulk-count {
+    color: var(--paper);
+    align-self: center;
+  }
+
+  .bulk-cat {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .bulk-cat select {
+    border: 2px solid var(--paper);
+    background: var(--card);
+    color: var(--ink);
+    min-height: 48px;
+    padding: 0 var(--space-2);
+    border-radius: 0;
+  }
+
+  .reason-chips {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .reason-chip {
+    border: 2px solid var(--ink);
+    background: var(--paper);
+    padding: 1px var(--space-2);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .attachment-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-bottom: var(--space-5);
+  }
+
+  .attachment-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    border: var(--border);
+    background: var(--card);
+    padding: var(--space-2) var(--space-3);
+    flex-wrap: wrap;
+  }
+
+  .attachment-name {
+    font-weight: 600;
+    flex: 1;
+    min-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .attachment-size {
+    color: var(--muted);
+  }
+
+  .section-gap {
+    margin-top: var(--space-5);
+  }
+
+  .notes-list,
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+
+  .note-row {
+    border: var(--border);
+    background: var(--card);
+    padding: var(--space-3);
+  }
+
+  .note-text {
+    margin: 0 0 4px;
+  }
+
+  .note-meta,
+  .notes-empty {
+    color: var(--muted);
+    margin: 0;
+  }
+
+  .note-form {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .note-form input {
+    flex: 1;
+    min-width: 0;
+    border: var(--border);
+    background: var(--card);
+    border-radius: 0;
+    min-height: 48px;
+    padding: 0 var(--space-3);
+    font-size: 15px;
+    color: var(--ink);
+  }
+
+  .history-row {
+    display: grid;
+    grid-template-columns: 90px 1fr;
+    gap: 4px var(--space-3);
+    border: var(--border);
+    background: var(--card);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .history-kind {
+    font-weight: 600;
+    color: var(--signal-text);
+  }
+
+  .history-meta {
+    grid-column: 2;
+    color: var(--muted);
+  }
+
+  .danger-zone {
+    margin-top: var(--space-6);
+    border-top: 2px solid var(--error-text);
+    padding-top: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    align-items: flex-start;
+  }
+
+  .danger-text {
+    color: var(--error-text);
+  }
+
+  .danger-actions {
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
   }
 
   @media (max-width: 900px) {

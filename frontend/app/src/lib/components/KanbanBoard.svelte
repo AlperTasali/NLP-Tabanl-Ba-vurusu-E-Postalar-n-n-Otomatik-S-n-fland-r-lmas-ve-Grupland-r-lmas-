@@ -5,7 +5,7 @@
   import ApplicationCard from './ApplicationCard.svelte';
   import CategoryIcon from './CategoryIcon.svelte';
 
-  let { columns = $bindable({}), onmove = () => {}, onopen = () => {} } = $props();
+  let { columns = $bindable({}), onmove = () => {}, onopen = () => {}, isNewFn = () => false } = $props();
 
   function handleFinalize(event, columnKey) {
     columns[columnKey] = event.detail.items;
@@ -36,7 +36,7 @@
       >
         {#each columns[column.key] ?? [] as item (item.id)}
           <div class="dnd-item">
-            <ApplicationCard {item} {onopen} />
+            <ApplicationCard {item} {onopen} isNewFlag={isNewFn(item)} />
           </div>
         {/each}
         {#if !(columns[column.key] ?? []).length}
