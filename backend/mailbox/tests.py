@@ -167,6 +167,15 @@ class JobApplicationFilterTests(TestCase):
         )
         self.assertFalse(_looks_like_job_application(parsed))
 
+    def test_event_deadline_body_filtered(self):
+        # "Son basvuru tarihi..." duyuru dili birinci sahis niyet degildir
+        parsed = self._parsed(
+            subject="ING Hubs ile Tanışmaya Hazır mısın?",
+            body="Gün boyu oturumlar, networking ve ödüllü Kahoot. Son başvuru 21 Aralık.",
+            sender_email="helloworld@coderspace.io",
+        )
+        self.assertFalse(_looks_like_job_application(parsed))
+
     def test_junk_mail_filtered_out(self):
         parsed = self._parsed(
             subject="Haftalik ekip raporu",

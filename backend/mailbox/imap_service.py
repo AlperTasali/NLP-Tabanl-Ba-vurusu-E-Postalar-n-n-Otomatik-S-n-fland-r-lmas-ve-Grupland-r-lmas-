@@ -555,13 +555,15 @@ SUBJECT_KEYWORDS = (
 )
 
 BODY_INTENT_PHRASES = (
-    "başvur",
+    # Birinci sahis niyet: "son basvuru tarihi" gibi duyuru dili gecemez
+    "başvuruyorum",
+    "başvurmak istiyorum",
+    "başvurum",
+    "başvuruda bulunuyorum",
     "özgeçmiş",
     "ozgecmis",
     "cv'm",
     "ekteki cv",
-    "pozisyonuna",
-    "pozisyonu için",
     "adayım",
     "i am applying",
     "i'm applying",
