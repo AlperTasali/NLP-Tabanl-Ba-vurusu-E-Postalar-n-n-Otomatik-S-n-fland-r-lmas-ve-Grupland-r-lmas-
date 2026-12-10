@@ -74,6 +74,23 @@ class AuthFlowTests(APITestCase):
         self.assertEqual(patch.status_code, 200)
         self.assertEqual(patch.data['first_name'], 'Fatma')
 
+    def test_register_with_new_company_name(self):
+        res = self.client.post(
+            self.register_url,
+            {
+                'email': 'yeni@test.com',
+                'password': 'GucluParola123!',
+                'first_name': 'Yeni',
+                'last_name': 'Kullanıcı',
+                'company_name': 'Yeni Şirket A.Ş.',
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, 201, res.content)
+        user = User.objects.get(email='yeni@test.com')
+        self.assertEqual(user.company.name, 'Yeni Şirket A.Ş.')
+        self.assertEqual(user.role.code, 'user')
+
     def test_refresh_returns_new_access(self):
         reg = self.client.post(self.register_url, self.user_payload, format='json')
         res = self.client.post(
