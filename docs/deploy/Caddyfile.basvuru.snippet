@@ -1,0 +1,35 @@
+# basvuru.yilmazcs.xyz — /etc/caddy/Caddyfile'a eklenecek blok.
+# NOT: @not_cloudflare satirindaki IP aralilari, sunucudaki mevcut
+# global `trusted_proxies static ...` listesinin aynisidir (etkinlikcepte
+# bloguyla ayni desen). Ekleme oncesi: sudo cp /etc/caddy/Caddyfile
+# /etc/caddy/Caddyfile.bak-basvuru && sudo caddy validate --config ... && systemctl reload caddy
+#
+# ONEMLI: try_files, reverse_proxy'den ONCE calistigi icin /api/* ayri bir
+# `handle` blogunda olmalidir; aksi halde API istekleri /index.html'e cevrilip
+# 405 doner (canlida dogrulandi).
+
+basvuru.yilmazcs.xyz {
+	@not_cloudflare not remote_ip 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32 127.0.0.1/32 ::1/128
+	handle @not_cloudflare {
+		respond "Forbidden" 403
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	root * /home/yilmaz/basvuru-frontend
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8000
+	}
+	handle {
+		try_files {path} /index.html
+		file_server {
+			precompressed br gzip
+		}
+	}
+	encode zstd gzip
+}

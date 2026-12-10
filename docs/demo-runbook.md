@@ -137,3 +137,53 @@ npm run dev        # http://localhost:5173
 
 Sunum öncesi son kontrol listesi: ☐ health 200 ☐ giriş denendi
 ☐ bir kart sürüklendi ☐ bir test e-postası gönderildi ☐ tarayıcı tam ekran
+
+## 6. VDS dağıtımı (basvuru.yilmazcs.xyz)
+
+Canlı adres: **https://basvuru.yilmazcs.xyz** (demo hesabı Bölüm 1'dekiyle aynı).
+
+Topoloji (VDS: Debian 13, rootless Podman, Caddy):
+
+- Caddy: statik frontend (`~/basvuru-frontend`) + `/api/*` → `127.0.0.1:8000`.
+  Blok şablonu: `docs/deploy/Caddyfile.basvuru.snippet` (Cloudflare korumalı desen;
+  `try_files` tuzağına dikkat: `/api/*` ayrı `handle` içinde olmalı).
+- PostgreSQL: `podman` ağında, host loopback `55432` portundan yayınlanır.
+- Backend: host ağında, yalnızca `127.0.0.1:8000` dinler. Sebep: bu sunucuda
+  yeni rootless ağ oluşturmak aardvark-dns çakışmasına takılıyor (10.89.0.1:53);
+  diğer projeler önceden kurulmuş ağları kullandığı için etkilenmiyor.
+  Bu yüzden VDS'te compose yerine aşağıdaki doğrudan çalıştırma kullanılır:
+
+```bash
+# PostgreSQL (bir kez; veri nlp_pgdata volume'unda kalıcı)
+podman run -d --name nlp-postgres --restart unless-stopped --network podman \
+  -e POSTGRES_PASSWORD=... -e POSTGRES_DB=ats_db -e POSTGRES_USER=postgres \
+  -v nlp_pgdata:/var/lib/postgresql/data:Z \
+  -p 127.0.0.1:55432:5432 docker.io/library/postgres:16-alpine
+
+# Backend (backend/.env: POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=55432)
+podman run -d --name nlp-backend --restart unless-stopped --network host \
+  --env-file ~/basvuru/backend/.env \
+  -v ~/basvuru/backend/media:/app/media:Z \
+  -v ~/basvuru/backend/ml_artifacts:/app/ml_artifacts:ro \
+  localhost/database_backend:latest \
+  sh -c "python manage.py migrate --noinput && python manage.py runserver 127.0.0.1:8000"
+```
+
+Güncelleme prosedürü:
+
+```bash
+# Sunucuda:
+cd ~/basvuru && git pull
+# Backend değiştiyse imajı yeniden kur:
+podman build -t localhost/database_backend:latest backend/
+podman restart nlp-backend   # veya stop+run ile yeni imajı başlat
+# Frontend değiştiyse yerelde build alıp gönderin:
+#   VITE_PUBLIC_API_BASE_URL=/api npm run build
+#   rsync -az --delete frontend/app/build/ vds:basvuru-frontend/
+# tmux oturumu: `tmux attach -t basvuru` (günlükler için hazır bekler)
+```
+
+Gerçek Gmail ile denemek için: IMAP ekranında Gmail sağlayıcısını seçip
+kullanıcı adınız (Gmail adresi) ve **uygulama şifresi** ile kaydedin;
+ayrıntılar Bölüm 2 adım 7'de. GreenMail demo servisi VDS'te kapalıdır
+(`--profile demo` ile açılabilir, RAM kısıtı sebebiyle üretimde kapalı).
