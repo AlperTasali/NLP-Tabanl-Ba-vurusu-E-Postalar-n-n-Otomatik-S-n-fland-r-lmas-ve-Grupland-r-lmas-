@@ -44,7 +44,8 @@ async function refreshAccessToken() {
 }
 
 async function request(path, { method = 'GET', body, auth = true, retry = true } = {}) {
-  const headers = { 'Content-Type': 'application/json' };
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+  const headers = isFormData ? {} : { 'Content-Type': 'application/json' };
   if (auth) {
     const token = await storageGet(TOKEN_KEYS.access);
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -55,7 +56,7 @@ async function request(path, { method = 'GET', body, auth = true, retry = true }
     res = await fetch(`${API_BASE}${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, 'Sunucuya ulaşılamadı. Backend çalışıyor mu kontrol edin.');

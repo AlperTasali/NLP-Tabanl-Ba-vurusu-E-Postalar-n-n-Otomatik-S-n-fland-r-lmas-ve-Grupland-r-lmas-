@@ -187,6 +187,30 @@ class ApplicationApiTests(TestCase):
         self.assertEqual(res.data["predicted_category"], "Frontend Developer")
         self.assertEqual(res.data["company"], self.company_a.id)
 
+    def test_test_email_with_pdf_attachment(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from mailbox.tests import _make_pdf
+
+        pdf_bytes = _make_pdf(["Backend Developer CV", "Django PostgreSQL REST API deneyimi"])
+        res = self.client.post(
+            "/api/test-emails/",
+            {
+                "name": "PDF Aday",
+                "email": "pdfaday@ornek.com",
+                "body": "Merhaba, CV dosyam ektedir.",
+                "attachment": SimpleUploadedFile(
+                    "cv.pdf", pdf_bytes, content_type="application/pdf"
+                ),
+            },
+            format="multipart",
+        )
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual(res.data["predicted_category"], "Backend Developer")
+        self.assertEqual(res.data["attachment_count"], 1)
+        self.assertIn("Django", res.data["attachment_text"])
+        self.assertEqual(len(res.data["attachments"]), 1)
+
     def test_unauthenticated_rejected(self):
         self.client.force_authenticate(None)
         res = self.client.get("/api/applications/")

@@ -18,6 +18,18 @@
   let result = $state(null);
   let sending = $state(false);
   let wipeKey = $state(0);
+  let attachment = $state(null);
+  let dragOver = $state(false);
+
+  function onFileChange(event) {
+    attachment = event.target.files?.[0] ?? null;
+  }
+
+  function onDrop(event) {
+    event.preventDefault();
+    dragOver = false;
+    attachment = event.dataTransfer?.files?.[0] ?? null;
+  }
 
   function validate() {
     const errors = {};
@@ -36,13 +48,25 @@
 
     sending = true;
     try {
-      result = await api.testEmail.send({
-        name: form.name.trim(),
-        email: form.email.trim(),
-        position: form.position.trim(),
-        subject: form.subject.trim(),
-        body: form.body,
-      });
+      let payload;
+      if (attachment) {
+        payload = new FormData();
+        payload.append('name', form.name.trim());
+        payload.append('email', form.email.trim());
+        payload.append('position', form.position.trim());
+        payload.append('subject', form.subject.trim());
+        payload.append('body', form.body);
+        payload.append('attachment', attachment);
+      } else {
+        payload = {
+          name: form.name.trim(),
+          email: form.email.trim(),
+          position: form.position.trim(),
+          subject: form.subject.trim(),
+          body: form.body,
+        };
+      }
+      result = await api.testEmail.send(payload);
       wipeKey += 1;
     } catch (err) {
       error = err.message || 'Test e-postası gönderilemedi.';
@@ -84,6 +108,54 @@
     error={fieldErrors.body ?? ''}
     required
   />
+  <div
+    class="dropzone"
+    class:drag-over={dragOver}
+    role="button"
+    tabindex="0"
+    aria-label="CV dosyası seç"
+    onclick={() => document.getElementById('cv-file-input')?.click()}
+    onkeydown={(e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        document.getElementById('cv-file-input')?.click();
+      }
+    }}
+    ondragover={(e) => {
+      e.preventDefault();
+      dragOver = true;
+    }}
+    ondragleave={() => (dragOver = false)}
+    ondrop={onDrop}
+  >
+    <input
+      id="cv-file-input"
+      type="file"
+      accept=".pdf,.txt,application/pdf,text/plain"
+      hidden
+      onchange={onFileChange}
+    />
+    {#if attachment}
+      <span class="dropzone-file mono-meta">
+        {attachment.name} ({Math.max(1, Math.round(attachment.size / 1024))} KB)
+      </span>
+      <button
+        type="button"
+        class="dropzone-remove"
+        aria-label="Dosyayı kaldır"
+        onclick={(e) => {
+          e.stopPropagation();
+          attachment = null;
+        }}
+      >
+        ×
+      </button>
+    {:else}
+      <span class="mono-label">CV ekle (PDF) — sürükle bırak veya tıkla</span>
+      <span class="mono-meta dropzone-hint">PDF metni çıkarılır ve sınıflandırmaya katılır (azami 5 MB)</span>
+    {/if}
+  </div>
+
   <Button type="submit" variant="primary" loading={sending}>Test başvurusunu gönder</Button>
 </form>
 
@@ -94,6 +166,9 @@
       <CategoryChip categoryValue={result.predicted_category} />
       <span class="mono-meta">güven: {formatPercent(result.confidence_score)}</span>
       <span class="mono-meta">durum: {result.status}</span>
+      {#if result.attachment_text}
+        <span class="mono-meta">PDF'ten {result.attachment_text.length} karakter metin çıkarıldı</span>
+      {/if}
     </div>
     <p class="result-subject">{result.subject}</p>
     <a href="/applications">Başvurular ekranında gör →</a>
@@ -132,6 +207,49 @@
     .grid-2 {
       grid-template-columns: 1fr;
     }
+  }
+
+  .dropzone {
+    border: 2px dashed var(--ink);
+    background: var(--paper);
+    padding: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    cursor: pointer;
+    text-align: center;
+    position: relative;
+    margin-bottom: var(--space-4);
+    min-height: 84px;
+    justify-content: center;
+  }
+
+  .dropzone.drag-over {
+    background: var(--cat-data-tint);
+    border-style: solid;
+  }
+
+  .dropzone-hint {
+    color: var(--muted);
+  }
+
+  .dropzone-file {
+    font-weight: 600;
+  }
+
+  .dropzone-remove {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-2);
+    width: 44px;
+    height: 44px;
+    border: 2px solid var(--ink);
+    background: var(--card);
+    color: var(--ink);
+    font-size: 20px;
+    line-height: 1;
+    border-radius: 0;
   }
 
   .result {

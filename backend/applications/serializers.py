@@ -124,6 +124,19 @@ class TestEmailSerializer(serializers.Serializer):
     position = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
     subject = serializers.CharField(max_length=998, required=False, allow_blank=True, default="")
     body = serializers.CharField(required=False, allow_blank=True, default="")
+    # Opsiyonel CV eki (PDF/TXT, azami 5 MB)
+    attachment = serializers.FileField(required=False, write_only=True)
+
+    def validate_attachment(self, value):
+        if value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError("Ek dosyası 5 MB sınırını aşıyor.")
+        content_type = (value.content_type or "").lower()
+        name = (value.name or "").lower()
+        if content_type not in ("application/pdf", "text/plain") and not name.endswith(
+            (".pdf", ".txt")
+        ):
+            raise serializers.ValidationError("Yalnızca PDF veya metin dosyası eklenebilir.")
+        return value
 
 
 class EmailApplicationDetailSerializer(serializers.ModelSerializer):

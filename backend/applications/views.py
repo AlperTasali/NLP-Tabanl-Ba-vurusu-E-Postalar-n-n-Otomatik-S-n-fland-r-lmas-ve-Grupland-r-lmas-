@@ -64,40 +64,57 @@ def _company_queryset(request):
     )
 
 
-def _log_pipeline_events(application, *, source_label, received_detail, classified_detail, extracted):
-    ProcessingEvent.objects.bulk_create(
-        [
+def _log_pipeline_events(
+    application,
+    *,
+    source_label,
+    received_detail,
+    classified_detail,
+    extracted,
+    attachment_detail=None,
+):
+    events = [
+        ProcessingEvent(
+            application=application,
+            step=ProcessingEvent.Step.RECEIVED,
+            detail={"source": source_label, **received_detail},
+        ),
+    ]
+    if attachment_detail is not None:
+        events.append(
             ProcessingEvent(
                 application=application,
-                step=ProcessingEvent.Step.RECEIVED,
-                detail={"source": source_label, **received_detail},
-            ),
-            ProcessingEvent(
-                application=application,
-                step=ProcessingEvent.Step.CLEANED,
-                detail={"chars": len(application.clean_text or "")},
-            ),
-            ProcessingEvent(
-                application=application,
-                step=ProcessingEvent.Step.CLASSIFIED,
-                detail=classified_detail,
-            ),
-            ProcessingEvent(
-                application=application,
-                step=ProcessingEvent.Step.EXTRACTED,
-                detail={
-                    "phone_found": bool((extracted or {}).get("phone")),
-                    "skills_count": len((extracted or {}).get("skills") or []),
-                    "experience_years": (extracted or {}).get("experience_years"),
-                },
-            ),
-            ProcessingEvent(
-                application=application,
-                step=ProcessingEvent.Step.SAVED,
-                detail={"source": source_label},
-            ),
-        ]
-    )
+                step=ProcessingEvent.Step.ATTACHMENT_EXTRACTED,
+                detail=attachment_detail,
+            )
+        )
+    events += [
+        ProcessingEvent(
+            application=application,
+            step=ProcessingEvent.Step.CLEANED,
+            detail={"chars": len(application.clean_text or "")},
+        ),
+        ProcessingEvent(
+            application=application,
+            step=ProcessingEvent.Step.CLASSIFIED,
+            detail=classified_detail,
+        ),
+        ProcessingEvent(
+            application=application,
+            step=ProcessingEvent.Step.EXTRACTED,
+            detail={
+                "phone_found": bool((extracted or {}).get("phone")),
+                "skills_count": len((extracted or {}).get("skills") or []),
+                "experience_years": (extracted or {}).get("experience_years"),
+            },
+        ),
+        ProcessingEvent(
+            application=application,
+            step=ProcessingEvent.Step.SAVED,
+            detail={"source": source_label},
+        ),
+    ]
+    ProcessingEvent.objects.bulk_create(events)
 
 
 def _filtered_queryset(request):
@@ -443,9 +460,28 @@ class TestEmailView(APIView):
         )
         body_text = data.get("body", "")
         clean = clean_text(body_text)
-        category, confidence, reasons, extracted = _classify_and_extract(
-            subject, clean, body_text
-        )
+
+        # Opsiyonel CV eki: metin çıkarımı IMAP akışıyla aynı yolu izler
+        attachment_text = ""
+        attachment_file = data.get("attachment")
+        attachment_bytes = b""
+        attachment_name = ""
+        attachment_type = ""
+        if attachment_file is not None:
+            from mailbox.imap_service import _extract_pdf_text
+
+            attachment_bytes = attachment_file.read()
+            attachment_name = attachment_file.name or "cv"
+            attachment_type = attachment_file.content_type or ""
+            if attachment_type == "application/pdf" or attachment_name.lower().endswith(".pdf"):
+                attachment_text = _extract_pdf_text(attachment_bytes)
+            else:
+                attachment_text = attachment_bytes.decode("utf-8", errors="replace")
+            attachment_text = clean_text(attachment_text)
+
+        classification_text = f"{subject}\n{clean or body_text}\n{attachment_text}"
+        category, confidence, reasons = classify(classification_text)
+        extracted = extract_structured(classification_text)
 
         application = EmailApplication.objects.create(
             company_id=company_id,
@@ -454,6 +490,8 @@ class TestEmailView(APIView):
             subject=subject,
             body_text=body_text,
             clean_text=clean,
+            attachment_text=attachment_text,
+            attachment_count=1 if attachment_file is not None else 0,
             predicted_category=category,
             confidence_score=confidence if category else None,
             prediction_reason=reasons,
@@ -462,17 +500,42 @@ class TestEmailView(APIView):
             message_id=f"<test-{uuid.uuid4().hex}@local>",
             sent_at=timezone.now(),
         )
+        if attachment_file is not None:
+            import os
+
+            from django.core.files.base import ContentFile
+
+            from .models import ApplicationAttachment
+
+            safe_name = os.path.basename(attachment_name)[:255] or "cv"
+            attachment_row = ApplicationAttachment(
+                application=application,
+                filename=safe_name,
+                content_type=attachment_type,
+                size=len(attachment_bytes),
+            )
+            attachment_row.file.save(safe_name, ContentFile(attachment_bytes), save=False)
+            attachment_row.save()
         _log_pipeline_events(
             application,
             source_label="test",
             received_detail={"channel": "test-email"},
             classified_detail={
-                "adapter": adapter_name_for(f"{subject}\n{clean or body_text}"),
+                "adapter": adapter_name_for(classification_text),
                 "category": category or "Sınıflandırılmamış",
                 "confidence": confidence if category else 0,
                 "reasons": reasons,
             },
             extracted=extracted,
+            attachment_detail=(
+                {
+                    "count": 1,
+                    "filenames": [safe_name],
+                    "text_chars": len(attachment_text),
+                }
+                if attachment_file is not None
+                else None
+            ),
         )
         PredictionHistory.objects.create(
             application=application,
