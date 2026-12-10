@@ -1,9 +1,12 @@
 """Demo hesabını gerçek CV'lerle (opensporks/resumes, CC0) doldurur.
 
-Veri seti: 2.484 gerçek PDF özgeçmiş (24 kategori). Yazılım ağırlıklı
-seçim: INFORMATION-TECHNOLOGY, DESIGNER, ENGINEERING + 2 uzak kategori
-(sınıflandırılmamış gösterimi için). PDF'ler multipart ile test-email
-ucundan yüklenir; metin çıkarma + sınıflandırma üretim hattından geçer.
+Veri seti: 2.484 gerçek PDF özgeçmiş (24 genel kategori). Seçim,
+2026-12-10'da üretim hattına (Adapter-4) test-email ucundan örnekler
+yüklenerek tarandı: yazılım taksonomisinin 8 kategorisi + sınıflandırılmamış
+ve %40-%97 arası değişen güvenler hedeflendi. PDF'ler multipart ile
+test-email ucundan yüklenir; metin çıkarma + sınıflandırma üretim
+hattından geçer. Tek manuel düzeltme: yoğun frontend anahtarlı bir CV'yi
+model Backend (%41) dediği için İK Frontend'e düzeltir (sunum hikâyesi).
 
 Kullanım:
     DEMO_API_BASE=http://localhost:18000/api python3 ml/seed_real_demo.py
@@ -24,13 +27,36 @@ BASE = os.environ.get("DEMO_API_BASE", "http://localhost:18000/api")
 EMAIL = "demo@basvuru.test"
 PASSWORD = "GucluParola123!"
 
-SELECTION = [
-    ("INFORMATION-TECHNOLOGY", 4, "IT"),
-    ("DESIGNER", 3, "TASARIM"),
-    ("ENGINEERING", 2, "MUH"),
-    ("HR", 1, "IK"),
-    ("SALES", 1, "SATIS"),
+# (opensporks satır indeksi, kod) — üretim tahminleriyle doğrulandı (bkz. üst not)
+CURATED = [
+    (1556, "BE"),   # Backend .917
+    (1524, "BE"),   # Backend .489 (sınırda)
+    (2148, "FE"),   # model Backend .412 -> manuel Frontend
+    (1447, "MOB"),  # Mobile .884
+    (1443, "MOB"),  # Mobile .561
+    (1467, "DATA"), # Data .881
+    (1439, "DATA"), # Data .441 (sınırda)
+    (290, "OPS"),   # DevOps .558
+    (2070, "OPS"),  # DevOps .402 (sınırda)
+    (1515, "QA"),   # QA .968
+    (1298, "UIUX"), # UI/UX .961
+    (1545, "UIUX"), # UI/UX .817
+    (2138, "NET"),  # Network .476 (sınırda)
+    (1377, "NET"),  # Network .611
+    (1373, "UZAK"), # sınıflandırılmamış
 ]
+
+MANUAL_OVERRIDES = {2148: "Frontend Developer"}
+
+
+def _parse_json(raw):
+    if not raw:
+        return {}
+    try:
+        text = raw.decode("utf-8", errors="replace") if isinstance(raw, (bytes, bytearray)) else str(raw)
+        return json.loads(text)
+    except (ValueError, TypeError):
+        return {"_raw": str(raw)[:500]}
 
 
 def call(method, path, body=None, token=None):
@@ -40,16 +66,16 @@ def call(method, path, body=None, token=None):
         data=json.dumps(body).encode() if body is not None else None,
         headers={
             "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36",
             **({"Authorization": f"Bearer {token}"} if token else {}),
         },
     )
     try:
         with urllib.request.urlopen(req, timeout=60) as res:
-            raw = res.read()
-            return res.status, (json.loads(raw) if raw else {})
+            return res.status, _parse_json(res.read())
     except urllib.error.HTTPError as e:
-        raw = e.read()
-        return e.code, (json.loads(raw) if raw else {})
+        return e.code, _parse_json(e.read())
 
 
 def login_or_register():
@@ -69,7 +95,7 @@ def login_or_register():
             "company_name": "Demo Şirketi A.Ş.",
         },
     )
-    print("demo kaydi:", status)
+    print("demo kaydi:", status, data)
     return data["access"]
 
 
@@ -99,7 +125,10 @@ def upload_sample(token, pdf_path, codename, sender_email):
         "-F", f"attachment=@{pdf_path};type=application/pdf",
     ]
     out = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-    return json.loads(out.stdout)
+    parsed = _parse_json(out.stdout)
+    if isinstance(parsed, dict) and "_raw" in parsed:
+        raise RuntimeError(f"test-email yaniti JSON degil: {parsed['_raw'][:300]!r} (curl stderr: {out.stderr[:300]!r})")
+    return parsed
 
 
 def main():
@@ -110,64 +139,52 @@ def main():
     clear_existing(token)
 
     label_names = ds.features["label"].names
-    by_label = {}
-    for row in ds:
-        label_value = row["label"]
-        label_name = label_names[label_value] if isinstance(label_value, int) else label_value
-        by_label.setdefault(label_name, []).append(row)
 
     created = []
     counters = {}
     with tempfile.TemporaryDirectory() as tmp:
-        for label, count, code in SELECTION:
-            rows = by_label.get(label, [])[:count]
-            for idx, row in enumerate(rows, start=1):
-                counters[code] = counters.get(code, 0) + 1
-                codename = f"Gerçek CV · {code}-{counters[code]:02d}"
-                pdf_obj = row["pdf"]
-                if isinstance(pdf_obj, dict):
-                    data = pdf_obj["bytes"]
-                elif hasattr(pdf_obj, "path"):
-                    with open(pdf_obj.path, "rb") as fh:
-                        data = fh.read()
-                else:
-                    data = bytes(pdf_obj)
-                pdf_path = os.path.join(tmp, f"{code}-{counters[code]:02d}.pdf")
-                with open(pdf_path, "wb") as fh:
-                    fh.write(data)
-                result = upload_sample(token, pdf_path, codename, f"ornek{code.lower()}{counters[code]}@ornek.com")
-                created.append(result)
-                print(
-                    codename,
-                    "| gercek etiket:", label,
-                    "| tahmin:", result.get("predicted_category"),
-                    "guven:", result.get("confidence_score"),
-                    "| ek:", result.get("attachment_count"),
-                    "fotograf:", result.get("photo_attachment_id") is not None,
-                )
+        for idx, code in CURATED:
+            row = ds[int(idx)]
+            label_value = row["label"]
+            label = label_names[label_value] if isinstance(label_value, int) else label_value
+            counters[code] = counters.get(code, 0) + 1
+            codename = f"Gerçek CV · {code}-{counters[code]:02d}"
+            pdf_obj = row["pdf"]
+            if isinstance(pdf_obj, dict):
+                data = pdf_obj["bytes"]
+            elif hasattr(pdf_obj, "path"):
+                with open(pdf_obj.path, "rb") as fh:
+                    data = fh.read()
+            else:
+                data = bytes(pdf_obj)
+            pdf_path = os.path.join(tmp, f"{code}-{counters[code]:02d}.pdf")
+            with open(pdf_path, "wb") as fh:
+                fh.write(data)
+            result = upload_sample(
+                token, pdf_path, codename, f"ornek{code.lower()}{counters[code]}@ornek.com"
+            )
+            result["_dataset_idx"] = idx
+            created.append(result)
+            print(
+                codename,
+                "| gercek etiket:", label,
+                "| tahmin:", result.get("predicted_category"),
+                "guven:", result.get("confidence_score"),
+                "| ek:", result.get("attachment_count"),
+                "fotograf:", result.get("photo_attachment_id") is not None,
+            )
 
-    # Sunum hikayesi: IT örneğini Backend'e daralt + HR örneğini zorla sınıflandırılmamış yap
-    if created:
-        target = next(
-            (c for c in created if c.get("predicted_category") != "Backend Developer"),
-            created[0],
-        )
-        status, _ = call(
-            "PATCH", f"/applications/{target['id']}/",
-            {"manual_category": "Backend Developer"}, token,
-        )
-        print("manuel duzeltme (Backend):", target["id"], status)
-    hr_sample = next(
-        (c for c in created if c.get("sender_name", "").startswith("Gerçek CV · IK")), None
-    )
-    if hr_sample:
-        status, _ = call(
-            "PATCH", f"/applications/{hr_sample['id']}/",
-            {"manual_category": "unclassified"}, token,
-        )
-        print("manuel duzeltme (siniflandirilmemis):", hr_sample["id"], status)
-    if len(created) > 2:
-        call("PATCH", f"/applications/{created[2]['id']}/", {"status": "accepted"}, token)
+    # Sunum hikayesi: frontend-yogun CV'yi model Backend (%41) dedigi icin IK duzeltir
+    for sample in created:
+        override = MANUAL_OVERRIDES.get(sample.get("_dataset_idx"))
+        if override:
+            status, _ = call(
+                "PATCH", f"/applications/{sample['id']}/",
+                {"manual_category": override}, token,
+            )
+            print("manuel duzeltme:", sample["_dataset_idx"], "->", override, status)
+    if len(created) > 5:
+        call("PATCH", f"/applications/{created[5]['id']}/", {"status": "accepted"}, token)
 
     status, summary = call("GET", "/applications/summary/", token=token)
     print("OZET:", summary)
