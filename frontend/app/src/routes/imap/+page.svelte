@@ -166,6 +166,14 @@
       bind:value={form.password}
       placeholder={passwordSet ? '••••••••' : ''}
     />
+    {#if form.host.toLowerCase().includes('gmail')}
+      <p class="gmail-hint mono-meta">
+        Gmail notu: Normal hesap şifresi çalışmaz. Google hesabınızda 2 adımlı
+        doğrulamayı açıp
+        <a href="https://support.google.com/accounts/answer/185833" target="_blank" rel="noreferrer">uygulama şifresi</a>
+        oluşturun ve buraya o 16 haneli şifreyi girin.
+      </p>
+    {/if}
 
     <label class="switch-row">
       <input type="checkbox" bind:checked={form.use_ssl} />
@@ -269,6 +277,20 @@
   .last-sync {
     color: var(--muted);
     margin: 0;
+  }
+
+  .gmail-hint {
+    border: 2px solid var(--warning-text);
+    background: var(--warning-bg);
+    color: var(--warning-text);
+    padding: var(--space-2) var(--space-3);
+    margin: 0 0 var(--space-2);
+    line-height: 1.5;
+  }
+
+  .gmail-hint a {
+    color: inherit;
+    font-weight: 700;
   }
 
   .sync-line {

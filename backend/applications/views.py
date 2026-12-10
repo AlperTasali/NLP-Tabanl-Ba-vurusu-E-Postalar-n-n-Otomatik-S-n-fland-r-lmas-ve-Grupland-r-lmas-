@@ -581,7 +581,12 @@ class MlInfoView(APIView):
         from .classifier import resolve_default_adapter
 
         active = resolve_default_adapter()
-        active_name = {"rules": "Adapter-1", "hf": "Adapter-2", "trained": "Adapter-3"}[active]
+        active_name = {
+            "rules": "Adapter-1",
+            "hf": "Adapter-2",
+            "trained": "Adapter-3",
+            "finetuned": "Adapter-4",
+        }[active]
         model_cards = {
             "rules": MODEL_INFO,
             "trained": {
@@ -594,6 +599,19 @@ class MlInfoView(APIView):
                     "eşlenmiş alt kümesinde (9.600 örnek) eğitildi; test setinde "
                     "makro-F1 ile ölçüldü. Gerekçe, karara en çok katkı veren "
                     "TF-IDF terimleridir."
+                ),
+                "categories": list(EmailApplication.Category.values),
+            },
+            "finetuned": {
+                "adapter": "Adapter-4",
+                "name": "Fine-tune edilmiş DistilBERT (çok dilli)",
+                "version": "4.0 (gerçek veri setiyle fine-tune)",
+                "type": "Çok dilli transformer (distilbert-base-multilingual-cased)",
+                "description": (
+                    "lang-uk veri setinin eşlenmiş alt kümesinde 2 epoch "
+                    "fine-tune edildi; metrikler ml/EVALUATION.json içindedir. "
+                    "Transformer gerekçe üretmez; eşleşen anahtar kelimeler "
+                    "kural katmanından ayrıca gösterilebilir."
                 ),
                 "categories": list(EmailApplication.Category.values),
             },
@@ -632,12 +650,32 @@ class MlInfoView(APIView):
                 "name": "Adapter-2",
                 "type": "Hugging Face zero-shot (mDeBERTa-v3-base-mnli-xnli)",
                 "status": "production" if active == "hf" else "evaluated-not-in-production",
-                "macro_f1": 0.77,
-                "accuracy": 0.77,
-                "report": "ml/ADAPTER2_RAPORU.md (13 örneklik sentetik sette)",
+                "macro_f1": (metrics.get("adapter2_hf_real") or {}).get(
+                    "macro_f1", 0.77
+                ),
+                "accuracy": (metrics.get("adapter2_hf_real") or {}).get(
+                    "accuracy", 0.77
+                ),
+                "report": "ml/ADAPTER2_RAPORU.md (13 örneklik sentetik sette); güncel ölçüm: ml/EVALUATION.json (gerçek test alt kümesi)",
                 "url": "https://huggingface.co/MoritzLaurer/mDeBERTa-v3-base-mnli-xnli",
             },
         ]
+
+        finetuned_metrics = metrics.get("adapter4_finetuned")
+        if finetuned_metrics:
+            adapters_payload.append(
+                {
+                    "name": "Adapter-4",
+                    "type": "Fine-tune DistilBERT (çok dilli)",
+                    "status": "production"
+                    if active == "finetuned"
+                    else "evaluated-not-in-production",
+                    "macro_f1": finetuned_metrics.get("macro_f1"),
+                    "accuracy": finetuned_metrics.get("accuracy"),
+                    "report": "ml/EVALUATION.json (adapter4_finetuned)",
+                    "url": "https://huggingface.co/distilbert-base-multilingual-cased",
+                }
+            )
 
         dataset_info = evaluation.get("dataset") or {
             "name": "Sentetik değerlendirme seti (ml/dataset.py)",

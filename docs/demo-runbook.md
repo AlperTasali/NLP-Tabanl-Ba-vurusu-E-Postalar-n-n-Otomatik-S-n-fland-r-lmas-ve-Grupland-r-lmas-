@@ -63,6 +63,17 @@ npm run dev        # http://localhost:5173
    Gerçek dış mailbox (Gmail vb.) için: IMAP ekranına sunucu/kullanıcı/
    uygulama şifresi girin (Gmail'de "uygulama şifresi" gerekir, normal
    şifre çalışmaz); aynı akış dış sunucuyla da işler.
+
+   **Gerçek @gmail.com ile çalışma:** Sistem hazırdır — IMAP ekranında
+   Gmail sağlayıcısını seçin (host otomatik `imap.gmail.com:993`, SSL açık),
+   kullanıcı adı olarak Gmail adresinizi, şifre olarak Google'ın ürettiği
+   16 haneli **uygulama şifresini** girin (önce Google hesabında 2 adımlı
+   doğrulamayı açın: myaccount.google.com → Güvenlik → Uygulama şifreleri).
+   Normal Gmail şifresi IMAP'te kabul edilmez; hata alırsanız uygulama
+   ekranı ve API cevabı bu ipucunu gösterir. Sunumda kendi hesabınızla
+   deneyecekseniz deneme postasını önceden atıp senkronu prova edin.
+   OAuth2 akışı (tarayıcı üzerinden izin) mevcut değildir; uygulama
+   şifresi yolu yeterlidir.
 8. **Şirket profili** — Bir alanı değiştirip Kaydet'e basın, başarı
    banner'ını gösterin. Kapatın.
 9. **İşlem Günlüğü** (üst menü) — Model kartlarını gösterin: aktif model
