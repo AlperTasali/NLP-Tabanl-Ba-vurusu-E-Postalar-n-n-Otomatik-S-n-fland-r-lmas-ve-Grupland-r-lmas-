@@ -626,6 +626,7 @@ class MlInfoView(APIView):
                 "macro_f1": trained_metrics.get("macro_f1"),
                 "accuracy": trained_metrics.get("accuracy"),
                 "report": "ml/EVALUATION.json",
+                "url": None,
             },
             {
                 "name": "Adapter-2",
@@ -634,6 +635,7 @@ class MlInfoView(APIView):
                 "macro_f1": 0.77,
                 "accuracy": 0.77,
                 "report": "ml/ADAPTER2_RAPORU.md (13 örneklik sentetik sette)",
+                "url": "https://huggingface.co/MoritzLaurer/mDeBERTa-v3-base-mnli-xnli",
             },
         ]
 
