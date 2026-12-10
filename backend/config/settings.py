@@ -13,6 +13,8 @@ from pathlib import Path
 from datetime import timedelta
 import os
 
+from django.core.exceptions import ImproperlyConfigured
+
 
 # --------------------------------------------------
 # BASE DIRECTORY
@@ -25,14 +27,21 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY
 # --------------------------------------------------
 
+_DEFAULT_SECRET_KEY = "django-insecure-development-only-change-before-deployment"
+
 SECRET_KEY = os.environ.get(
     "DJANGO_SECRET_KEY",
-    "django-insecure-development-only-change-before-deployment"
+    _DEFAULT_SECRET_KEY
 )
 
 DEBUG = os.environ.get(
     "DJANGO_DEBUG", "True"
 ).lower() == "true"
+
+if not DEBUG and SECRET_KEY == _DEFAULT_SECRET_KEY:
+    raise ImproperlyConfigured(
+        "DJANGO_DEBUG=False iken DJANGO_SECRET_KEY ortam değişkeni zorunludur."
+    )
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -113,35 +122,28 @@ WSGI_APPLICATION = "config.wsgi.application"
 # DATABASE - POSTGRESQL / NEON
 # --------------------------------------------------
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-
-        "NAME": os.environ.get(
-            "POSTGRES_DB", "neondb"
-        ),
-
-        "USER": os.environ.get(
-            "POSTGRES_USER", "neondb_owner"
-        ),
-
-        "PASSWORD": os.environ.get(
-            "POSTGRES_PASSWORD", ""
-        ),
-
-        "HOST": os.environ.get(
-            "POSTGRES_HOST", ""
-        ),
-
-        "PORT": os.environ.get(
-            "POSTGRES_PORT", "5432"
-        ),
-
-        "OPTIONS": {
-            "sslmode": "require",
-        },
+if os.environ.get("POSTGRES_HOST"):
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.environ.get("POSTGRES_DB", "neondb"),
+            "USER": os.environ.get("POSTGRES_USER", "neondb_owner"),
+            "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
+            "HOST": os.environ.get("POSTGRES_HOST", ""),
+            "PORT": os.environ.get("POSTGRES_PORT", "5432"),
+            "OPTIONS": {
+                "sslmode": "require",
+            },
+        }
     }
-}
+else:
+    # Yerel geliştirme/test kolaylığı: POSTGRES_HOST tanımlı değilse sqlite.
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
 
 
 # --------------------------------------------------
@@ -250,10 +252,58 @@ EMAIL_BACKEND = (
 
 
 # --------------------------------------------------
-# CORS - REACT NATIVE / EXPO
+# CORS - SvelteKit (web) + Capacitor (yerel origin)
 # --------------------------------------------------
 
 CORS_ALLOWED_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
     "http://localhost:8081",
     "http://127.0.0.1:8081",
+    "https://localhost",  # Capacitor Android/iOS varsayılan origin'i
 ]
+
+# Ek originler virgülle: DJANGO_CORS_ORIGINS="https://ornek.com"
+_extra_origins = os.environ.get("DJANGO_CORS_ORIGINS", "")
+if _extra_origins.strip():
+    CORS_ALLOWED_ORIGINS += [
+        origin.strip() for origin in _extra_origins.split(",") if origin.strip()
+    ]
+
+
+# --------------------------------------------------
+# LOGGING
+# --------------------------------------------------
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "simple": {
+            "format": "{asctime} [{levelname}] {name}: {message}",
+            "style": "{",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "simple",
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": os.environ.get("DJANGO_LOG_LEVEL", "INFO"),
+    },
+    "loggers": {
+        "mailbox": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        "applications": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+    },
+}

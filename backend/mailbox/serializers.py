@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import EmailApplication
+from applications.models import EmailApplication
 
 
 class EmailApplicationListSerializer(serializers.ModelSerializer):

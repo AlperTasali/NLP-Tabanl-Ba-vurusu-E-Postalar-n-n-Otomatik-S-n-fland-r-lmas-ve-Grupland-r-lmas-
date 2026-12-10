@@ -16,8 +16,8 @@ from typing import Optional
 from django.db import DatabaseError, IntegrityError, transaction
 from django.db.models import Max
 
+from applications.models import EmailApplication
 from companies.models import Company
-from .models import EmailApplication
 
 logger = logging.getLogger(__name__)
 
