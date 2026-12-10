@@ -50,7 +50,7 @@ services:
       - "${BACKEND_PORT:-8000}:8000"
     volumes:
       # CV ekleri (ApplicationAttachment dosyaları) kalıcı olsun
-      - ../backend/media:/app/media
+      - ../backend/media:/app/media:Z
     depends_on:
       postgres:
         condition: service_healthy
