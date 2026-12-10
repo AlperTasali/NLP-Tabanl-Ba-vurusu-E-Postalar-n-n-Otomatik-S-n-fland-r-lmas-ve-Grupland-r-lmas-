@@ -3,7 +3,7 @@
 **Proje:** NLP tabanlı iş başvurusu e-postalarının otomatik sınıflandırılması ve gruplandırılması (SaaS)
 **Tarih:** 10 Aralık 2026 — **Revizyon 2:** Tasarım yönü grafik tasarım tarihi araştırmasıyla kökten yenilendi. Inter ve genel "Material SaaS" yönü kullanıcı isteğiyle reddedildi; yerine Konstrüktivist editoryal dil + İsviçre ızgara disiplini, Art Deco yalnızca vitrin ekranlarında. **Revizyon 3:** Framework kararı değişti — React Native/Expo kaldırıldı, yerine **SvelteKit (Svelte 5) SPA/statik + Capacitor** geldi (Bölüm 5). Backend (Django) aynen kalır.
 **Kapsam:** (1) Mevcut sistem denetimi — PROJECT_PLAN.md/README.md vaatleri vs gerçek kod. (2) Tasarım araştırması — Art Deco, Rus Konstrüktivizmi (Rodchenko, Lissitzky, Klutsis), Bauhaus, İsviçre Tipografisi, De Stijl, Fütürizm, Suprematizm, Memphis, Weingart; fontların Türkçe glif desteği makineyle doğrulandı. (3) Kabul kriterli düzeltme planı.
-**Yöntem notu:** Her olgusal iddia kaynaklıdır; kaynaklar Bölüm 11'dedir. Kaynaksız yorumlar "(öneri)" olarak işaretlenir. Font Türkçe desteği: Google Fonts css2 API subsetleri + indirilen TTF'lerde cmap taraması (12 Türkçe kod noktası) ile doğrulandı. Renk kontrastları WCAG 2.2 formülüyle [15] yerel olarak hesaplandı.
+**Yöntem notu:** Her olgusal iddia kaynaklıdır; kaynaklar Bölüm 10'dadır. Kaynaksız yorumlar "(öneri)" olarak işaretlenir. Font Türkçe desteği: Google Fonts css2 API subsetleri + indirilen TTF'lerde cmap taraması (12 Türkçe kod noktası) ile doğrulandı. Renk kontrastları WCAG 2.2 formülüyle [15] yerel olarak hesaplandı.
 
 ---
 
@@ -17,7 +17,7 @@ Sistem bugün "çalışır çekirdek + çalışmayan kabuk" durumundadır:
 - **UI'ın ölçülebilir sorunları:** font hiç yüklenmemiş, ikon yok, her dosya kendi `StyleSheet`'ini ve yer yer kendi hex'lerini tanımlıyor.
 - **Veri modeli ikiye bölünmüş:** `applications` ve `mailbox`ta iki farklı `EmailApplication` modeli; frontend'in beklediği alanlar (`predicted_category`, `manual_category`) ikisinde de yok.
 
-**Revizyon 2 tasarım kararları:**
+**Güncel tasarım ve framework kararları (Revizyon 3):**
 
 | Karar | Seçim |
 |---|---|
@@ -285,7 +285,7 @@ Tasarım dili: her iş bir modül, küçük interface, derin implementation; de�
 
 ### Faz B2 — Eksik endpointler
 - Companies: `GET/PATCH /api/companies/<id>/` (yalnız kendi şirketi).
-- Test-email: `POST /api/test-emails/` aynı pipeline'a sentetik kayıt.
+- Test-email: `POST /api/test-emails/` sentetik başvuruyu sınıflandırıp kaydeder (classifier Adapter-1 bu fazda eklenir; pipeline orkestrasyonu B3'te tamamlanır).
 - IMAP config modeli (host/port/username/şifreli password/folder/use_ssl/last_sync_at; şifre Fernet ile, API'de maskeli): `GET/PUT /api/mailbox/settings/`, `POST /api/mailbox/test-connection/`, `POST /api/mailbox/sync/`.
 - **Kabul:** Frontend servisleri gerçek modda hatasız bağlanır.
 
@@ -379,8 +379,8 @@ Mevcut RN frontend'i (2063 satır) taşınmaz; yeni uygulama sıfırdan yazılı
 5. **HF modeli:** Boyut/lisans/veri belirsiz; Adapter-1 (kural tabanlı) kesintisiz çalışırken Adapter-2 sonra takılır.
 6. **IMAP OAuth:** H9'da "mümkünse" olarak geçiyor; app-password varsayılanı, OAuth kapsam dışı bırakılabilir.
 7. **Kanban sürükleme:** HTML5 DnD dokunmada çalışmaz [58][59]; `svelte-dnd-action` pointer tabanlıdır ve dokunmada `delayTouchStart` ile scroll çakışmasını yönetir [60]. Menü yolu her zaman birincil alternatif olarak kalır.
-9. **Mağaza incelemesi (Apple 4.2):** Repackaged-website eleştirisine karşı gömülü kod + görünür native özellikler (paylaşım/haptics) planlanır [57].
-8. **Dark tema:** Sonraya bırakıldı; kâğıt/mürekkep sisteminin dark karşılığı (koyu mürekkep zemin + kâğıt metin) token yapısında kolayca türetilebilir.
+8. **Mağaza incelemesi (Apple 4.2):** Repackaged-website eleştirisine karşı gömülü kod + görünür native özellikler (paylaşım/haptics) planlanır [57].
+9. **Dark tema:** Sonraya bırakıldı; kâğıt/mürekkep sisteminin dark karşılığı (koyu mürekkep zemin + kâğıt metin) token yapısında kolayca türetilebilir.
 
 ---
 
@@ -416,15 +416,10 @@ Mevcut RN frontend'i (2063 satır) taşınmaz; yeni uygulama sıfırdan yazılı
 [18] Material Design 3 — Design tokens. https://m3.material.io/foundations/design-tokens
 
 **Teknik:**
-[19] React Native Paper — Theming (Context7). https://oss.callstack.com/react-native-paper/docs/guides/theming
-[20] expo-google-fonts README (Context7). https://github.com/expo/google-fonts/blob/main/README.md
-[21] React Native Paper — Fonts (Context7). https://oss.callstack.com/react-native-paper/docs/guides/fonts
-[24] Expo SDK 57 changelog. https://expo.dev/changelog/sdk-57
 [41] Linear Docs — Triage. https://linear.app/docs/triage
 [42] Lever Help — Fast Resume Review. https://help.lever.co/hc/en-us/articles/20087348852893-Operating-the-Applicant-section-of-the-pipeline
 [43] Lever Help — Pipeline stages. https://help.lever.co/hc/en-us/articles/20087316568477-Understanding-pipeline-stages
 [44] Trello Help — Move cards or lists. https://support.atlassian.com/trello/docs/moving-cards-or-lists
-[48] react-native-draggable-flatlist README. https://github.com/computerjazz/react-native-draggable-flatlist
 
 **Framework kaynakları (Revizyon 3):**
 [49] SvelteKit dokümanı — Single-page apps (ssr=false + adapter-static). https://svelte.dev/docs/kit/single-page-apps
