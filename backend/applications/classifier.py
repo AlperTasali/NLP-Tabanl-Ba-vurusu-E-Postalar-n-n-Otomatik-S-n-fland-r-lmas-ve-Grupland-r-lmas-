@@ -82,7 +82,7 @@ def _normalize(text: str) -> str:
 def resolve_default_adapter() -> str:
     """Varsayılan adapter: env > eğitilmiş model (artifact varsa) > kurallar."""
     env_value = os.environ.get("CLASSIFIER_ADAPTER", "").lower()
-    if env_value in ("rules", "hf", "trained"):
+    if env_value in ("rules", "hf", "trained", "finetuned"):
         return env_value
     try:
         from .classifier_trained import artifact_path
@@ -115,6 +115,13 @@ def classify(text: str):
             from .classifier_trained import classify_trained
 
             return classify_trained(text)
+        except Exception:
+            pass
+    elif adapter == "finetuned":
+        try:
+            from .classifier_finetuned import classify_finetuned
+
+            return classify_finetuned(text)
         except Exception:
             pass
     return _classify_rules(text)

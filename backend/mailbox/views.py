@@ -151,8 +151,15 @@ class ImapTestConnectionView(APIView):
                 }
             )
         except ImapAuthenticationError:
+            hint = ""
+            if (imap_config.host or "").lower().endswith("gmail.com"):
+                hint = (
+                    " Gmail, normal hesap şifresini kabul etmez: Google hesabınızda "
+                    "2 adımlı doğrulamayı açıp 'uygulama şifresi' (16 haneli) "
+                    "oluşturun ve buraya o şifreyi girin."
+                )
             return Response(
-                {"detail": "Kimlik doğrulama başarısız. Kullanıcı adı/şifreyi kontrol edin."},
+                {"detail": f"Kimlik doğrulama başarısız. Kullanıcı adı/şifreyi kontrol edin.{hint}"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         except ImapConnectionError as exc:

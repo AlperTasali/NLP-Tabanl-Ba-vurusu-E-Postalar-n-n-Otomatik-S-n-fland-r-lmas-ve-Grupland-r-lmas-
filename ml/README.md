@@ -38,3 +38,23 @@ pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r ml/requirements-ml.txt
 python ml/evaluate_hf.py
 ```
+
+## Gerçek veri seti değerlendirmesi (lang-uk, 9.600 örnek)
+
+`ml/evaluate_real.py` (Adapter-1 + Adapter-3), `ml/evaluate_hf_real.py`
+(Adapter-2 zero-shot, 240 örneklik test alt kümesi) ve
+`ml/train_finetune.py` (Adapter-4) aynı eşlenmiş test setinde ölçülür.
+Sonuçlar `ml/EVALUATION.json`:
+
+| Adapter | Yaklaşım | Makro-F1 | TR prob (13 örnek) |
+|---|---|---:|---:|
+| Adapter-1 | Kural tabanlı anahtar kelime | 0.229 | 1.00 (kendi kurduğu set) |
+| Adapter-2 | HF zero-shot mDeBERTa (240 örnek alt küme) | 0.304 | — |
+| **Adapter-3** | **TF-IDF + LR (bu sette eğitildi) — üretimde** | **0.917** | **0.77** |
+| Adapter-4 | Fine-tune DistilBERT (çok dilli, GPU'da ~2 dk eğitim) | 0.943 | 0.54 |
+
+**Üretim kararı:** Adapter-4 test F1'de önde ama Türkçe probda belirgin
+geride (0.54 < 0.77) ve 520MB artifact + torch bağımlılığı getiriyor;
+Adapter-3 hafif (3MB), açıklanabilir (gerekçe terimleri) ve iki dilde de
+daha dengeli olduğu için üretimde kalıyor. Adapter-4, `CLASSIFIER_ADAPTER=finetuned`
+ile artifact yeniden üretilip seçilebilir.
