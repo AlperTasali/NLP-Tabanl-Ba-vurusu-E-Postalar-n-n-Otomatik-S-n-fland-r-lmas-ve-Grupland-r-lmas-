@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: docker.io/library/postgres:16-alpine
     container_name: nlp-postgres
     restart: unless-stopped
     env_file:
@@ -27,7 +27,7 @@ services:
     # bkz. ml/seed_demo_mail.py). Production'da kullanilmaz;
     # `podman compose --profile demo up -d` ile acilir.
     profiles: ["demo"]
-    image: greenmail/standalone:2.1.0
+    image: docker.io/greenmail/standalone:2.1.0
     container_name: nlp-mail
     restart: unless-stopped
     ports:
