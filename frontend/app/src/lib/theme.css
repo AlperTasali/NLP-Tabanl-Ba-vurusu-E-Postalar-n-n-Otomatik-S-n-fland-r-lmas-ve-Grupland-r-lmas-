@@ -60,6 +60,51 @@
   --border: 2px solid var(--ink);
 }
 
+/* Koyu tema: sıcak siyah kağıt + açık mürekkep (kontrastlar hesaplandı, AA+) */
+[data-theme='dark'] {
+  --paper: #131110;
+  --card: #1d1a16;
+  --ink: #f4f0e6;
+  --muted: #b8ae9c;
+  --signal-text: #ff7a66;
+  --hairline: #3a352c;
+
+  --success-text: #6ee7b7;
+  --success-bg: #123524;
+  --warning-text: #fcd34d;
+  --warning-bg: #3a2a08;
+  --error-text: #fca5a5;
+  --error-bg: #3b1410;
+
+  --cat-frontend-text: #7dd3fc;
+  --cat-frontend-tint: #0c2340;
+  --cat-frontend-solid: #38bdf8;
+  --cat-backend-text: #fca5a5;
+  --cat-backend-tint: #380f0c;
+  --cat-backend-solid: #f87171;
+  --cat-data-text: #fcd34d;
+  --cat-data-tint: #33270a;
+  --cat-data-solid: #f59e0b;
+  --cat-network-text: #6ee7b7;
+  --cat-network-tint: #0b2e1f;
+  --cat-network-solid: #34d399;
+  --cat-unclassified-text: #d6d3d1;
+  --cat-unclassified-tint: #292524;
+  --cat-unclassified-solid: #a8a29e;
+  --cat-mobile-text: #d8b4fe;
+  --cat-mobile-tint: #2a1540;
+  --cat-mobile-solid: #a78bfa;
+  --cat-devops-text: #67e8f9;
+  --cat-devops-tint: #083344;
+  --cat-devops-solid: #22d3ee;
+  --cat-qa-text: #f9a8d4;
+  --cat-qa-tint: #3b0a24;
+  --cat-qa-solid: #f472b6;
+  --cat-uiux-text: #fdba74;
+  --cat-uiux-tint: #381c07;
+  --cat-uiux-solid: #fb923c;
+}
+
 * {
   box-sizing: border-box;
 }

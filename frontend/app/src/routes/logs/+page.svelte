@@ -168,7 +168,13 @@
     <section class="model-card active-card" aria-label="Aktif model">
       <p class="mono-label card-tag">Aktif model · {info.model.version}</p>
       <h2 class="display model-name">{info.model.name}</h2>
-      <p class="model-desc">{info.model.description}</p>
+      <p class="model-desc">
+        {#if info.model.description.includes('lang-uk')}
+          {@html info.model.description.replace('lang-uk', '<a class="inline-link" href="https://huggingface.co/datasets/lang-uk/recruitment-dataset-job-descriptions-english" target="_blank" rel="noreferrer">lang-uk</a>')}
+        {:else}
+          {info.model.description}
+        {/if}
+      </p>
       <div class="chip-row">
         {#each info.model.categories as category}
           <span class="reason-chip">{category}</span>
@@ -185,7 +191,13 @@
         <p class="mono-label card-tag">
           {adapter.name} · {adapter.status === 'production' ? 'üretimde' : 'üretimde değil'}
         </p>
-        <h2 class="headline model-name-small">{adapter.type}</h2>
+        <h2 class="headline model-name-small">
+          {#if adapter.url}
+            <a class="inline-link" href={adapter.url} target="_blank" rel="noreferrer">{adapter.type}</a>
+          {:else}
+            {adapter.type}
+          {/if}
+        </h2>
         <div class="f1-row mono-meta">
           <span>Makro-F1: <strong>{adapter.macro_f1.toFixed(3)}</strong></span>
           <span>Doğruluk: %{Math.round(adapter.accuracy * 100)}</span>
@@ -203,7 +215,13 @@
 
     <section class="model-card" aria-label="Veri seti">
       <p class="mono-label card-tag">Değerlendirme veri seti</p>
-      <h2 class="headline model-name-small">{info.dataset.name}</h2>
+      <h2 class="headline model-name-small">
+        {#if info.dataset.source_url}
+          <a class="inline-link" href={info.dataset.source_url} target="_blank" rel="noreferrer">{info.dataset.name}</a>
+        {:else}
+          {info.dataset.name}
+        {/if}
+      </h2>
       <p class="model-desc">{info.dataset.note}</p>
       <div class="dist">
         {#if info.dataset.label_distribution}
@@ -279,49 +297,41 @@
   </div>
 
   {#if info.system}
-    <section class="system-card" aria-label="Sistem bilgileri">
-      <p class="mono-label card-tag">Sistem altyapısı</p>
-      <div class="system-grid">
-        <div class="system-block">
-          <h3 class="headline system-title">Yığın</h3>
-          <dl class="tech-dl mono-meta">
-            <div><dt>Veritabanı</dt><dd>{info.system.database.engine} (Django {info.system.database.django_version})</dd></div>
-            <div><dt>Python</dt><dd>{info.system.database.python_version}</dd></div>
-            {#each info.system.stack as row (row.label)}
-              <div><dt>{row.label}</dt><dd>{row.value}</dd></div>
-            {/each}
-          </dl>
+    <section class="system-band" aria-label="Sistem bilgileri">
+      <div class="sys-head">
+        <span class="sys-sq" aria-hidden="true"></span>
+        <span class="mono-label">Sistem</span>
+      </div>
+      <div class="sys-numbers">
+        <div class="sys-stat">
+          <span class="display sys-big">{info.system.database.engine}</span>
+          <span class="mono-label">veritabanı · Django {info.system.database.django_version}</span>
         </div>
-        <div class="system-block">
-          <h3 class="headline system-title">Veri hacmi (şirketiniz)</h3>
-          <dl class="tech-dl mono-meta">
-            <div><dt>Başvuru</dt><dd>{info.system.database.counts.applications}</dd></div>
-            <div><dt>Kullanıcı</dt><dd>{info.system.database.counts.users}</dd></div>
-            <div><dt>Şirket</dt><dd>{info.system.database.counts.companies}</dd></div>
-            <div><dt>Ek dosyası</dt><dd>{info.system.database.counts.attachments} ({Math.max(1, Math.round((info.system.database.counts.attachment_bytes || 0) / 1024))} KB)</dd></div>
-            <div><dt>Not</dt><dd>{info.system.database.counts.notes}</dd></div>
-            <div><dt>İşlem olayı</dt><dd>{info.system.database.counts.processing_events}</dd></div>
-            <div><dt>Geçmiş kaydı</dt><dd>{info.system.database.counts.history_entries}</dd></div>
-          </dl>
+        <div class="sys-stat">
+          <span class="display sys-big">{info.system.database.counts.applications}</span>
+          <span class="mono-label">başvuru</span>
         </div>
-        <div class="system-block">
-          <h3 class="headline system-title">Bağlantılar ve kod</h3>
-          <ul class="links-list mono-meta">
-            {#each info.system.links as link (link.label)}
-              <li>
-                {#if link.url}
-                  <a href={link.url} target="_blank" rel="noreferrer">{link.label} ↗</a>
-                {:else}
-                  <span>{link.label}: <code>{link.path}</code></span>
-                {/if}
-              </li>
-            {/each}
-            <li>
-              <a href="https://huggingface.co/datasets/lang-uk/recruitment-dataset-job-descriptions-english" target="_blank" rel="noreferrer">Veri seti sayfası (HF) ↗</a>
-            </li>
-          </ul>
+        <div class="sys-stat">
+          <span class="display sys-big">{info.system.database.counts.attachments}</span>
+          <span class="mono-label">ek dosyası</span>
+        </div>
+        <div class="sys-stat">
+          <span class="display sys-big">{info.system.database.counts.processing_events}</span>
+          <span class="mono-label">işlem olayı</span>
+        </div>
+        <div class="sys-stat">
+          <span class="display sys-big">{info.system.database.counts.history_entries}</span>
+          <span class="mono-label">geçmiş kaydı</span>
         </div>
       </div>
+      <ul class="sys-rows mono-meta">
+        <li><span class="sys-marker" aria-hidden="true"></span><span class="sys-row-label">Python</span><span>{info.system.database.python_version}</span></li>
+        {#each info.system.stack as row (row.label)}
+          <li><span class="sys-marker" aria-hidden="true"></span><span class="sys-row-label">{row.label}</span><span>{row.value}</span></li>
+        {/each}
+        <li><span class="sys-marker" aria-hidden="true"></span><span class="sys-row-label">Kullanıcı / Şirket</span><span>{info.system.database.counts.users} kullanıcı · {info.system.database.counts.companies} şirket</span></li>
+        <li><span class="sys-marker" aria-hidden="true"></span><span class="sys-row-label">Not</span><span>{info.system.database.counts.notes} not</span></li>
+      </ul>
     </section>
   {/if}
 
@@ -549,6 +559,89 @@
     margin-bottom: var(--space-6);
   }
 
+  .system-band {
+    border: var(--border);
+    border-top: 8px solid var(--signal);
+    background: var(--card);
+    padding: var(--space-4);
+    margin-bottom: var(--space-6);
+  }
+
+  .sys-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+  }
+
+  .sys-sq {
+    width: 14px;
+    height: 14px;
+    background: var(--signal);
+    border: 2px solid var(--ink);
+    display: inline-block;
+  }
+
+  .sys-numbers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-5);
+    margin-bottom: var(--space-4);
+  }
+
+  .sys-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .sys-big {
+    font-size: 30px;
+    line-height: 1;
+  }
+
+  .sys-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sys-rows li {
+    display: grid;
+    grid-template-columns: 18px 170px 1fr;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) 0;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .sys-marker {
+    width: 8px;
+    height: 8px;
+    background: var(--signal);
+  }
+
+  .sys-row-label {
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .inline-link {
+    color: var(--signal-text);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+
+  .terminal-section {
+    margin-bottom: var(--space-6);
+  }
+
   .system-card {
     border: var(--border);
     border-top: 8px solid var(--ink);
@@ -601,26 +694,8 @@
     word-break: break-word;
   }
 
-  .links-list {
-    margin: 0;
-    padding-left: var(--space-4);
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
 
-  .links-list a {
-    color: var(--signal-text);
-    font-weight: 600;
-  }
 
-  .links-list code {
-    background: var(--paper);
-    border: 1px solid var(--ink);
-    padding: 0 4px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-  }
 
   .terminal-head {
     display: flex;
@@ -645,8 +720,8 @@
   }
 
   .terminal {
-    background: var(--ink);
-    color: var(--paper);
+    background: #171410;
+    color: #f4f0e6;
     border: var(--border);
     padding: var(--space-4);
     font-family: var(--font-mono);
@@ -698,8 +773,8 @@
   }
 
   .selector-item.active {
-    background: var(--ink);
-    color: var(--paper);
+    background: #171410;
+    color: #f4f0e6;
   }
 
   .selector-item.active .selector-meta {

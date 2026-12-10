@@ -30,6 +30,24 @@
   const path = $derived(page.url.pathname);
   const isActive = (href) => path === href || path.startsWith(`${href}/`);
 
+  let theme = $state('light');
+
+  onMount(() => {
+    theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  });
+
+  function toggleTheme() {
+    theme = theme === 'dark' ? 'light' : 'dark';
+    if (theme === 'dark') {
+      document.documentElement.dataset.theme = 'dark';
+    } else {
+      delete document.documentElement.dataset.theme;
+    }
+    try {
+      localStorage.setItem('theme', theme);
+    } catch {}
+  }
+
   async function handleLogout() {
     await logout();
     goto('/login');
@@ -56,9 +74,44 @@
       </nav>
       <div class="topbar-user">
         <span class="mono-meta user-mail">{$session.user.email}</span>
+        <button
+          type="button"
+          class="theme-btn"
+          onclick={toggleTheme}
+          aria-label={theme === 'dark' ? 'Açık moda geç' : 'Koyu moda geç'}
+          title={theme === 'dark' ? 'Açık mod' : 'Koyu mod'}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" />
+            {#if theme === 'dark'}
+              <rect x="5" y="5" width="14" height="14" fill="currentColor" />
+            {:else}
+              <path d="M12 3v18" stroke="currentColor" stroke-width="2" />
+              <path d="M12 3h9v18h-9z" fill="currentColor" />
+            {/if}
+          </svg>
+        </button>
         <button type="button" class="logout-btn" onclick={handleLogout}>Çıkış</button>
       </div>
     </header>
+  {:else}
+    <button
+      type="button"
+      class="theme-btn theme-btn-fixed"
+      onclick={toggleTheme}
+      aria-label={theme === 'dark' ? 'Açık moda geç' : 'Koyu moda geç'}
+      title={theme === 'dark' ? 'Açık mod' : 'Koyu mod'}
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" />
+        {#if theme === 'dark'}
+          <rect x="5" y="5" width="14" height="14" fill="currentColor" />
+        {:else}
+          <path d="M12 3v18" stroke="currentColor" stroke-width="2" />
+          <path d="M12 3h9v18h-9z" fill="currentColor" />
+        {/if}
+      </svg>
+    </button>
   {/if}
 
   <main class="page" class:page-wide={$session.user}>
@@ -177,6 +230,26 @@
     .user-mail {
       display: none;
     }
+  }
+
+  .theme-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: var(--border);
+    background: var(--card);
+    color: var(--ink);
+    border-radius: 0;
+    padding: 0;
+  }
+
+  .theme-btn-fixed {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 60;
   }
 
   .logout-btn {
