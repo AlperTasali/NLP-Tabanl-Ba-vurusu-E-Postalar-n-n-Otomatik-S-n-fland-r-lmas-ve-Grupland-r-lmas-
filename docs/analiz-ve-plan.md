@@ -1,11 +1,11 @@
 # UI ve Backend Analiz + Düzeltme Planı
 
 **Proje:** NLP tabanlı iş başvurusu e-postalarının otomatik sınıflandırılması ve gruplandırılması (SaaS)
-**Tarih:** 10 Aralık 2026 — **Revizyon 2:** Tasarım yönü grafik tasarım tarihi araştırmasıyla kökten yenilendi. Inter ve genel "Material SaaS" yönü kullanıcı isteğiyle reddedildi; yerine Konstrüktivist editoryal dil + İsviçre ızgara disiplini, Art Deco yalnızca vitrin ekranlarında. **Revizyon 3:** Framework kararı değişti — React Native/Expo kaldırıldı, yerine **SvelteKit (Svelte 5) SPA/statik + Capacitor** geldi (Bölüm 5). Backend (Django) aynen kalır.
+**Tarih:** 10 Aralık 2026 — **Revizyon 4:** Backend↔UI kapsam denetimi (her backend yeteneğinin UI temsili var mı?) + benzer ürün/kullanıcı beklentisi araştırması; Bölüm 11'deki tamamlama fazları (G1-G12) eklendi. — **Revizyon 2:** Tasarım yönü grafik tasarım tarihi araştırmasıyla kökten yenilendi. Inter ve genel "Material SaaS" yönü kullanıcı isteğiyle reddedildi; yerine Konstrüktivist editoryal dil + İsviçre ızgara disiplini, Art Deco yalnızca vitrin ekranlarında. **Revizyon 3:** Framework kararı değişti — React Native/Expo kaldırıldı, yerine **SvelteKit (Svelte 5) SPA/statik + Capacitor** geldi (Bölüm 5). Backend (Django) aynen kalır.
 **Kapsam:** (1) Mevcut sistem denetimi — PROJECT_PLAN.md/README.md vaatleri vs gerçek kod. (2) Tasarım araştırması — Art Deco, Rus Konstrüktivizmi (Rodchenko, Lissitzky, Klutsis), Bauhaus, İsviçre Tipografisi, De Stijl, Fütürizm, Suprematizm, Memphis, Weingart; fontların Türkçe glif desteği makineyle doğrulandı. (3) Kabul kriterli düzeltme planı.
 **Uygulama durumu (10 Aralık 2026):** B0-B6 ve F0-F5 tamamlandı. Backend: 43/43 test, Docker full-stack health 200, Adapter-1 `ml/evaluate.py` Macro-F1 1.000. Adapter-2 (HF zero-shot) aynı sette değerlendirildi: Macro-F1 0.770 (`ml/ADAPTER2_RAPORU.md`) — üretimde Adapter-1 kalıyor, HF seam'i opsiyonel olarak hazır. Frontend: SvelteKit build temiz; Capacitor imzalı release APK üretildi (`cap build android` keystore flag'leriyle, sistem JDK 25 + Node 26.15.0 (nvm varsayılanı), `apksigner verify` ✓; bkz. `frontend/app/SIGNING.md`). Eski RN frontend'leri kaldırıldı.
 
-**Yöntem notu:** Her olgusal iddia kaynaklıdır; kaynaklar Bölüm 10'dadır. Kaynaksız yorumlar "(öneri)" olarak işaretlenir. Font Türkçe desteği: Google Fonts css2 API subsetleri + indirilen TTF'lerde cmap taraması (12 Türkçe kod noktası) ile doğrulandı. Renk kontrastları WCAG 2.2 formülüyle [15] yerel olarak hesaplandı.
+**Yöntem notu:** Her olgusal iddia kaynaklıdır; kaynaklar Bölüm 12'dedir. Kaynaksız yorumlar "(öneri)" olarak işaretlenir. Font Türkçe desteği: Google Fonts css2 API subsetleri + indirilen TTF'lerde cmap taraması (12 Türkçe kod noktası) ile doğrulandı. Renk kontrastları WCAG 2.2 formülüyle [15] yerel olarak hesaplandı.
 
 ---
 
@@ -386,7 +386,98 @@ Mevcut RN frontend'i (2063 satır) taşınmaz; yeni uygulama sıfırdan yazılı
 
 ---
 
-## 10. Kaynaklar
+## 11. Kapsam Denetimi ve Tamamlama Planı (Revizyon 4)
+
+### 11.1 Backend ↔ UI eşleme matrisi (denetim anındaki gerçek durum)
+
+| Yetenek | Backend | UI | Durum |
+|---|---|---|---|
+| Register / Login / Refresh | ✅ | ✅ | Tam |
+| Profil görüntüleme (`GET /auth/me/`) | ✅ | ⚠️ Kısmi (yalnız oturum için okunuyor) | — |
+| Profil güncelleme (`PATCH /auth/me/`) | ✅ | ❌ Yok | **G2** |
+| Parola değiştirme/sıfırlama | ❌ Yok | ❌ Yok | **G2** |
+| Şirket görüntüle/güncelle | ✅ | ✅ | Tam |
+| Başvuru listeleme + arama/durum/kategori filtresi | ✅ | ✅ | Tam |
+| Tarih aralığı filtresi (`date_from/date_to`) | ✅ | ❌ Yok | **G6** |
+| Sıralama parametresi | ❌ Sabit sıralama | ❌ Yok | **G6** |
+| Başvuru detayı | ✅ | ✅ (modal) | Tam |
+| CV ek metni (PDF'ten çıkarılan) | ✅ | ✅ (modal bölümü) | Tam |
+| Orijinal CV dosyası (saklama/görüntüleme/indirme) | ❌ Saklanmıyor | ❌ Yok | **G3** |
+| Sınıflandırma gerekçesi (neden bu kategori?) | ❌ Yalnız güven skoru | ❌ Yok | **G4** |
+| Durum değiştirme | ✅ | ✅ | Tam |
+| Manuel kategori düzeltme | ✅ | ✅ | Tam |
+| Toplu işlem (çoklu seçim + aksiyon) | ❌ Yok | ❌ Yok | **G5** |
+| Summary: toplam + kategori dağılımı | ✅ | ✅ | Tam |
+| Summary: durum dağılımı (`by_status`) | ✅ | ❌ Gösterilmiyor | **G6** |
+| Summary: son senkron | ✅ | ✅ | Tam |
+| Test başvurusu gönderme | ✅ | ✅ | Tam |
+| Doğrudan başvuru oluşturma (`POST /applications/`) | ✅ | ⚠️ Kullanılmıyor (test-email yeterli) | Bilinçli |
+| IMAP ayarları (kaydet/test) | ✅ | ✅ | Tam |
+| IMAP senkron (özet sonuçları) | ✅ | ⚠️ Tek satır özet | Tam sayılır |
+| Değişiklik geçmişi (`PredictionHistory`) | ⚠️ Yazılıyor, okunmuyor | ❌ Yok | **G1** |
+| Yapılandırılmış aday alanları (tel/beceri/deneyim) | ❌ Yok | ❌ Yok | **G7** |
+| Dışa aktarma (CSV) | ❌ Yok | ❌ Yok | **G8** |
+| Notlar/etiketler | ❌ Yok | ❌ Yok | **G9** |
+| Başvuru silme (KVKK talebi) | ❌ Yok | ❌ Yok | **G10** |
+| Kaydedilmiş görünüm/filtre kalıcılığı | — | ❌ Yok | **G11** |
+| "Yeni" göstergesi | — (created_at var) | ❌ Yok | **G11** |
+| Ayrıştırılamayan ek uyarısı (taranmış PDF) | ⚠️ Boş metin ayırt edilemiyor | ❌ Yok | **G12** |
+| Uyumluluk ucu `/api/emails/`, Django admin, health | ✅ | — | Bilinçli (dev/uyumluluk) |
+
+Sonuç: Çekirdek akışın iki tarafı da tam; eksikler "görünürlük" katmanında (audit, gerekçe, dosya, toplu iş, profil/parola) ve ürün beklentisi katmanında (yapılandırılmış alan, ihrac, not, silme) toplanıyor.
+
+### 11.2 Sektör ve kullanıcı beklentisi (araştırma özeti)
+
+- **Açık kaynak ATS standardı:** Liste ekranında arama+filtre+sütun sıralama ve toplu seçim aksiyonları; CSV dışa aktarma rol kısıtlı [63][64].
+- **Parser alan seti yerleşmiş durumda:** isim, e-posta, telefon, beceriler, toplam deneyim, okul/derece, unvan, şirketler [65]. Ticari parser'lar bunu 200+ alana çıkarır [66][67].
+- **Aday paneli tek merkez:** iletişim, etiketler, aktiviteler, aşama geçmişi, dosyalar (CV sekmesi) ve aksiyonlar aynı ekranda; toplu inceleme modu (yalnızca-CV sekmesi, gerekçeli advance/reject) ayrı desendir [69][70]. Arama kaydetme/sabitleme ve toplu aksiyonlar standarttır [71].
+- **Güven şeffaflığı:** Alan bazlı güven skoru + düşük güvende manuel inceleme kuyruğu [68]; forumlarda "gizemli sayı" skoruna güvensizlik ve gerekçe isteği baskın **görüş** [77]. Teamtailor kriter bazlı ✓/✕/– + gerekçe desenini belgeler [72].
+- **Hacim yükü şikâyeti:** İK geri bildirimlerinde bir numaralı sorun başvuru hacmi ve toplu işleme isteğidir **görüş** [76]; spreadsheet'e dışa aktarma günlük iş akışının fiilî parçasıdır.
+- **OCR sınırı:** Taranmış PDF'lerde metin katmanı yoksa ayrıştırma bozulur; ürünler bunu açıkça belgeler [82], forumlarda da uyarı konusu **görüş** [78].
+- **Gizlilik hukuki çerçeve:** KVKK, saklama süresinin belirsiz bırakılmasını ve hukuki sebepsiz paylaşıma bulgularıyla işaretlemiştir [79][80] — silme/anonimleştirme ürün işlevi sayılmalıdır.
+- **Render CV + orijinal indirme:** Benzer açık kaynak projelerde adayın render edilmiş CV sayfaları panelde gösterilir, orijinal kısa ömürlü bağlantıyla sunulur [81].
+
+### 11.3 Tamamlama fazları
+
+#### P0 — Bütünlük için olmazsa olmaz
+
+**G1 — Audit izi görünürlüğü.** Backend: `GET /api/applications/<id>/history/` (tenant kapsamlı; kind, eski/yeni kategori+durum, güven, işlemi yapan e-postası, zaman). UI: detay modalında "Geçmiş" zaman çizelgesi. Kabul: Kerem kartının manuel düzeltmesi modalda görünür; izolasyon testi.
+
+**G2 — Profil ve parola.** UI: Şirket sayfasına "Hesabım" bölümü (ad/soyad PATCH `/auth/me/` — backend hazır). Backend: `POST /api/auth/change-password/` (mevcut parola doğrulanır, yeni parola politikası mevcut validator'larla). UI: parola değiştir formu. Kabul: yanlış mevcut parolada 400; doğru parolada eski şifre geçersiz.
+
+**G3 — CV dosyası saklama + görüntüleme.** Yeni model `ApplicationAttachment` (application FK, dosya adı, içerik tipi, boyut, FileField → `media/attachments/`). IMAP ekleri (PDF/TXT, ek başına 5 MB sınır) kaydedilir; mevcut akışa eklenir. Endpoint: `GET /api/applications/<id>/attachments/<aid>/` (tenant kapsamlı; `Content-Disposition: attachment` + `nosniff`). UI: modalda "CV'yi aç/indır" butonu (auth'lı fetch → blob URL). Kabul: senkronlanan CV indirilebilir; başka şirketin eki 404. Güvenlik: dosya adı sanitize, çalıştırılabilir içerik servisi yok.
+
+**G4 — Açıklanabilir sınıflandırma.** Classifier interface'i `(kategori, güven, gerekçe[])` olur; gerekçe = eşleşen anahtar kelimeler (kategori bazında). Alan: `prediction_reason` (JSONField). IMAP/test-email kayıtları doldurur. UI: modalda TAHMİN satırında gerekçe çipleri. Kabul: unit testlerde gerekçe listesi; modalda görünür. (Forumdaki "gizemli sayı" şikâyetine doğrudan cevap [77].)
+
+**G5 — Toplu seçim + toplu aksiyon.** Backend: `POST /api/applications/bulk/` (`{ids, status?, manual_category?}`; tenant filtresi — başka şirket id'leri sessizce atlanır, her kayda history). UI: Liste görünümünde satır checkbox'ları + toplu aksiyon barı (Kabul/Ret/Kategori seçimi), Kanban'da ikinci adım olarak aynı endpoint. Kabul: izolasyon testi; tarayıcıda 2 kart seç → toplu Kabul → summary güncellenir.
+
+**G6 — Sıralama, tarih filtresi, durum özeti görseli.** Backend: `ordering` parametresi (whitelist: `-sent_at`, `sent_at`, `-confidence_score`, `-created_at`). UI: sıralama select'i + tarih başlangıç/bitiş inputları (backend zaten hazır) + summary bandında `by_status` mini dağılımı. Kabul: test + UI doğrulaması.
+
+#### P1 — Günlük İK akışını tamamlayan
+
+**G7 — Yapılandırılmış aday alanları (v1).** Backend: `extracted_data` JSONField; çıkarım: telefon (TR + uluslararası regex), beceriler (classifier sözlüğünden genişletilmiş ~60 beceri), deneyim yılı ("X yıl deneyim" regex). IMAP ve test-email kayıtlarında doldurulur. UI: modalda "Aday bilgileri" bölümü (telefon `tel:` bağlantısı, beceri çipleri). Kabul: unit testler (telefon/beceri örnekleri), modalda görünüm.
+
+**G8 — Rol denetimli CSV dışa aktarma.** Backend: `GET /api/applications/export/` (güncel filtrelerle; yalnızca `role.code == "admin"` — OpenCATS deseninde CSV site-admin ile sınırlıdır [63]). UI: Liste üstünde "CSV indir"; rol uygunsuzsa backend 403 banner'ı. Kabul: rol matrisi testi (user 403, admin 200 + CSV başlığı).
+
+**G9 — Notlar.** Model `ApplicationNote` (application, author, text, created). Endpoint'ler: detay altında listele/ekle. UI: modalda not bölümü (ekle + liste). Kabul: test + UI.
+
+**G10 — Başvuru silme (KVKK).** Backend: `DELETE /api/applications/<id>/` (tenant kapsamlı; attachment dosyaları da temizlenir). UI: modalda "Başvuruyu sil" (iki aşamalı onay). Gerekçe: KVKK saklama bulguları [79][80].
+
+**G11 — Kaydedilmiş görünüm + "yeni" rozeti.** UI-only: filtre+sıralama localStorage'da kalıcı; son görülme zamanından yeni başvurulara "YENİ" rozeti (Kanban kartı + liste satırı). Kabul: yenilemede filtreler korunur.
+
+**G12 — Ayrıştırma durumu görünürlüğü.** Model: `attachment_count` alanı (migration); ek var ama metin çıkmadıysa (taranmış PDF) modalda uyarı banner'ı: "CV metni çıkarılamadı — taranmış PDF olabilir" [78][82]. Kabul: metinsiz PDF'li test senaryosu.
+
+#### P2 — Yol haritası notu (bu plan turunda uygulanmayacak)
+
+OCR katmanı, JD uyum skoru, aday iletişimi (şablonlu e-posta), kaynak takibi alanı, anonim tarama modu, rapor paneli, yan yana karşılaştırma, ekip davet/rol yönetimi, otomatik senkron zamanlayıcısı (cron ile `sync_imap` komutu dokümantasyonu), çoklu posta kutusu. Gerekçeler Bölüm 11.2 kaynaklarında; kapsam kararı ürün sahibinde.
+
+### 11.4 Uygulama sırası
+
+G1 + G4 (aynı tur: history + gerekçe) → G3 (dosya saklama) → G2 (profil/parola) → G5 + G6 (toplu iş + sıralama/filtre) → G7 (yapılandırılmış alanlar) → G8/G9/G10/G11/G12. Her faz: backend testleri + tarayıcı E2E adımı + commit. Genel kabul ölçütü: Bölüm 11.1 matrisinde "Yok" hücresi kalmaması (bilinçli istisnalar hariç) ve her P0/P1 maddesinin test + tarayıcı kanıtıyla kapanması.
+
+---
+
+## 12. Kaynaklar
 
 **Tasarım ilkeleri ve tarih (Revizyon 2):**
 [22] MoMA — Constructivist Book denemesi (Rowell). https://www.moma.org/interactives/exhibitions/2002/russian/5_pdfs/rowell.pdf
@@ -440,4 +531,26 @@ Mevcut RN frontend'i (2063 satır) taşınmaz; yeni uygulama sıfırdan yazılı
 [62] MDN — font-stretch. https://developer.mozilla.org/en-US/docs/Web/CSS/font-stretch
 Sürüm doğrulaması (10 Aralık 2026, npm registry): svelte 5.60.2, @sveltejs/kit 3.5.2, @capacitor/core 9.1.1, svelte-dnd-action 0.9.81, @dnd-kit/svelte 0.5.3, @aparajita/capacitor-secure-storage 8.0.1.
 
-*Not: Renk hex'leri, oran kuralları ve ekran matrisi tasarım önerisidir (tarihsel iddia değildir). Font subset/ağırlık/lisans iddiaları 10 Aralık 2026'da API+cmap ile doğrulanmıştır. Bu belge plandır; kod değişikliği içermez.*
+**Ürün araştırması kaynakları (Revizyon 4):**
+[63] OpenCATS belgeleri — Screens in depth (toplu seçim, rol kısıtlı CSV). https://documentation.opencats.org/using-the-software/screens-in-depth
+[64] OpenCATS — Genel özellikler ve toplu işlem uyarısı. https://documentation.opencats.org/introduction-and-overview
+[65] GitHub — pyresparser (çıkarılan alan seti). https://github.com/OmkarPathak/pyresparser
+[66] Affinda — Resume Parser ürün sayfası. https://affinda.com/resume-parser
+[67] RChilli — Desteklenen özgeçmiş alanları (200+ alan). https://help.rchilli.com/hc/en-us/articles/61520309257753-What-resume-fields-are-supported-by-RChilli-Resume-Parser
+[68] RChilli — Confidence Score (alan bazlı güven, QA kuyruğu). https://help.rchilli.com/hc/en-us/articles/19136594954905-What-is-a-Confidence-Score-in-RChilli
+[69] Ashby — Candidate Profile belgeleri. https://docs.ashbyhq.com/candidate-profile
+[70] Ashby — Application Review belgeleri (toplu inceleme modu). https://docs.ashbyhq.com/application-review
+[71] Ashby — Candidate Search belgeleri (kaydedilmiş aramalar, toplu aksiyonlar). https://docs.ashbyhq.com/candidate-search
+[72] Teamtailor — Co-pilot screening (kriter gerekçesi). https://support.teamtailor.com/en/articles/10209597-co-pilot-candidate-screening
+[73] Teamtailor — Bildirimler. https://support.teamtailor.com/en/articles/865056-change-your-notifications
+[74] Workable — Özellikler (roller, audit, dışa aktarma). https://workable.com/features
+[75] Workable blogu — Toplu CV yükleme ve mükerrer kontrolü. https://resources.workable.com/backstage/bulk-resume-upload
+[76] Reddit r/recruiting — ATS kullanmayanlar için toplu tarama arayışı (görüş). https://www.reddit.com/r/recruiting/comments/1h6pbd9/ats_for_systems_that_dont_use_it
+[77] Reddit r/SaaS — "Gizemli sayı" skoruna karşı şeffaflık isteği (görüş). https://www.reddit.com/r/SaaS/comments/1vidlhr/i_built_a_ai_resume_screening_for_recruiters_please/
+[78] Reddit r/Recruitment — PDF metin katmanı/OCR uyarısı (görüş). https://www.reddit.com/r/Recruitment/comments/1ljmpr5/how_much_does_formatting_matter_with_ats_systems/
+[79] KVKK Kurul Kararı 2021/670 (saklama muğlaklığı bulgusu). https://kvkk.gov.tr/Icerik/7136/2021-670
+[80] KVKK İçerik/5410 (hukuki sebepsiz paylaşım tespiti). https://kvkk.gov.tr/Icerik/5410/Is-Basvurusu-Surecinde-Islenen-Kisisel-Verilerin-Hukuka-Aykiri-Sekilde-Paylasilmasi
+[81] GitHub — ai-resume-screener-ats-platform (render CV, audit, bildirim). https://github.com/mominalix/ai-resume-screener-ats-platform
+[82] Ashby — Bulk/email import (taranmış PDF ayrıştırılamaması belgesi). https://docs.ashbyhq.com/bulk-import-email-import
+
+*Not: Renk hex'leri, oran kuralları ve ekran matrisi tasarım önerisidir (tarihsel iddia değildir). Font subset/ağırlık/lisans iddiaları 10 Aralık 2026'da API+cmap ile doğrulanmıştır. Reddit/forum görüşleri olgu değil deneyim anlatımıdır; üretici yüzdeleri üretici iddiasıdır. Bu belge plandır; kod değişikliği içermez.*
