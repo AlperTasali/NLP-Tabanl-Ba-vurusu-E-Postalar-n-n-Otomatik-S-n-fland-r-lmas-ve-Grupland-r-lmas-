@@ -1,6 +1,8 @@
 import csv
+import json
 import uuid
 from collections import Counter
+from pathlib import Path
 
 from django.db.models import Count, OuterRef, Subquery, Q
 from django.http import FileResponse, Http404, HttpResponse
@@ -558,38 +560,110 @@ class MlInfoView(APIView):
         if config is not None:
             last_sync_at = config.last_sync_at
 
+        # Gerçek veri seti ölçümleri (ml/evaluate_real.py üretir)
+        evaluation = {}
+        _backend_dir = Path(__file__).resolve().parents[1]
+        for evaluation_path in (
+            _backend_dir / "ml_artifacts" / "EVALUATION.json",
+            Path(__file__).resolve().parents[2] / "ml" / "EVALUATION.json",
+        ):
+            if evaluation_path.exists():
+                try:
+                    evaluation = json.loads(evaluation_path.read_text(encoding="utf-8"))
+                    break
+                except (ValueError, OSError):
+                    evaluation = {}
+        metrics = evaluation.get("adapters", {})
+        rules_metrics = metrics.get("adapter1_rules", {"macro_f1": 0.2291, "accuracy": 0.2693})
+        trained_metrics = metrics.get("adapter3_tfidf", {"macro_f1": 0.9173, "accuracy": 0.9172})
+
+        from .classifier import resolve_default_adapter
+
+        active = resolve_default_adapter()
+        active_name = {"rules": "Adapter-1", "hf": "Adapter-2", "trained": "Adapter-3"}[active]
+        model_cards = {
+            "rules": MODEL_INFO,
+            "trained": {
+                "adapter": "Adapter-3",
+                "name": "TF-IDF + Logistic Regression",
+                "version": "3.0 (gerçek veri setiyle eğitildi)",
+                "type": "Eğitilmiş ML modeli (kelime 1-2 gram TF-IDF + LR)",
+                "description": (
+                    "lang-uk iş ilanları veri setinin yazılım kategorilerine "
+                    "eşlenmiş alt kümesinde (9.600 örnek) eğitildi; test setinde "
+                    "makro-F1 ile ölçüldü. Gerekçe, karara en çok katkı veren "
+                    "TF-IDF terimleridir."
+                ),
+                "categories": list(EmailApplication.Category.values),
+            },
+            "hf": {
+                "adapter": "Adapter-2",
+                "name": "Hugging Face zero-shot (mDeBERTa-v3-base-mnli-xnli)",
+                "version": "2.0 (sıfırdan çıkarım, eğitimsiz)",
+                "type": "Çok dilli zero-shot sınıflandırma",
+                "description": (
+                    "Eğitimsiz çok dilli NLI modeli; kategoriler hipotez "
+                    "şablonuyla sorulur. Sentetik sette ölçüldü, üretimde "
+                    "varsayılan değildir."
+                ),
+                "categories": list(EmailApplication.Category.values),
+            },
+        }
+        adapters_payload = [
+            {
+                "name": "Adapter-1",
+                "type": "Kural tabanlı anahtar kelime sınıflandırıcı",
+                "status": "production" if active == "rules" else "fallback",
+                "macro_f1": rules_metrics.get("macro_f1"),
+                "accuracy": rules_metrics.get("accuracy"),
+                "note": "Gerçek veri setinde ölçüldü (aşağıdaki dataset); Türkçe kurallar içerir.",
+            },
+            {
+                "name": "Adapter-3",
+                "type": "TF-IDF + Logistic Regression (gerçek veriyle eğitildi)",
+                "status": "production" if active == "trained" else "evaluated-not-in-production",
+                "macro_f1": trained_metrics.get("macro_f1"),
+                "accuracy": trained_metrics.get("accuracy"),
+                "report": "ml/EVALUATION.json",
+            },
+            {
+                "name": "Adapter-2",
+                "type": "Hugging Face zero-shot (mDeBERTa-v3-base-mnli-xnli)",
+                "status": "production" if active == "hf" else "evaluated-not-in-production",
+                "macro_f1": 0.77,
+                "accuracy": 0.77,
+                "report": "ml/ADAPTER2_RAPORU.md (13 örneklik sentetik sette)",
+            },
+        ]
+
+        dataset_info = evaluation.get("dataset") or {
+            "name": "Sentetik değerlendirme seti (ml/dataset.py)",
+            "size": 13,
+            "per_class": {
+                "Frontend Developer": 3,
+                "Backend Developer": 3,
+                "Data Scientist": 3,
+                "Network Engineer": 2,
+                "Sınıflandırılmamış": 2,
+            },
+            "note": "EVALUATION.json bulunamadı; yedek bilgi gösteriliyor.",
+        }
+
         return Response(
             {
-                "active_adapter": MODEL_INFO["adapter"],
-                "model": MODEL_INFO,
-                "adapters": [
-                    {
-                        "name": "Adapter-1",
-                        "type": "Kural tabanlı anahtar kelime sınıflandırıcı",
-                        "status": "production",
-                        "macro_f1": 1.0,
-                        "accuracy": 1.0,
-                    },
-                    {
-                        "name": "Adapter-2",
-                        "type": "Hugging Face zero-shot (mDeBERTa-v3-base-mnli-xnli)",
-                        "status": "evaluated-not-in-production",
-                        "macro_f1": 0.77,
-                        "accuracy": 0.77,
-                        "report": "ml/ADAPTER2_RAPORU.md",
-                    },
-                ],
+                "active_adapter": active_name,
+                "active_adapter_key": active,
+                "model": model_cards[active],
+                "adapters": adapters_payload,
                 "dataset": {
-                    "name": "Sentetik değerlendirme seti (ml/dataset.py)",
-                    "size": 13,
-                    "per_class": {
-                        "Frontend Developer": 3,
-                        "Backend Developer": 3,
-                        "Data Scientist": 3,
-                        "Network Engineer": 2,
-                        "Sınıflandırılmamış": 2,
-                    },
-                    "note": "Adapter-1 ve Adapter-2 aynı setle değerlendirildi; gerçek etiketli doğrulama seti henüz yok.",
+                    "name": dataset_info.get("name"),
+                    "source_url": dataset_info.get("source_url"),
+                    "license": dataset_info.get("license"),
+                    "size": dataset_info.get("mapped_samples", dataset_info.get("size")),
+                    "train_size": dataset_info.get("train_size"),
+                    "test_size": dataset_info.get("test_size"),
+                    "per_class": dataset_info.get("mapped_counts") or dataset_info.get("per_class"),
+                    "note": dataset_info.get("note"),
                 },
                 "live_stats": {
                     "total_applications": total,

@@ -153,6 +153,10 @@
   .cat-data { border-left-color: var(--cat-data-solid); }
   .cat-network { border-left-color: var(--cat-network-solid); }
   .cat-unclassified { border-left-color: var(--cat-unclassified-solid); }
+  .cat-mobile { border-left-color: var(--cat-mobile-solid); }
+  .cat-devops { border-left-color: var(--cat-devops-solid); }
+  .cat-qa { border-left-color: var(--cat-qa-solid); }
+  .cat-uiux { border-left-color: var(--cat-uiux-solid); }
 
   .row-main {
     display: flex;

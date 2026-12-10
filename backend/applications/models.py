@@ -21,7 +21,11 @@ class EmailApplication(models.Model):
     class Category(models.TextChoices):
         FRONTEND = "Frontend Developer", "Frontend Developer"
         BACKEND = "Backend Developer", "Backend Developer"
+        MOBILE = "Mobile Developer", "Mobile Developer"
         DATA = "Data Scientist", "Data Scientist"
+        DEVOPS = "DevOps Engineer", "DevOps Engineer"
+        QA = "QA Engineer", "QA Engineer"
+        UIUX = "UI/UX Designer", "UI/UX Designer"
         NETWORK = "Network Engineer", "Network Engineer"
 
     company = models.ForeignKey(

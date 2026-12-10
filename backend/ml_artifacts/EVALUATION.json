@@ -1,0 +1,43 @@
+{
+  "dataset": {
+    "name": "lang-uk/recruitment-dataset-job-descriptions-english",
+    "source_url": "https://huggingface.co/datasets/lang-uk/recruitment-dataset-job-descriptions-english",
+    "license": "MIT",
+    "total_rows": 141897,
+    "mapped_samples": 9600,
+    "available_per_keyword_class": {
+      "Frontend Developer": 17903,
+      "Backend Developer": 42396,
+      "Mobile Developer": 5441,
+      "Data Science": 5939,
+      "DevOps Engineer": 8809,
+      "QA Engineer": 13821,
+      "UI/UX Designer": 4020,
+      "Network/IT": 1694
+    },
+    "train_size": 7680,
+    "test_size": 1920,
+    "mapped_counts": {
+      "Network Engineer": 1200,
+      "UI/UX Designer": 1200,
+      "Data Scientist": 1200,
+      "Frontend Developer": 1200,
+      "Backend Developer": 1200,
+      "DevOps Engineer": 1200,
+      "QA Engineer": 1200,
+      "Mobile Developer": 1200
+    },
+    "note": "İş ilanı metinleri (ilan dili); CV metinlerine transfer sınırı rapora not edilmiştir. Eşleme KEYWORD_MAP ile belgelenmiştir."
+  },
+  "adapters": {
+    "adapter1_rules": {
+      "accuracy": 0.2693,
+      "macro_f1": 0.2291
+    },
+    "adapter3_tfidf": {
+      "accuracy": 0.9172,
+      "macro_f1": 0.9173,
+      "tr_probe_accuracy": 0.7692
+    }
+  }
+}

@@ -2,7 +2,11 @@
 export const CATEGORIES = [
   { key: 'frontend', name: 'Frontend Developer', short: 'Frontend', icon: 'monitor' },
   { key: 'backend', name: 'Backend Developer', short: 'Backend', icon: 'server' },
+  { key: 'mobile', name: 'Mobile Developer', short: 'Mobil', icon: 'mobile' },
   { key: 'data', name: 'Data Scientist', short: 'Data', icon: 'database' },
+  { key: 'devops', name: 'DevOps Engineer', short: 'DevOps', icon: 'devops' },
+  { key: 'qa', name: 'QA Engineer', short: 'QA', icon: 'qa' },
+  { key: 'uiux', name: 'UI/UX Designer', short: 'UI/UX', icon: 'uiux' },
   { key: 'network', name: 'Network Engineer', short: 'Network', icon: 'network' },
 ];
 

@@ -109,6 +109,24 @@
     color: var(--cat-unclassified-text);
   }
 
+
+  .col-mobile .col-head {
+    background: var(--cat-mobile-tint);
+    color: var(--cat-mobile-text);
+  }
+  .col-devops .col-head {
+    background: var(--cat-devops-tint);
+    color: var(--cat-devops-text);
+  }
+  .col-qa .col-head {
+    background: var(--cat-qa-tint);
+    color: var(--cat-qa-text);
+  }
+  .col-uiux .col-head {
+    background: var(--cat-uiux-tint);
+    color: var(--cat-uiux-text);
+  }
+
   .col-count {
     margin-left: auto;
     border: 2px solid currentColor;

@@ -109,6 +109,47 @@
   const datasetTotal = $derived(
     info ? Object.values(info.dataset.per_class).reduce((a, b) => a + b, 0) : 0,
   );
+
+  const TERMINAL_PREFIX = {
+    fetched: 'IMAP',
+    received: 'IN',
+    parsed: 'PARSE',
+    attachment_extracted: 'EKOKU',
+    cleaned: 'CLEAN',
+    classified: 'ML',
+    extracted: 'CV',
+    saved: 'DB',
+    manual_corrected: 'MANUEL',
+    status_changed: 'DURUM',
+  };
+
+  function timeOf(iso) {
+    if (!iso) return '--:--:--';
+    return new Date(iso).toLocaleTimeString('tr-TR', { hour12: false });
+  }
+
+  const terminalText = $derived.by(() => {
+    const app = applications.find((a) => a.id === selectedId);
+    const header = app
+      ? `$ basvuru pipeline replay --application #${app.id} "${(app.subject || '').slice(0, 48)}"`
+      : '$ basvuru pipeline replay';
+    const lines = events.map((event) => {
+      const prefix = (TERMINAL_PREFIX[event.step] ?? 'LOG').padEnd(7, ' ');
+      return `[${timeOf(event.created_at)}] ${prefix} ${detailLines(event).join(' · ')}`;
+    });
+    return [header, ...lines, `$ exit 0 · ${events.length} adım tamamlandı`].join('\n');
+  });
+
+  let copied = $state(false);
+  async function copyTerminal() {
+    try {
+      await navigator.clipboard.writeText(terminalText);
+      copied = true;
+      setTimeout(() => (copied = false), 1800);
+    } catch {
+      copied = false;
+    }
+  }
 </script>
 
 <h1 class="display page-title">İşlem Günlüğü</h1>
@@ -139,45 +180,74 @@
       </p>
     </section>
 
-    <section class="model-card muted-card" aria-label="Değerlendirilen model">
-      <p class="mono-label card-tag">Adapter-2 · üretimde değil</p>
-      <h2 class="headline model-name-small">Hugging Face zero-shot</h2>
-      <p class="model-desc">
-        {info.adapters[1].type} — aynı sentetik sette değerlendirildi.
-      </p>
-      <div class="f1-row mono-meta">
-        <span>Makro-F1: <strong>{info.adapters[1].macro_f1.toFixed(3)}</strong></span>
-        <span>Doğruluk: %{Math.round(info.adapters[1].accuracy * 100)}</span>
-        <span>Durum: değerlendirildi, üretimde değil</span>
-      </div>
-      <p class="mono-meta card-note">
-        Adapter-1 aynı sette Macro-F1 {info.adapters[0].macro_f1.toFixed(3)} aldığı için
-        üretimde kalıyor. Rapor: {info.adapters[1].report}
-      </p>
-    </section>
+    {#each info.adapters.slice(1) as adapter (adapter.name)}
+      <section class="model-card muted-card" aria-label={adapter.name}>
+        <p class="mono-label card-tag">
+          {adapter.name} · {adapter.status === 'production' ? 'üretimde' : 'üretimde değil'}
+        </p>
+        <h2 class="headline model-name-small">{adapter.type}</h2>
+        <div class="f1-row mono-meta">
+          <span>Makro-F1: <strong>{adapter.macro_f1.toFixed(3)}</strong></span>
+          <span>Doğruluk: %{Math.round(adapter.accuracy * 100)}</span>
+          <span>
+            Durum: {adapter.status === 'production'
+              ? 'üretimde'
+              : 'değerlendirildi, üretimde değil'}
+          </span>
+        </div>
+        {#if adapter.report}
+          <p class="mono-meta card-note">Rapor: {adapter.report}</p>
+        {/if}
+      </section>
+    {/each}
 
     <section class="model-card" aria-label="Veri seti">
       <p class="mono-label card-tag">Değerlendirme veri seti</p>
       <h2 class="headline model-name-small">{info.dataset.name}</h2>
       <p class="model-desc">{info.dataset.note}</p>
       <div class="dist">
-        {#each COLUMNS as col (col.key)}
-          {@const count =
-            col.key === 'unclassified'
-              ? (info.dataset.per_class['Sınıflandırılmamış'] ?? 0)
-              : (info.dataset.per_class[col.name] ?? 0)}
-          <div class="dist-row">
-            <span class="dist-label mono-meta">
-              {col.key === 'unclassified' ? 'Sınıflandırılmamış' : col.short}
-            </span>
-            <span class="dist-bar">
-              <span class="dist-fill fill-{col.key}" style="width: {datasetTotal ? Math.round((count / datasetTotal) * 100) : 0}%"></span>
-            </span>
-            <span class="mono-meta dist-count">{count}</span>
-          </div>
-        {/each}
+        {#if info.dataset.label_distribution}
+          {#each info.dataset.label_distribution as row (row.label)}
+            <div class="dist-row">
+              <span class="dist-label mono-meta">{row.label}</span>
+              <span class="dist-bar">
+                <span
+                  class="dist-fill"
+                  class:fill-frontend={row.key === 'frontend'}
+                  class:fill-backend={row.key === 'backend'}
+                  class:fill-data={row.key === 'data'}
+                  class:fill-network={row.key === 'network'}
+                  class:fill-unclassified={row.key === 'unclassified'}
+                  style="width: {datasetTotal ? Math.round((row.count / datasetTotal) * 100) : 0}%; background: {row.key ? '' : 'var(--ink)'}"
+                ></span>
+              </span>
+              <span class="mono-meta dist-count">{row.count}</span>
+            </div>
+          {/each}
+        {:else}
+          {#each COLUMNS as col (col.key)}
+            {@const count =
+              col.key === 'unclassified'
+                ? (info.dataset.per_class['Sınıflandırılmamış'] ?? 0)
+                : (info.dataset.per_class[col.name] ?? 0)}
+            <div class="dist-row">
+              <span class="dist-label mono-meta">
+                {col.key === 'unclassified' ? 'Sınıflandırılmamış' : col.short}
+              </span>
+              <span class="dist-bar">
+                <span class="dist-fill fill-{col.key}" style="width: {datasetTotal ? Math.round((count / datasetTotal) * 100) : 0}%"></span>
+              </span>
+              <span class="mono-meta dist-count">{count}</span>
+            </div>
+          {/each}
+        {/if}
       </div>
-      <p class="mono-meta card-note">Toplam {info.dataset.size} örnek (tüm sınıflar yukarıda).</p>
+      <p class="mono-meta card-note">
+        Toplam {info.dataset.size} örnek
+        {#if info.dataset.source_url}
+          · Kaynak: <a href={info.dataset.source_url} target="_blank" rel="noreferrer">Hugging Face</a>
+        {/if}
+      </p>
     </section>
 
     <section class="model-card stats-card" aria-label="Canlı istatistikler">
@@ -207,6 +277,16 @@
       </p>
     </section>
   </div>
+
+  <section class="terminal-section" aria-label="Terminal akışı">
+    <div class="terminal-head">
+      <span class="mono-label">Terminal akışı — seçili başvuru</span>
+      <button type="button" class="copy-btn" onclick={copyTerminal}>
+        {copied ? 'Kopyalandı' : 'Kopyala'}
+      </button>
+    </div>
+    <pre class="terminal">{terminalText}</pre>
+  </section>
 
   <div class="log-layout">
     <section class="selector" aria-label="Başvuru seç">
@@ -387,6 +467,11 @@
   .fill-data { background: var(--cat-data-solid); }
   .fill-network { background: var(--cat-network-solid); }
   .fill-unclassified { background: var(--cat-unclassified-solid); }
+  .fill-mobile { background: var(--cat-mobile-solid); }
+  .fill-devops { background: var(--cat-devops-solid); }
+  .fill-qa { background: var(--cat-qa-solid); }
+  .fill-uiux { background: var(--cat-uiux-solid); }
+
 
   .dist-count {
     text-align: right;
@@ -411,6 +496,47 @@
 
   .live-alert {
     color: var(--signal-text);
+  }
+
+  .terminal-section {
+    margin-bottom: var(--space-6);
+  }
+
+  .terminal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-2);
+  }
+
+  .copy-btn {
+    border: var(--border);
+    background: var(--card);
+    color: var(--ink);
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border-radius: 0;
+  }
+
+  .terminal {
+    background: var(--ink);
+    color: var(--paper);
+    border: var(--border);
+    padding: var(--space-4);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.65;
+    overflow-x: auto;
+    white-space: pre;
+    margin: 0;
+    max-height: 340px;
+    overflow-y: auto;
   }
 
   .log-layout {

@@ -29,6 +29,18 @@
     <circle cx="5" cy="19" r="2.5" />
     <circle cx="19" cy="19" r="2.5" />
     <path d="M12 7.5 6.5 16.8M12 7.5l5.5 9.3M7.5 19h9" />
+  {:else if icon === 'mobile'}
+    <rect x="7" y="2.5" width="10" height="19" />
+    <path d="M11 18.5h2" />
+  {:else if icon === 'devops'}
+    <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+    <path d="M20 3v4h-4" />
+  {:else if icon === 'qa'}
+    <rect x="4" y="4" width="16" height="16" />
+    <path d="M8.5 12.5l2.5 2.5 4.5-5" />
+  {:else if icon === 'uiux'}
+    <path d="M12 3l7 9-7 9-7-9z" />
+    <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" />
   {:else if icon === 'clip'}
     <path
       d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"

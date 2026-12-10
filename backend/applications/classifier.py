@@ -33,6 +33,22 @@ _TOKEN_MAP = {
         "network", "ağ mühendisi", "network engineer", "tcp/ip", "routing",
         "switching", "firewall", "sistem ve ağ", "networking",
     ],
+    "Mobile Developer": [
+        "android", "ios", "swift", "kotlin", "flutter", "react native",
+        "mobil uygulama", "mobil geliştirme", "mobile developer",
+    ],
+    "DevOps Engineer": [
+        "devops", "kubernetes", "docker", "aws", "azure", "ci/cd",
+        "terraform", "ansible", "infrastructure", "site reliability",
+    ],
+    "QA Engineer": [
+        "qa", "quality assurance", "test automation", "selenium", "cypress",
+        "yazılım testi", "test mühendisi", "kalite güvence",
+    ],
+    "UI/UX Designer": [
+        "ui/ux", "ux designer", "ui designer", "figma", "kullanıcı deneyimi",
+        "arayüz tasarımı", "user experience", "prototyping", "wireframe",
+    ],
 }
 
 UNCLASSIFIED = ""
@@ -63,17 +79,42 @@ def _normalize(text: str) -> str:
     )
 
 
+def resolve_default_adapter() -> str:
+    """Varsayılan adapter: env > eğitilmiş model (artifact varsa) > kurallar."""
+    env_value = os.environ.get("CLASSIFIER_ADAPTER", "").lower()
+    if env_value in ("rules", "hf", "trained"):
+        return env_value
+    try:
+        from .classifier_trained import artifact_path
+
+        if artifact_path().exists():
+            return "trained"
+    except Exception:
+        pass
+    return "rules"
+
+
 def classify(text: str):
     """Metni kategoriye sınıflandırır. (kategori, güven, gerekçe) döner.
 
-    ``CLASSIFIER_ADAPTER=hf`` ise HF adapter'ı denenir; herhangi bir
-    hata (bağımlılık/model yokluğu dahil) kural tabanlı yola düşürür.
+    Adapter seçimi: ``CLASSIFIER_ADAPTER`` (rules|hf|trained) env'i;
+    verilmezse eğitilmiş model varsa o, yoksa kurallar. adapter
+    herhangi bir hatada (bağımlılık/model yokluğu dahil) kural
+    tabanlı yola düşer.
     """
-    if os.environ.get("CLASSIFIER_ADAPTER", "").lower() == "hf":
+    adapter = resolve_default_adapter()
+    if adapter == "hf":
         try:
             from .classifier_hf import classify_hf
 
             return classify_hf(text)
+        except Exception:
+            pass
+    elif adapter == "trained":
+        try:
+            from .classifier_trained import classify_trained
+
+            return classify_trained(text)
         except Exception:
             pass
     return _classify_rules(text)

@@ -77,6 +77,18 @@
   .cat-unclassified {
     border-top-color: var(--cat-unclassified-solid);
   }
+  .cat-mobile {
+    border-top-color: var(--cat-mobile-solid);
+  }
+  .cat-devops {
+    border-top-color: var(--cat-devops-solid);
+  }
+  .cat-qa {
+    border-top-color: var(--cat-qa-solid);
+  }
+  .cat-uiux {
+    border-top-color: var(--cat-uiux-solid);
+  }
 
   .card-top {
     display: flex;
@@ -159,5 +171,17 @@
   }
   .cat-unclassified .conf-fill {
     background: var(--cat-unclassified-solid);
+  }
+  .cat-mobile .conf-fill {
+    background: var(--cat-mobile-solid);
+  }
+  .cat-devops .conf-fill {
+    background: var(--cat-devops-solid);
+  }
+  .cat-qa .conf-fill {
+    background: var(--cat-qa-solid);
+  }
+  .cat-uiux .conf-fill {
+    background: var(--cat-uiux-solid);
   }
 </style>

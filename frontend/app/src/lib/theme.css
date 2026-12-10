@@ -32,6 +32,18 @@
   --cat-unclassified-text: #3f3a30;
   --cat-unclassified-tint: #e7e1d3;
   --cat-unclassified-solid: #6b6455;
+  --cat-mobile-text: #6b21a8;
+  --cat-mobile-tint: #f3e8ff;
+  --cat-mobile-solid: #7e22ce;
+  --cat-devops-text: #155e75;
+  --cat-devops-tint: #cffafe;
+  --cat-devops-solid: #0e7490;
+  --cat-qa-text: #9d174d;
+  --cat-qa-tint: #fce7f3;
+  --cat-qa-solid: #be185d;
+  --cat-uiux-text: #9a3412;
+  --cat-uiux-tint: #ffedd5;
+  --cat-uiux-solid: #ea580c;
 
   --font-body: 'Archivo', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;

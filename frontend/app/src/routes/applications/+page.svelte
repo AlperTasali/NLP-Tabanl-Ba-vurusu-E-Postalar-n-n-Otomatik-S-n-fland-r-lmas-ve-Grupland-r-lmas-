@@ -810,6 +810,11 @@
   .fill-data { background: var(--cat-data-solid); }
   .fill-network { background: var(--cat-network-solid); }
   .fill-unclassified { background: var(--cat-unclassified-solid); }
+  .fill-mobile { background: var(--cat-mobile-solid); }
+  .fill-devops { background: var(--cat-devops-solid); }
+  .fill-qa { background: var(--cat-qa-solid); }
+  .fill-uiux { background: var(--cat-uiux-solid); }
+
 
   .dist-count {
     text-align: right;
@@ -951,6 +956,11 @@
   .pick-data { background: var(--cat-data-tint); color: var(--cat-data-text); }
   .pick-network { background: var(--cat-network-tint); color: var(--cat-network-text); }
   .pick-unclassified { background: var(--cat-unclassified-tint); color: var(--cat-unclassified-text); }
+  .pick-mobile { background: var(--cat-mobile-tint); color: var(--cat-mobile-text); }
+  .pick-devops { background: var(--cat-devops-tint); color: var(--cat-devops-text); }
+  .pick-qa { background: var(--cat-qa-tint); color: var(--cat-qa-text); }
+  .pick-uiux { background: var(--cat-uiux-tint); color: var(--cat-uiux-text); }
+
 
   .status-actions {
     display: flex;

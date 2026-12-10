@@ -52,4 +52,20 @@
     color: var(--cat-unclassified-text);
     background: var(--cat-unclassified-tint);
   }
+  .chip-mobile {
+    color: var(--cat-mobile-text);
+    background: var(--cat-mobile-tint);
+  }
+  .chip-devops {
+    color: var(--cat-devops-text);
+    background: var(--cat-devops-tint);
+  }
+  .chip-qa {
+    color: var(--cat-qa-text);
+    background: var(--cat-qa-tint);
+  }
+  .chip-uiux {
+    color: var(--cat-uiux-text);
+    background: var(--cat-uiux-tint);
+  }
 </style>

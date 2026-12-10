@@ -65,6 +65,14 @@ npm run dev        # http://localhost:5173
    şifre çalışmaz); aynı akış dış sunucuyla da işler.
 8. **Şirket profili** — Bir alanı değiştirip Kaydet'e basın, başarı
    banner'ını gösterin. Kapatın.
+9. **İşlem Günlüğü** (üst menü) — Model kartlarını gösterin: aktif model
+   Adapter-3 (TF-IDF, gerçek veri setiyle eğitildi, testte Macro-F1 0.917;
+   kurallar 0.229, HF zero-shot sentetik sette 0.770). Veri seti kartında
+   9.600 örneklemin sınıf dağılımını anlatın. Sol listeden Mert'in
+   mail kartını seçin: zaman çizelgesinde çekme→ayrıştırma→PDF çıkarma→
+   temizleme→sınıflandırma adımları; alttaki **terminal panelinde** aynı
+   akış terminal satırlarıyla akar (sunumda buradan anlatmak en kolayı:
+   "mail geldi, parser PDF'i okudu, model %95 güvenle Backend dedi").
 
 ## 3. İşlev envanteri
 
@@ -99,7 +107,7 @@ npm run dev        # http://localhost:5173
 | Kanban render kapasitesi | 200 kart | Ön yüz ilk 10 sayfayı çeker; fazlası çekilmez (bilinen sınır) |
 | Sayfalama | 20 kayıt/sayfa | `PAGE_SIZE` ayarı |
 | IMAP senkron | 100 yeni posta / çalıştırma | UID-tabanlı artımlı; tekrar basınca kaldığı yerden devam |
-| Sınıflandırıcı | 4 kategori + sınıflandırılmamış | Kural tabanlı (Adapter-1); HF Adapter-2 değerlendirildi, Macro-F1 0.770 < 1.000 olduğu için üretim dışı (`ml/ADAPTER2_RAPORU.md`) |
+| Sınıflandırıcı | 8 kategori + sınıflandırılmamış | Adapter-3 TF-IDF+LR (gerçek veri setiyle eğitildi, test Macro-F1 0.917); kurallar yedek; HF zero-shot 0.770 (sentetik sette, üretimde değil). Dil: EN eğitimi + TR probunda %77 |
 | Çok kiracılık | Şirket bazlı tam izolasyon | Her sorgu kullanıcının şirketiyle sınırlı; izolasyon testleri yeşil |
 | Veritabanı | PostgreSQL (compose) / sqlite (yerel) | İndeksli: şirket+durum, şirket+kategori, şirket+tarih |
 | Oturum | JWT 60 dk access / 7 gün refresh | Refresh rotasyonu açık |
