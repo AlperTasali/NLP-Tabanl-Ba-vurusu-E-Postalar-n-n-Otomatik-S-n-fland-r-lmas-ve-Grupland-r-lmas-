@@ -5,6 +5,7 @@ import logging
 import re
 import socket
 import ssl
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone as dt_timezone
 from email import message_from_bytes, policy
@@ -16,7 +17,8 @@ from typing import Optional
 from django.db import DatabaseError, IntegrityError, transaction
 from django.db.models import Max
 
-from applications.models import EmailApplication
+from applications.classifier import classify
+from applications.models import EmailApplication, PredictionHistory
 from companies.models import Company
 
 logger = logging.getLogger(__name__)
@@ -44,6 +46,7 @@ class ImapConfig:
     port: int = 993
     mailbox: str = "INBOX"
     timeout: int = 30
+    use_ssl: bool = True
 
 
 @dataclass
@@ -60,13 +63,37 @@ class ParsedEmail:
 
 
 # ---------------------------------------------------------------- Bağlantı
-def connect(config: ImapConfig) -> imaplib.IMAP4_SSL:
-    """TLS korumalı IMAP bağlantısı kurar ve oturum açar."""
-    context = ssl.create_default_context()  # sertifika + hostname doğrulaması açık
+def connect(config: ImapConfig, retries: int = 3) -> imaplib.IMAP4:
+    """Bağlantıyı üstel geri çekilmeyle (retry/backoff) kurar.
+
+    Kimlik doğrulama hataları retry edilmez; bağlantı hataları
+    en fazla ``retries`` kez denenir.
+    """
+    last_exc = None
+    for attempt in range(retries):
+        try:
+            return _connect_once(config)
+        except ImapAuthenticationError:
+            raise
+        except ImapConnectionError as exc:
+            last_exc = exc
+            if attempt < retries - 1:
+                time.sleep(0.5 * (2 ** attempt))
+    raise last_exc
+
+
+def _connect_once(config: ImapConfig) -> imaplib.IMAP4:
+    """Tek denemede IMAP bağlantısı kurar ve oturum açar."""
     try:
-        conn = imaplib.IMAP4_SSL(
-            config.host, config.port, ssl_context=context, timeout=config.timeout
-        )
+        if config.use_ssl:
+            context = ssl.create_default_context()  # sertifika + hostname doğrulaması açık
+            conn = imaplib.IMAP4_SSL(
+                config.host, config.port, ssl_context=context, timeout=config.timeout
+            )
+        else:
+            conn = imaplib.IMAP4(
+                config.host, config.port, timeout=config.timeout
+            )
     except (socket.gaierror, socket.timeout, TimeoutError, ConnectionError, OSError) as exc:
         raise ImapConnectionError(f"Sunucuya bağlanılamadı: {exc}") from exc
     except ssl.SSLError as exc:
@@ -242,10 +269,13 @@ def parse_email(uid: int, raw_message: bytes) -> ParsedEmail:
 def save_email(
     company: Company, config: ImapConfig, uid_validity: int, parsed: ParsedEmail
 ) -> bool:
-    """E-postayı kaydeder. Yinelenen kayıtta False döner, hata fırlatmaz."""
+    """E-postayı sınıflandırıp kaydeder. Yinelenen kayıtta False döner, hata fırlatmaz."""
+    category, confidence = classify(
+        f"{parsed.subject}\n{parsed.clean_text or parsed.body_text}"
+    )
     try:
         with transaction.atomic():  # IntegrityError sonrası bağlantı bozulmasın
-            EmailApplication.objects.create(
+            application = EmailApplication.objects.create(
                 company=company,
                 mailbox=config.mailbox,
                 uid_validity=uid_validity,
@@ -258,6 +288,14 @@ def save_email(
                 body_text=parsed.body_text,
                 body_html=parsed.body_html,
                 clean_text=parsed.clean_text,
+                predicted_category=category,
+                confidence_score=confidence if category else None,
+            )
+            PredictionHistory.objects.create(
+                application=application,
+                kind=PredictionHistory.Kind.AUTO,
+                new_category=category,
+                confidence_score=confidence if category else None,
             )
         return True
     except IntegrityError:

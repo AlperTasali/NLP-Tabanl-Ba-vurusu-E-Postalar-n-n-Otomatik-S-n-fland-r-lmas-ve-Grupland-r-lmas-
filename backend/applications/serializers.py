@@ -17,6 +17,7 @@ class EmailApplicationSerializer(serializers.ModelSerializer):
             "sender_email",
             "subject",
             "sent_at",
+            "body_text",
             "preview",
             "predicted_category",
             "manual_category",
@@ -38,6 +39,22 @@ class EmailApplicationSerializer(serializers.ModelSerializer):
 
     def get_preview(self, obj):
         return (obj.clean_text or obj.body_text or "")[:200]
+
+
+class EmailApplicationUpdateSerializer(serializers.ModelSerializer):
+    """PATCH: yalnızca süreç durumu ve manuel kategori değiştirilebilir."""
+
+    class Meta:
+        model = EmailApplication
+        fields = ["status", "manual_category"]
+
+
+class TestEmailSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=255)
+    email = serializers.EmailField()
+    position = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    subject = serializers.CharField(max_length=998, required=False, allow_blank=True, default="")
+    body = serializers.CharField(required=False, allow_blank=True, default="")
 
 
 class EmailApplicationDetailSerializer(serializers.ModelSerializer):

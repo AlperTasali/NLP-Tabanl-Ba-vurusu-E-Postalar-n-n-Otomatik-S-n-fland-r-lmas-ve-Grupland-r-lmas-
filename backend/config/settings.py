@@ -132,7 +132,8 @@ if os.environ.get("POSTGRES_HOST"):
             "HOST": os.environ.get("POSTGRES_HOST", ""),
             "PORT": os.environ.get("POSTGRES_PORT", "5432"),
             "OPTIONS": {
-                "sslmode": "require",
+                # Neon gibi bulut Postgres'lerde DJANGO_DB_SSLMODE=require verin.
+                "sslmode": os.environ.get("DJANGO_DB_SSLMODE", "prefer"),
             },
         }
     }

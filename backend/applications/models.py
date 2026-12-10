@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 
@@ -114,3 +115,43 @@ class EmailApplication(models.Model):
         if self.manual_category:
             return self.manual_category
         return self.predicted_category or ""
+
+
+class PredictionHistory(models.Model):
+    """Tahmin ve manuel düzeltme geçmişi (audit)."""
+
+    class Kind(models.TextChoices):
+        AUTO = "auto", "Otomatik tahmin"
+        MANUAL = "manual", "Manuel düzeltme"
+        STATUS = "status", "Durum değişikliği"
+
+    application = models.ForeignKey(
+        EmailApplication, on_delete=models.CASCADE, related_name="history"
+    )
+    kind = models.CharField("tür", max_length=16, choices=Kind.choices)
+    old_category = models.CharField("eski kategori", max_length=64, blank=True)
+    new_category = models.CharField("yeni kategori", max_length=64, blank=True)
+    old_status = models.CharField("eski durum", max_length=20, blank=True)
+    new_status = models.CharField("yeni durum", max_length=20, blank=True)
+    confidence_score = models.FloatField("güven skoru", null=True, blank=True)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="application_history",
+        verbose_name="işlemi yapan",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["application", "-created_at"],
+                name="history_app_created_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.application_id} · {self.kind} · {self.created_at:%Y-%m-%d %H:%M}"
