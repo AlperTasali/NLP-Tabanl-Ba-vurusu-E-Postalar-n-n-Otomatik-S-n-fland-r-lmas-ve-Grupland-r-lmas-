@@ -83,7 +83,7 @@
       return await fn();
     } catch (err) {
       error = err.message || 'İşlem başarısız.';
-      throw err;
+      return null;
     } finally {
       busy = '';
     }
@@ -96,6 +96,7 @@
 
   async function save() {
     const data = await run('save', () => api.imap.saveSettings(payload()));
+    if (!data) return;
     passwordSet = !!data.password_set;
     form.password = '';
     success = 'IMAP ayarları kaydedildi.';
@@ -103,6 +104,7 @@
 
   async function sync() {
     const data = await run('sync', () => api.imap.sync());
+    if (!data) return;
     lastSyncAt = data.last_sync_at;
     syncSummary = `fetched=${data.fetched ?? 0} saved=${data.saved ?? 0} duplicates=${data.duplicates ?? 0} failed=${data.failed ?? 0}`;
     success = 'Senkron tamamlandı.';

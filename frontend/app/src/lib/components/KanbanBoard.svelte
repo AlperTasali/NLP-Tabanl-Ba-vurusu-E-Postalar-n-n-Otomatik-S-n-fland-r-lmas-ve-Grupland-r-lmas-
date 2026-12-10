@@ -10,7 +10,8 @@
   function handleFinalize(event, columnKey) {
     columns[columnKey] = event.detail.items;
     const info = event.detail.info;
-    if (info?.trigger === 'dropped') {
+    // svelte-dnd-action: hedef bölgede droppedIntoZone, kaynak bölgede droppedIntoAnother
+    if (info?.trigger === 'droppedIntoZone') {
       onmove(info.id, columnKey);
     }
   }
@@ -34,7 +35,7 @@
         onfinalize={(e) => handleFinalize(e, column.key)}
       >
         {#each columns[column.key] ?? [] as item (item.id)}
-          <div use:dnditem={{ id: item.id }} class="dnd-item">
+          <div class="dnd-item">
             <ApplicationCard {item} {onopen} />
           </div>
         {/each}

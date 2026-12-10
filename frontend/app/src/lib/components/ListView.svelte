@@ -12,7 +12,6 @@
       type="button"
       class="row cat-{effectiveCategoryKey(item)}"
       onclick={() => onopen(item)}
-      role="listitem"
     >
       <CategoryChip
         categoryValue={item.manual_category === 'unclassified'

@@ -10,6 +10,8 @@
     required = false,
   } = $props();
 
+  const uid = Math.random().toString(36).slice(2, 9);
+  const inputId = `field-${uid}`;
   let showPassword = $state(false);
   const effectiveType = $derived(
     type === 'password' && showPassword ? 'text' : type,
@@ -18,11 +20,12 @@
 
 <div class="field">
   {#if label}
-    <label class="mono-label" for={undefined}>{label}</label>
+    <label class="mono-label" for={inputId}>{label}</label>
   {/if}
   <div class="input-row" class:has-error={!!error}>
     {#if rows}
       <textarea
+        id={inputId}
         bind:value
         {placeholder}
         {rows}
@@ -31,6 +34,7 @@
       ></textarea>
     {:else}
       <input
+        id={inputId}
         bind:value
         type={effectiveType}
         {placeholder}

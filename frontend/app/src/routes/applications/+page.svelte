@@ -82,6 +82,7 @@
   async function handleMove(itemId, columnKey) {
     const item = items.find((i) => i.id === itemId);
     if (!item) return;
+    if (effectiveCategoryKey(item) === columnKey) return; // aynı kolon: PATCH yok
     const meta = COLUMNS.find((c) => c.key === columnKey);
     const manualValue = columnKey === 'unclassified' ? 'unclassified' : meta.name;
     try {
@@ -112,7 +113,9 @@
     if (!detail) return;
     actionBusy = true;
     try {
-      detail = await api.applications.patch(detail.id, payload);
+      // PATCH cevabı yalnızca değiştirilen alanları içerir; tam detayı yeniden çek.
+      await api.applications.patch(detail.id, payload);
+      detail = await api.applications.get(detail.id);
       await load();
     } catch (err) {
       error = err.message || 'Güncelleme başarısız.';

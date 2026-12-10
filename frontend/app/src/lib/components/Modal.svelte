@@ -1,14 +1,13 @@
 <script>
-  import { onMount } from 'svelte';
-
   let { open = false, title = '', onclose = () => {}, children } = $props();
 
   function handleKey(event) {
     if (event.key === 'Escape') onclose();
   }
 
-  onMount(() => {
-    if (open) window.addEventListener('keydown', handleKey);
+  $effect(() => {
+    if (!open) return;
+    window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   });
 </script>
