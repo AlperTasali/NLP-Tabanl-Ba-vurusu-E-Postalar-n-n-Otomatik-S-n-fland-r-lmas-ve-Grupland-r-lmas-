@@ -1,5 +1,14 @@
+networks:
+  basvuru-net:
+    driver: bridge
+    ipam:
+      config:
+        # Ayni makinedeki diger podman aglariyla (10.89.x) cakismamak icin ozel subnet
+        - subnet: 10.95.0.0/24
+
 services:
   postgres:
+    networks: [basvuru-net]
     image: docker.io/library/postgres:16-alpine
     container_name: nlp-postgres
     restart: unless-stopped
@@ -27,6 +36,7 @@ services:
     # bkz. ml/seed_demo_mail.py). Production'da kullanilmaz;
     # `podman compose --profile demo up -d` ile acilir.
     profiles: ["demo"]
+    networks: [basvuru-net]
     image: docker.io/greenmail/standalone:2.1.0
     container_name: nlp-mail
     restart: unless-stopped
@@ -36,6 +46,7 @@ services:
       - "8080:8080"
 
   backend:
+    networks: [basvuru-net]
     build: ../backend
     container_name: nlp-backend
     restart: unless-stopped
