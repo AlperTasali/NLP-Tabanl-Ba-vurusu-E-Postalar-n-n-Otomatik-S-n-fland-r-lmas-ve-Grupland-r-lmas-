@@ -1,7 +1,7 @@
 # UI ve Backend Analiz + Düzeltme Planı
 
 **Proje:** NLP tabanlı iş başvurusu e-postalarının otomatik sınıflandırılması ve gruplandırılması (SaaS)
-**Tarih:** 10 Aralık 2026 — **Revizyon 2:** Tasarım yönü grafik tasarım tarihi araştırmasıyla kökten yenilendi. Inter ve genel "Material SaaS" yönü kullanıcı isteğiyle reddedildi; yerine Konstrüktivist editoryal dil + İsviçre ızgara disiplini, Art Deco yalnızca vitrin ekranlarında.
+**Tarih:** 10 Aralık 2026 — **Revizyon 2:** Tasarım yönü grafik tasarım tarihi araştırmasıyla kökten yenilendi. Inter ve genel "Material SaaS" yönü kullanıcı isteğiyle reddedildi; yerine Konstrüktivist editoryal dil + İsviçre ızgara disiplini, Art Deco yalnızca vitrin ekranlarında. **Revizyon 3:** Framework kararı değişti — React Native/Expo kaldırıldı, yerine **SvelteKit (Svelte 5) SPA/statik + Capacitor** geldi (Bölüm 5). Backend (Django) aynen kalır.
 **Kapsam:** (1) Mevcut sistem denetimi — PROJECT_PLAN.md/README.md vaatleri vs gerçek kod. (2) Tasarım araştırması — Art Deco, Rus Konstrüktivizmi (Rodchenko, Lissitzky, Klutsis), Bauhaus, İsviçre Tipografisi, De Stijl, Fütürizm, Suprematizm, Memphis, Weingart; fontların Türkçe glif desteği makineyle doğrulandı. (3) Kabul kriterli düzeltme planı.
 **Yöntem notu:** Her olgusal iddia kaynaklıdır; kaynaklar Bölüm 11'dedir. Kaynaksız yorumlar "(öneri)" olarak işaretlenir. Font Türkçe desteği: Google Fonts css2 API subsetleri + indirilen TTF'lerde cmap taraması (12 Türkçe kod noktası) ile doğrulandı. Renk kontrastları WCAG 2.2 formülüyle [15] yerel olarak hesaplandı.
 
@@ -26,7 +26,7 @@ Sistem bugün "çalışır çekirdek + çalışmayan kabuk" durumundadır:
 | Fontlar | Display: **Archivo Expanded Black**; Gövde: **Archivo** 400-700; Etiket/meta: **IBM Plex Mono**; Vitrin: **Cinzel** (yalnızca 2 ekran). Inter bilinçli olarak dışlandı |
 | Palet | Sıcak kâğıt `#F4F0E6` + mürekkep `#171410` + tek sinyal kırmızısı `#D92B1F`; kategori renkleri baskı mürekkepleri olarak; pirinç/lacivert yalnızca vitrinde |
 | Şekil dili | Keskin köşe (radius 0), 2px mürekkep kenarlık, gölge yerine kenarlık; diyagonal kama yalnızca vurgu anlarında |
-| UI altyapısı | React Native Paper radikalleştirilmiş temayla (şekil/köşe sıfır, elevation yok) + `react-native-svg` ile özel poster geometrisi. SDK 57 smoke kapısı zorunlu |
+| UI altyapısı | **SvelteKit (Svelte 5) SPA/statik + Capacitor** — aynı build web + Android/iOS; kendi Svelte bileşen seti, inline SVG poster geometrisi. İlk hafta Kanban+PATCH+Android build spike'ı zorunlu kapı |
 
 ---
 
@@ -203,42 +203,71 @@ Fontshare adayları (Clash Display, Satoshi) ITF lisanslıdır ve Türkçe yaln�
 | `label` | IBM Plex Mono | 11/16 | 600 | Etiket, meta, tarih, skor (Türkçe büyük harf kuralı §2.3) |
 | `vitrin` | Cinzel | 28/34 | 700 | Yalnızca Login başlığı + CompanyProfile şirket adı |
 
-### 4.3 Kurulum mekaniği (React Native gerçekliği)
+### 4.3 Kurulum mekaniği (web gerçekliği — Revizyon 3 ile basitleşti)
 
-- React Native değişken font eksenini (`wdth`) metin bazında seçtiremez. Bu yüzden genişletilmiş ağırlıklar **statik örneklere** çevrilir: değişken Archivo TTF'si `fontTools varLib.instancer` ile `wdth=125, wght=900` vb. örneklenip statik TTF olarak bundle'a girer. Build scripti repo'ya eklenir; üretilen dosyalar sürüm kontrolünde tutulur.
-- Normal genişlikler `@expo-google-fonts/archivo` ve `@expo-google-fonts/ibm-plex-mono` paketlerinden **subpath import** ile alınır (kök import kullanılmayan stilleri de çeker) [20]. Cinzel için `@expo-google-fonts/cinzel`.
-- Font asenkron yüklenir; splash/loading durumu yönetilir [20]. Her ağırlık ayrı `fontFamily` adıdır.
+- Değişken Archivo woff2 dosyası self-host edilir; başlıklarda `font-stretch: 125%` ile Expanded Black efekti tek CSS satırıyla verilir [62]. RN'deki statik örneğe çevirme hilesi web'de gerekmez.
+- IBM Plex Mono ve Cinzel statik ağırlıklarla aynı şekilde self-host edilir (veya `@fontsource-variable/archivo` / `@fontsource/ibm-plex-mono` paketleri). Yalnızca gereken ağırlıklar bundle'a girer; `font-display: swap` + splash ile yükleme durumu yönetilir.
+- Türkçe glifler cmap ile doğrulandı (§4.1); büyük harf etiketlerde tr-TR dönüşüm yardımcısı kullanılır (§2.3).
 
 ---
 
-## 5. UI altyapısı kararı
+## 5. Frontend framework kararı: SvelteKit + Capacitor (Revizyon 3)
 
-**Seçim: React Native Paper (radikalleştirilmiş tema) + react-native-svg + özel Kanban bileşenleri.**
+React Native/Expo kaldırıldı. Yeni frontend: **SvelteKit (Svelte 5) SPA/statik build + Capacitor mobil kabuğu.** Aynı build hem web hosting'ine gider hem Android APK/AAB ve iOS binary'sine girer; web ve mobil için ayrı UI kodu yoktur.
 
-Paper'ın Material estetiği bu yönle çelişir; bu yüzden tema şu kurallarla kırılır:
+### 5.1 Gerekçe ve olgunluk kanıtı
 
-- Şekil ölçeği sıfırlanır: köşe yarıçapı 0 (buton/input/kart), elevation tamamen kapalı; katman = 2px `ink` kenarlık + zemin tonu.
-- Renk/font token'ları Bölüm 3-4'ten `MD3` temasına enjekte edilir; `configureFonts` eşlemesi yapılır [19][21].
-- Poster geometrisi (kama, daire, sunburst halkası, basamaklı çerçeve) Paper'da yoktur; `react-native-svg` ile özel bileşenlerdir. Kategori ikonları da bu SVG setinden gelir (geometrik, 2px çizgi, kare terminaller).
-- Kanban sürükleme: `react-native-draggable-flatlist` [48] + Reanimated/Gesture Handler (SDK 57 bundle'lı [24]).
+- Sürüm durumu (npm registry'den 10 Aralık 2026'da doğrulandı): Svelte 5.60.2, SvelteKit 3.5.2, Capacitor 9.1.1.
+- Desen resmîdir: Kök layout'ta `ssr = false` + `@sveltejs/adapter-static` + `fallback` sayfası SPA üretir; SvelteKit dokümanı bu modun yerel mobil kabuk senaryosunda uygun olduğunu açıkça yazar [49]. Ürün SSR/SEO gerektirmediği için `+page.server.js` dosyalarına gerek yoktur; veri Django REST'ten gelir.
+- Capacitor iş akışı: web build → `npx cap sync` (bundle'ı native projelere kopyalar) → `npx cap build` (imzalı AAB/APK/IPA) [50].
+- Ekip Python + JS/TS biliyor; yeni dil (Rust/Dart/Kotlin) öğrenme maliyeti yok.
+- Performans notu (dürüst sınır): Risk framework'te değil WebView içi performanstadır; topluluk raporları Android'de akıcılığın disiplin istediğini söyler [55][56]. Bu, ilk hafta spike'ının konusudur (§5.5).
+- Mağaza riski: Apple Guideline 4.2 (repackaged website eleştirisi) Capacitor'da gömülü kod + görünür native özelliklerle yönetilir [57].
 
-**Kapı:** Kurulum öncesi `npx expo install --check` + RN 0.86 smoke testi (web + emülatör). Geçemezse aynı token'larla gluestack copy-paste hattına geçilir (kaçış planı); token katmanı her iki durumda da kalır.
+### 5.2 Karşılaştırma özeti (6 aday)
 
-**Ekran bazlı dil matrisi (özet):**
+| Ölçüt | SvelteKit+Capacitor | Tauri 2 mobile | Flutter | Compose MP | NativeScript-Svelte | Ionic/Angular+Capacitor |
+|---|---|---|---|---|---|---|
+| Android/iOS binary | ✅ cap build | ⚠️ var, plugin olgunluğu düşük | ✅ | ✅ | ⚠️ web yok | ✅ |
+| Web'de kusursuz | ✅ aynı build | ⚠️ | ⚠️ CanvasKit farkları | ❌ web Beta [53] | ❌ ayrı UI gerekir | ✅ |
+| Kanban DnD | ✅ pointer tabanlı (§5.3) | ✅ (aynı web) | ⚠️ elle kurulur | ⚠️ elle kurulur | ❌ | ⚠️ |
+| Tasarım sadakati | ✅✅ font-stretch/clip-path/SVG bildirimsel | ✅✅ | ⚠️ FontVariation+CustomPainter prosedürel [54] | ⚠️ | ❌ gerçek CSS değil | ✅✅ |
+| Ekip becerisi uyumu | ✅ JS/TS | ❌ Rust+NDK+Xcode zinciri [51] | ❌ Dart öğrenimi | ❌ Kotlin+KMP | ⚠️ | ⚠️ Angular öğrenimi |
+| Olgunluk/bakım | ✅ güncel sürümler | ⚠️ mobil hat gelişiyor | ✅ | ⚠️ web Beta | ⚠️ repo canlı ama Svelte 5 hattı RC, `latest` 1.0.32 [52] | ✅ |
+
+Eleme özetleri: Tauri — mobil plugin olgunluğu düşük + Rust/NDK zinciri [51][55]. Flutter — ikinci seçenek; Dart öğrenme maliyeti [54]. Compose MP — web hedefi hâlâ Beta [53]. NativeScript-Svelte — repo canlı fakat Svelte 5 hattı RC etikette ve web hedefi için ayrı UI gerekir [52]. Ionic/Angular — kabuk aynı Capacitor olduğu için Angular'ın ek kazancı yoktur.
+
+### 5.3 Kanban sürükle-bırak
+
+HTML5 Drag and Drop API dokunmatik modalitede çalışmaz (fare temellidir) [58][59]. Bu yüzden Kanban **pointer tabanlı** `svelte-dnd-action` (0.9.81, doğrulandı) ile kurulur: sütun = dndzone, kart = item; dokunmatik destek ve `delayTouchStart` ile scroll/sürükleme çakışması yönetimi belgelenmiştir [60]. Alternatif `@dnd-kit/svelte` (0.5.3) daha genel API sunar ama 0.x'tedir. Kart bırakıldığında `finalize` olayında PATCH backend'e yazılır; hata olursa iyimser güncelleme geri alınır.
+
+### 5.4 Token saklama (güvenlik kararı, spike'ta kapanır)
+
+- `@capacitor/preferences` şifresizdir (iOS UserDefaults / Android SharedPreferences); resmî doküman şifreleme için secure storage yollarını gösterir [61].
+- Mobilde JWT token'ları için aday: `@aparajita/capacitor-secure-storage` (8.0.1, doğrulandı) — Capacitor 9 uyumu spike'ta doğrulanır. Web'de SPA mimarisinde httpOnly cookie zor olduğundan kısa ömürlü access token + refresh deseni bilinçli kabul edilir.
+
+### 5.5 İlk hafta spike'ı ve kaçış planı
+
+**Spike (1 gün, zorunlu kapı):** Applications/Kanban tek ekranında `svelte-dnd-action` dokunmatik sürükleme + Django'ya PATCH + Capacitor Android build. Token saklama kararı ve secure-storage uyumu bu spike'ta kapanır.
+
+**Kaçış planı:** (1) Web kurtarılır — aynı SPA build bağımsız web ürünü olarak yaşar, mobil ertelenir. (2) Kabuk değişir — Tauri 2 mobile veya PWABuilder/Bubblewrap (Android-only) denenir. (3) Son çare Flutter — yalnızca WebView performansı veya mağaza engeli kanıtlanırsa; tasarım dili ve REST sözleşmesi korunur, UI Dart'ta yeniden yazılır.
+
+### 5.6 Ekran bazlı dil matrisi (korunan kararların özeti)
 
 | Ekran | Baskın dil | Tipografi | Şekil/renk |
 |---|---|---|---|
-| Login | Deco vitrin + Konstrüktivist başlık | Cinzel başlık, mono etiketler | Navy hero bloğu, pirinç çerçeve+halkası, kırmızı submit |
-| Register | İsviçre ızgara | Archivo gövde, mono etiket | Kâğıt/ink, kırmızı submit |
-| CompanyProfile | Deco vitrin | Cinzel şirket adı, Archivo form | Pirinç ince süs, sade form |
-| IMAPSettings | Saf İsviçre + mono | Mono alan adları | Kama durum göstergesi, süs yok |
-| TestEmail | Editoryal Konstrüktivist | Expanded başlık, mono meta | Kırmızı gönder, diyagonal sonuç bandı |
-| Kanban | İsviçre ızgara + Konstrüktivist sütun başlığı | Expanded sütun başlığı, mono sayaç | Düz renk sütun bloğu, kama göstergesi |
-| Liste | İsviçre tablo disiplini | Mono meta sütunları | Sol kenar kama animasyonu |
-| Kategori seçimi | De Stijl blok | Mono kısa etiketler | Kalın çerçeveli düz bloklar |
-| Kart detay | Editoryal | Expanded başlık, mono metaveri | Kırpılmış görsel üst alan |
+| Login | Deco vitrin + Konstrüktivist başlık | Cinzel başlık (veya Archivo Expanded), mono etiketler | Navy hero bloğu, pirinç ince çerçeve + sunburst halkası (inline SVG), kırmızı submit |
+| Register | İsviçre ızgara | Archivo gövde, mono etiket | Kâğıt/ink, kırmızı submit; Deco yok |
+| CompanyProfile | Deco vitrin | Cinzel şirket adı, Archivo form | Pirinç baskın süs, basamaklı çerçeve, form sade |
+| IMAPSettings | Saf İsviçre + mono | Mono alan adları/host | Kama durum göstergesi, süs yok |
+| TestEmail | Editoryal Konstrüktivist | Archivo Expanded başlık, mono meta | Kırmızı gönder, diyagonal kesme |
+| Applications — Kanban | İsviçre ızgara + Konstrüktivist sütun başlığı | Expanded sütun başlığı + mono sayaç | Düz renk sütun bloğu; kategori değişiminde diyagonal kama süpürmesi (`clip-path` wipe) |
+| Applications — Liste | İsviçre tablo disiplini | Tabular/mono meta sütunları | Sol kenar kama göstergesi |
+| Kategori seçimi | De Stijl blok | Mono kısa etiketler | Kalın çerçeveli düz renk bloklar |
+| Kart detay | Editoryal | Expanded başlık, mono metaveri sütunu | Kırpılmış görsel üst alan, kama durumu |
 
-Hareket dili: varsayılan ızgara kilitli kısa geçişler; kategori değişiminde diyagonal kama süpürmesi; Deco açılışı yalnızca Login'de tek seferlik. Fütürist harf dağılımı ve Memphis deseni yalnızca boş/success anlarında, içerik metninde asla.
+Hareket dili: Varsayılan ızgara kilitli kısa geçişler; Konstrüktivist anlar (kategori değişimi, TestEmail sonucu) diyagonal kama süpürmesiyle; Deco açılışı yalnızca Login'de. Fütürist harf dağılımı ve Memphis deseni yalnızca boş/success anlarında mikro-animasyon olarak; içerik metninde asla (erişilebilirlik sınırı).
+
 
 ---
 
@@ -282,39 +311,44 @@ Tasarım dili: her iş bir modül, küçük interface, derin implementation; de�
 
 ---
 
-## 7. Frontend düzeltme planı
+## 7. Frontend düzeltme planı (SvelteKit + Capacitor)
 
-### Faz F0 — Token katmanı, fontlar, ikon seti
-- `src/theme.ts`: Bölüm 3-4 token'larının tamamı (colors, categoryColors, typography, spacing, radius=0).
-- Fontlar: Archivo statik ağırlıklar (subpath import), Expanded Black örnekleri (fontTools instancer scripti ile), IBM Plex Mono, Cinzel. Hardcoded hex'ler temizlenir.
-- `react-native-svg` ile geometrik ikon seti (kategori pictogramları: monitor/server/database/network = kama/kare/çapraz geometri sözlüğü) ve poster bileşenleri (kama, halka, sunburst).
-- **Kabul:** Kaynakta hardcoded hex/font değeri kalmaz; Türkçe glifler ve tr-TR büyük harf etiketi ekranda doğru.
+Mevcut RN frontend'i (2063 satır) taşınmaz; yeni uygulama sıfırdan yazılır. Bu, kayıp değildir: taşınabilir iş mantığı ~290 satır (servis haritalama, classify kuralları) saf JS olarak aynen geçer; ekranların geri kalanı zaten TODO/mock durumundaydı. Backend sözleşmesi değişmez.
 
-### Faz F1 — Paper geçişi (anti-M3 kurallarıyla)
-- Önce kapı: `npx expo install --check` + smoke test.
-- Tema kırma: radius 0, elevation kapalı, 2px ink kenarlık, mono uppercase buton etiketleri (tr-TR helper).
-- Ekran sırası: Login/Register → CompanyProfile → IMAPSettings → TestEmail → Applications.
-- **Kabul:** Tüm ekranlar yeni temada; 44pt hedefler sağlanır.
+### Faz F0 — Proje iskeleti, token katmanı, fontlar
+- SvelteKit projesi kurulur: `ssr = false`, `@sveltejs/adapter-static` + `fallback: 'index.html'` [49]. Klasör: `frontend/` altında yeni uygulama; eski RN uygulaması (ve snack prototipi) bu fazın sonunda arşive alınır/silinir (F4).
+- `src/lib/theme.css`: Bölüm 3-4 token'larının tamamı CSS custom property olarak (`--paper`, `--ink`, `--signal`, `category-*`, spacing, radius: 0).
+- Fontlar: Değişken Archivo woff2 self-host (Google Fonts variable dosyası), başlıklarda `font-stretch: 125%` ile Expanded Black efekti [62] — RN'deki statik örneğe çevirme hilesi web'de gerekmez. Gövde aynı dosyada dar genişlik; IBM Plex Mono ve Cinzel statik ağırlıklarla. Font yükleme `font-display: swap` + splash.
+- SVG poster bileşenleri: kama, halka, sunburst, basamaklı çerçeve (inline SVG component'leri); kategori ikon seti aynı geometri sözlüğünden.
+- **Kabul:** Token'lar tek dosyada; hardcoded hex yok; Türkçe glifler ve tr-TR büyük harf etiketi doğru render edilir.
 
-### Faz F2 — Gerçek API (mock kaldırma)
-- Auth modülü: tokenlar `expo-secure-store`, interceptor'da refresh-retry, 401'de oturum kapatma; `isLoggedIn` kalıcı session state'inden.
-- Servisler gerçek modda; alan eşlemesi tek `mapApplication` fonksiyonunda; `USE_MOCK` ve mock veriler silinir.
-- **Kabul:** Login→CompanyProfile akışı mock'suz; backend kapalıyken anlaşılır hata.
+### Faz F1 — Kendi bileşen seti + Capacitor spike'ı (kapı)
+- Bileşenler: Button (mono etiket, kırmızı/ink), TextInput (2px ink kenarlık, alan altı hata), Chip (kategori çipi: renk+metin+ikon), Modal/BottomSheet, Tabs — hepsi Svelte component, Paper/RN bileşeni yok.
+- **Spike (Bölüm 5.5):** Kanban tek ekranında `svelte-dnd-action` dokunmatik sürükleme + Django'ya PATCH + `npx cap sync/build` ile Android APK. Token saklama kararı (secure-storage plugin uyumu) burada kapanır.
+- **Kabul:** Spike yeşilse devam; kırmızıysa kaçış planı Aşama 1 (web-only) varsayılan olur.
+
+### Faz F2 — Gerçek API bağlantısı (mock kaldırma)
+- `fetch` wrapper'ı: access token interceptor, 401'de refresh-retry, refresh düşerse logout. Token saklama: mobilde secure-storage (spike kararı), web'de kısa ömürlü access token deseni.
+- Session state'i tek store'da (Svelte store); `isLoggedIn` kalıcı oturumdan türer.
+- Servisler gerçek modda: `apiService` (companies, test-emails), `imapService`, `applicationService`; alan eşlemesi tek `mapApplication` fonksiyonunda, B1 sonrası şemaya göre. `USE_MOCK` sabitleri silinir.
+- **Kabul:** Login→CompanyProfile akışı mock'suz; backend kapalıyken anlaşılır hata; token düz metinde saklanmaz.
 
 ### Faz F3 — Kanban/Liste redesing (tasarımın vitrini)
-- Mobil: tek sütun + yatay snap; web: yan yana sütunlar. Sütun başlığı: Expanded kategor adı + mono sayaç + düz renk bloğu.
-- Sürükleme (`react-native-draggable-flatlist`) + zorunlu "Şu kategoriye taşı…" menüsü. Kategori değişiminde diyagonal kama süpürmesi (tek dekoratif hareket).
-- Dashboard bandı (B4 summary), arama, filtre çipleri satırı, pull-to-refresh.
+- Mobil: tek sütun + yatay snap (scroll-snap); web: yan yana sütunlar. Sütun başlığı: Expanded kategor adı + mono sayaç + düz renk bloğu.
+- Sürükleme: `svelte-dnd-action` [60]; ek olarak zorunlu "Şu kategoriye taşı…" menüsü. Kategori değişiminde diyagonal kama süpürmesi (`clip-path` wipe).
+- Dashboard bandı (B4 summary ucu), arama, filtre çipleri satırı, pull-to-refresh (mobilde).
 - Kart detay: foto-montaj kırpma üst alan (gerçek görsel), mono metaveri sütunu, durum rozeti (kama = kabul, kare = ret).
-- Durumlar: skeleton, boş durum (Proun-benzeri yüzen geometri), hata (yeniden dene).
-- **Kabul:** Drag + menü yolu çalışır; filtre aktifken sürükleme kısıtı açıklanır.
+- Durumlar: skeleton, boş durum (Proun-benzeri yüzen geometri), hata (yeniden dene) — hepsi standart component.
+- **Kabul:** Drag + menü yolu ikisi de çalışır; filtre aktifken sürükleme kısıtı açıklanır; sayılar mono/tabular hizalı.
 
-### Faz F4 — İki uygulama karmaşası
-- `snack-auth-prototype` arşivlenir/silinir; kalıcı desenler (secure-store) ana uygulamaya taşınır.
+### Faz F4 — Eski frontend'in kapatılması
+- Expo/RN uygulaması ve snack prototipi repodan kaldırılır (git geçmişinde kalır); tek frontend SvelteKit uygulaması olur. README'deki teknoloji bölümü güncellenir.
 
-### Faz F5 — Erişilebilirlik kapısı
-- Kontrast listesi (Bölüm 3) ekranda işaretlenir; 44pt hedefler; odak durumları; dinamik yazı büyüklüğüne saygı.
-- **Kabul:** Ekran ekran kontrol listesi tamam.
+### Faz F5 — Erişilebilirlik ve WebView kapısı
+- Kontrast listesi (Bölüm 3) işaretlenir; 44pt dokunma hedefleri; klavye erişilebilirliği (DnD klavye alternatifi = taşı menüsü); odak halkası 2px ink.
+- WebView performansı: Kanban'da 100+ kartla akıcılık ölçümü; sorun varsa kaçış planı devreye girer.
+- **Kabul:** Ekran ekran kontrol listesi + performans ölçümü tamam.
+
 
 ---
 
@@ -325,8 +359,8 @@ Tasarım dili: her iş bir modül, küçük interface, derin implementation; de�
 | 1 | B0 | — | env'siz check/test yeşil |
 | 2 | B1 tek model | B0 | migration temiz |
 | 3 | B2 endpointler | B1 | orkestra testi |
-| 4 | F0 token/font/SVG | — (paralel) | hardcoded değer kalmaz, glifler doğru |
-| 5 | F1 Paper smoke + geçiş | F0 | SDK57 smoke yeşil |
+| 4 | F0 SvelteKit iskeleti + token/font/SVG | — (paralel) | hardcoded değer kalmaz, glifler doğru |
+| 5 | F1 bileşen seti + Capacitor spike | F0 | Kanban drag+PATCH+Android build yeşil (yeşil değilse web-only kaçış planı) |
 | 6 | F2 gerçek API | B2 + F1 | mock'suz akış |
 | 7 | B3 pipeline + NLP-1 | B1, B2 | uçtan uca sahte IMAP testi |
 | 8 | F3 Kanban redesign | F2, B3 | drag+menü+filtre çalışır |
@@ -338,13 +372,14 @@ Tasarım dili: her iş bir modül, küçük interface, derin implementation; de�
 
 ## 9. Riskler ve açık sorular
 
-1. **Paper × SDK 57:** Resmî uyum beyanı yok; smoke kapısı geçilemezse token'lar korunarak gluestack copy-paste hattına geçilir.
-2. **Variable font örnekleme:** Expanded ağırlıklar instancer ile statik TTF'ye çevrilir; build scripti repoda tutulur, örnekleme parametreleri (wdth/wght) belgelenir.
+1. **WebView performansı:** Kanban'da düşük cihazlarda takılma riski topluluk raporlarında var [55][56]; F1 spike'ında ölçülür, tutmazsa kaçış planı (web-only → kabuk değişimi → Flutter) devreye girer.
+2. **Secure-storage uyumu:** `@aparajita/capacitor-secure-storage` 8.0.1'in Capacitor 9 ile uyumu spike'ta doğrulanır; tutmazsa Preferences + kısa ömürlü token deseni kullanılır [61].
 3. **Türkçe büyük harf:** JS `toUpperCase()` Türkçe'yi bozar; tüm etiketler tr-TR helper'dan geçer. Font seçiminde İ/ı glifleri cmap ile doğrulandı.
 4. **Model birleştirme verisi:** Mevcut DB varsa tek seferlik taşıma komutu gerekir.
 5. **HF modeli:** Boyut/lisans/veri belirsiz; Adapter-1 (kural tabanlı) kesintisiz çalışırken Adapter-2 sonra takılır.
 6. **IMAP OAuth:** H9'da "mümkünse" olarak geçiyor; app-password varsayılanı, OAuth kapsam dışı bırakılabilir.
-7. **RN-web sürükleme:** Topluluk görüşleri platform sorunları bildiriyor; web'de menü yolu birincil kalır.
+7. **Kanban sürükleme:** HTML5 DnD dokunmada çalışmaz [58][59]; `svelte-dnd-action` pointer tabanlıdır ve dokunmada `delayTouchStart` ile scroll çakışmasını yönetir [60]. Menü yolu her zaman birincil alternatif olarak kalır.
+9. **Mağaza incelemesi (Apple 4.2):** Repackaged-website eleştirisine karşı gömülü kod + görünür native özellikler (paylaşım/haptics) planlanır [57].
 8. **Dark tema:** Sonraya bırakıldı; kâğıt/mürekkep sisteminin dark karşılığı (koyu mürekkep zemin + kâğıt metin) token yapısında kolayca türetilebilir.
 
 ---
@@ -390,5 +425,22 @@ Tasarım dili: her iş bir modül, küçük interface, derin implementation; de�
 [43] Lever Help — Pipeline stages. https://help.lever.co/hc/en-us/articles/20087316568477-Understanding-pipeline-stages
 [44] Trello Help — Move cards or lists. https://support.atlassian.com/trello/docs/moving-cards-or-lists
 [48] react-native-draggable-flatlist README. https://github.com/computerjazz/react-native-draggable-flatlist
+
+**Framework kaynakları (Revizyon 3):**
+[49] SvelteKit dokümanı — Single-page apps (ssr=false + adapter-static). https://svelte.dev/docs/kit/single-page-apps
+[50] Capacitor dokümanı — Workflow (cap sync/build). https://capacitorjs.com/docs/basics/workflow
+[51] Tauri dokümanı — Prerequisites (Rust/NDK/Xcode zinciri). https://v2.tauri.app/start/prerequisites/
+[52] npm — @nativescript-community/svelte-native (latest 1.0.32; Svelte 5 hattı RC). https://registry.npmjs.org/%40nativescript-community%2Fsvelte-native/latest
+[53] Compose Multiplatform README (web Beta). https://github.com/JetBrains/compose-multiplatform/blob/master/README.md
+[54] Flutter dokümanı — Typography (FontVariation) + blog. https://docs.flutter.dev/ui/design/text/typography
+[55] Deneyim raporu — SvelteKit+Capacitor ile mağaza yayını (Khromov). https://khromov.se/how-i-published-a-gratitude-journaling-app-for-ios-and-android-using-sveltekit-and-capacitor/
+[56] Reddit r/sveltejs — SvelteKit Capacitor deneyimleri (görüş). https://www.reddit.com/r/sveltejs/comments/10slkza/sveltekit_capacitor_spa/
+[57] Apple — App Review Guidelines 4.2. https://developer.apple.com/app-store/review/guidelines/
+[58] MDN — HTML Drag and Drop API. https://developer.mozilla.org/en-US/docs/Web/API/HTML_Drag_and_Drop_API
+[59] HTML Standard — Drag and drop. https://html.spec.whatwg.org/multipage/dnd.html
+[60] GitHub — svelte-dnd-action README. https://github.com/isaacHagoel/svelte-dnd-action
+[61] Capacitor dokümanı — Preferences (şifreleme sınırı). https://capacitorjs.com/docs/apis/preferences
+[62] MDN — font-stretch. https://developer.mozilla.org/en-US/docs/Web/CSS/font-stretch
+Sürüm doğrulaması (10 Aralık 2026, npm registry): svelte 5.60.2, @sveltejs/kit 3.5.2, @capacitor/core 9.1.1, svelte-dnd-action 0.9.81, @dnd-kit/svelte 0.5.3, @aparajita/capacitor-secure-storage 8.0.1.
 
 *Not: Renk hex'leri, oran kuralları ve ekran matrisi tasarım önerisidir (tarihsel iddia değildir). Font subset/ağırlık/lisans iddiaları 10 Aralık 2026'da API+cmap ile doğrulanmıştır. Bu belge plandır; kod değişikliği içermez.*
