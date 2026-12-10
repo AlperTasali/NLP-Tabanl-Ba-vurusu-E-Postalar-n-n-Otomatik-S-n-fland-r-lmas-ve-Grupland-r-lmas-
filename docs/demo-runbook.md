@@ -1,0 +1,110 @@
+# Demo / Sunum Runbook
+
+Yarınki sunum için sitenin çalışır hâlde gösterilmesi için gereken her şey.
+Tüm akış localhost'ta çalışır; internet gerekmez (demo verisi yereldir).
+
+## 1. Hızlı başlangıç (sunumdan 10 dakika önce kontrol edin)
+
+```bash
+# Node 26 (nvm varsayılanı değilse):
+nvm use 26.15.0   # veya: export PATH=$HOME/.nvm/versions/node/v26.15.0/bin:$PATH
+
+# Backend (PostgreSQL + Django, Docker/Podman compose):
+cd database && cp -n .env.example .env
+BACKEND_PORT=18000 podman compose up -d --build
+curl http://localhost:18000/api/health/   # {"status":"success",...} görmelisiniz
+
+# Frontend (geliştirme sunucusu):
+cd ../frontend/app
+npm run dev        # http://localhost:5173
+```
+
+- Frontend, API adresini `./.env.local` içindeki
+  `VITE_PUBLIC_API_BASE_URL=http://localhost:18000/api` değerinden okur
+  (8000 portu makinede dolu olduğu için backend 18000'de).
+- Tarayıcıda sayfa eski görünürse **Ctrl+Shift+R** ile sert yenileyin.
+
+**Demo hesabı:** `demo@basvuru.test` / `GucluParola123!`
+(Demo Şirketi A.Ş. — içinde 8 örnek başvuru hazır: 4 kategoriye dağılmış,
+1 sınıflandırılmamış, 1 manuel düzeltilmiş, durumlar: 1 Kabul, 1 Mülakat,
+1 İncelendi, kalanı Yeni.)
+
+## 2. Sunum akışı (önerilen sıra, ~7 dakika)
+
+1. **Giriş** — Lacivert Deco vitrin açılışı; demo hesabıyla girin.
+   Anlatım: "İK başvuruları tek ekranda, otomatik sınıflandırılmış geliyor."
+2. **Dashboard bandı** — Toplam/sınıflandırılmamış sayıları ve kategori
+   dağılım çubukları. Anlatım: "NLP her başvuruyu pozisyonuna atıyor;
+   güveni olmayanlar Sınıflandırılmamış kuyruğuna düşüyor (Linear triage deseni)."
+3. **Kanban sürükle-bırak** — Bir kartı başka kategoriye sürükleyin
+   (örn. Zeynep'i Data sütununa). Anlatım: "Yanlış tahmin canlı düzeltiliyor;
+   kayıt backend'e anında yazılıyor." (Sürükleme çalışmazsa yedek: kart
+   detayından "Şu kategoriye taşı" — aynı işi yapar.)
+4. **Kart detayı** — Kerem Öztürk'ün kartını açın: "MANUEL: Backend" rozetini
+   gösterin (tahmin Frontend'di, insan düzeltti). "Kabul" durum rozetini
+   (Selin Arda) gösterin. Anlatım: "Her düzeltme geçmişe (audit) yazılıyor."
+5. **Liste + arama** — Liste sekmesine geçin, arama kutusuna bir isim yazıp
+   Ara'ya basın. Anlatım: "Aktif filtre çipleri üstte görünür, tek tıkla kalkar."
+6. **Test e-postası (canlı)** — Test E-postası ekranından yeni bir aday
+   gönderin (örn. "React ile frontend geliştirdim" yazın) → kart oluşur,
+   kategori + güven çipi görünür. Anlatım: "Sistemin kalbi: metin girer,
+   sınıflandırılmış kart çıkar."
+7. **IMAP ekranı** — Kayıtlı ayarları gösterin (sağlayıcı önayarları, şifre
+   maskeli). **Dikkat:** "Bağlantıyı test et" ve "Şimdi senkronize et"
+   gerçek IMAP sunucusu ister; sunumda basmayın (hata banner'ı normal
+   davranıştır, yine de akışı bozabilir). Anlatım: "Her şirket kendi
+   e-postasını buradan bağlar; şifre şifreli saklanır."
+8. **Şirket profili** — Bir alanı değiştirip Kaydet'e basın, başarı
+   banner'ını gösterin. Kapatın.
+
+## 3. İşlev envanteri
+
+| Ekran / işlev | Ne yapıyor | Backend karşılığı |
+|---|---|---|
+| Kayıt ol | Yeni kullanıcı + yeni şirket oluşturur | `POST /api/auth/register/` |
+| Giriş yap | JWT oturumu, refresh ile süreklilik | `POST /api/auth/login/`, `/refresh/` |
+| Dashboard bandı | Toplam, kategori dağılımı, son senkron | `GET /api/applications/summary/` |
+| Kanban | Sürükle-bırakla kategori değiştirme | `PATCH /api/applications/<id>/` |
+| Liste | Satır görünümü, durum/etiketler | `GET /api/applications/` |
+| Arama + filtreler | Konu/gönderen araması, durum+kategori filtresi, aktif filtre çipleri | aynı liste ucu (query parametreleri) |
+| Sayfalama | 20 kayıt/sayfa; arayüz ilk 200 kaydı çeker | DRF PageNumberPagination |
+| Kart detayı | Gövde, meta bilgiler, tahmin+manuel rozetleri | `GET /api/applications/<id>/` |
+| Durum aksiyonları | Yeni/İncelendi/Mülakat/Kabul/Ret | PATCH + history kaydı |
+| Manuel kategori düzeltme | Tahmini geçersiz kılma (zorla sınıflandırılmamış dahil) | PATCH + history kaydı |
+| Test e-postası | Sentetik başvuru → sınıflandırma → kart | `POST /api/test-emails/` |
+| Şirket profili | Şirket bilgisi düzenleme (yalnız kendi şirketi) | `GET/PATCH /api/companies/<id>/` |
+| IMAP ayarları | Sağlayıcı önayarları, şifreli şifre saklama | `GET/PUT /api/mailbox/settings/` |
+| IMAP test bağlantısı | Kaydedilen sunucuya canlı deneme | `POST /api/mailbox/test-connection/` |
+| IMAP senkron | Yeni postaları çek → temizle → sınıflandır → kaydet | `POST /api/mailbox/sync/` + `sync_imap` komutu |
+| Oturum yönetimi | Access 60 dk, refresh 7 gün (rotasyonlu) | SimpleJWT |
+| Mobil uygulama | Aynı build Android APK (imzalı) | Capacitor (`frontend/app/SIGNING.md`) |
+
+## 4. Kapasite (ölçülmüş değerler + sınırlar)
+
+Ölçüm, 10 Aralık 2026'da 206 başvuru yüklüyken yapıldı:
+
+| Kalem | Değer | Not |
+|---|---|---|
+| API cevap süresi (summary, liste) | ~14 ms | Yerel compose ortamında |
+| Kanban render kapasitesi | 200 kart | Ön yüz ilk 10 sayfayı çeker; fazlası çekilmez (bilinen sınır) |
+| Sayfalama | 20 kayıt/sayfa | `PAGE_SIZE` ayarı |
+| IMAP senkron | 100 yeni posta / çalıştırma | UID-tabanlı artımlı; tekrar basınca kaldığı yerden devam |
+| Sınıflandırıcı | 4 kategori + sınıflandırılmamış | Kural tabanlı (Adapter-1); HF Adapter-2 değerlendirildi, Macro-F1 0.770 < 1.000 olduğu için üretim dışı (`ml/ADAPTER2_RAPORU.md`) |
+| Çok kiracılık | Şirket bazlı tam izolasyon | Her sorgu kullanıcının şirketiyle sınırlı; izolasyon testleri yeşil |
+| Veritabanı | PostgreSQL (compose) / sqlite (yerel) | İndeksli: şirket+durum, şirket+kategori, şirket+tarih |
+| Oturum | JWT 60 dk access / 7 gün refresh | Refresh rotasyonu açık |
+| Mobil | İmzalı release APK üretildi (1.4 MB) | `frontend/app/android/.../app-release-signed.apk`; Play Store öncesi üretim keystore'u ayrıca saklanmalı |
+
+## 5. Sorun çıkarsa
+
+| Belirti | Çözüm |
+|---|---|
+| Sayfa açılmıyor / boş | Önce backend sağlık: `curl http://localhost:18000/api/health/`. Sunucuları Bölüm 1'deki gibi yeniden başlatın. |
+| "Sunucuya ulaşılamadı" | Frontend `.env.local` içindeki API adresini ve backend portunu kontrol edin; sayfayı Ctrl+Shift+R ile yenileyin. |
+| Giriş olamıyor | Demo hesabı Bölüm 1'de; hesap yoksa "Kayıt ol"dan yeni hesap açın (demo verisi o şirkete ait olmaz). |
+| Sürükleme çalışmıyor | Yedek yol: kart detayı → "Şu kategoriye taşı". |
+| İnternet yok | Sorun değil: tüm akış localhost; yalnızca IMAP test/senkron gerçek sunucu ister (sunumda basmayın). |
+| Yedek plan | İmzalı APK telefonda, statik build `frontend/app/build/` içinde hazır. |
+
+Sunum öncesi son kontrol listesi: ☐ health 200 ☐ giriş denendi
+☐ bir kart sürüklendi ☐ bir test e-postası gönderildi ☐ tarayıcı tam ekran
