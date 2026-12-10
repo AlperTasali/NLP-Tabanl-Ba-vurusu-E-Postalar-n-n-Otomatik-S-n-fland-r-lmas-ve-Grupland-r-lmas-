@@ -301,6 +301,11 @@
       {(detail.clean_text || detail.body_text || '').trim() || 'Gövde metni yok.'}
     </div>
 
+    {#if detail.attachment_text}
+      <h4 class="mono-label section-label">CV metni (PDF ekinden çıkarıldı)</h4>
+      <div class="detail-body attachment-body">{detail.attachment_text}</div>
+    {/if}
+
     <h4 class="mono-label section-label">Şu kategoriye taşı</h4>
     <div class="picker">
       {#each COLUMNS as col (col.key)}
@@ -521,6 +526,13 @@
   .section-label {
     margin-bottom: var(--space-2);
     display: block;
+  }
+
+  .attachment-body {
+    background: var(--cat-data-tint);
+    color: var(--cat-data-text);
+    font-size: 13px;
+    margin-bottom: var(--space-5);
   }
 
   .picker {

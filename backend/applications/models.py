@@ -39,6 +39,8 @@ class EmailApplication(models.Model):
     body_text = models.TextField("düz metin gövde", blank=True)
     body_html = models.TextField("HTML gövde", blank=True)
     clean_text = models.TextField("temizlenmiş metin", blank=True)
+    # PDF/TXT eklerinden çıkarılan metin (örn. CV); sınıflandırma girdisine dahildir
+    attachment_text = models.TextField("ek metni (CV)", blank=True, default="")
 
     # NLP tahmini + manuel düzeltme
     predicted_category = models.CharField(

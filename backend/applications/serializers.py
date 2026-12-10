@@ -81,6 +81,7 @@ class EmailApplicationDetailSerializer(serializers.ModelSerializer):
             "body_text",
             "body_html",
             "clean_text",
+            "attachment_text",
             "predicted_category",
             "manual_category",
             "confidence_score",

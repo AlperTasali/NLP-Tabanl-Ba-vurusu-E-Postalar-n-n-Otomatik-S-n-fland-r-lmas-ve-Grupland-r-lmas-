@@ -22,6 +22,17 @@ services:
       retries: 10
       start_period: 10s
 
+  mail:
+    # Yerel IMAP/SMTP test sunucusu (demo: gercek mail akisi icin,
+    # bkz. ml/seed_demo_mail.py). Production'da kullanilmaz.
+    image: greenmail/standalone:2.1.0
+    container_name: nlp-mail
+    restart: unless-stopped
+    ports:
+      - "3025:3025"
+      - "3143:3143"
+      - "8080:8080"
+
   backend:
     build: ../backend
     container_name: nlp-backend

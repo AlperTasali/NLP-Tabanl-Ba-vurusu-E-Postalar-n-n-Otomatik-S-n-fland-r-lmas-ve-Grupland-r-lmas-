@@ -59,6 +59,89 @@ class ImapParseTests(TestCase):
         self.assertNotIn("x()", cleaned)
 
 
+def _make_pdf(lines):
+    """Test için tek sayfalık minimal PDF üretir (xref ofsetleri doğru)."""
+    def esc(s):
+        return s.replace("\\", r"\\").replace("(", r"\(").replace(")", r"\)")
+
+    content_parts = ["BT /F1 24 Tf 14 TL 72 720 Td"]
+    for line in lines:
+        content_parts.append(f"({esc(line)}) Tj T*")
+    content_parts.append("ET")
+    stream = "\n".join(content_parts).encode("ascii")
+
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        b"/Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for i, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n".encode() + body + b"\nendobj\n"
+    xref_start = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n".encode()
+    out += b"0000000000 65535 f \n"
+    for offset in offsets:
+        out += f"{offset:010d} 00000 n \n".encode()
+    out += (
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
+        f"startxref\n{xref_start}\n%%EOF\n"
+    ).encode()
+    return bytes(out)
+
+
+class PdfAttachmentTests(TestCase):
+    def setUp(self):
+        self.company = Company.objects.create(name="PDF Şirketi", email="pdf@test.com")
+
+    def test_parse_email_extracts_pdf_text(self):
+        from email.message import EmailMessage
+
+        pdf = _make_pdf(["Frontend Developer CV", "React TypeScript CSS Html deneyimi"])
+        msg = EmailMessage()
+        msg["From"] = "Aday <aday@ornek.com>"
+        msg["Subject"] = "Is basvurusu"
+        msg["Message-ID"] = "<pdf-test-1@ornek.com>"
+        msg.set_content("Merhaba, CV dosyam ektedir.")
+        msg.add_attachment(pdf, maintype="application", subtype="pdf", filename="cv.pdf")
+
+        parsed = parse_email(7, msg.as_bytes())
+        self.assertIn("React", parsed.attachment_text)
+        self.assertIn("cv.pdf", parsed.attachment_text)
+
+    def test_save_email_classifies_from_pdf_content(self):
+        from email.message import EmailMessage
+
+        from applications.models import EmailApplication
+
+        from .imap_service import ImapConfig, save_email
+
+        pdf = _make_pdf(["Backend Developer CV", "Django PostgreSQL REST API deneyimi"])
+        msg = EmailMessage()
+        msg["From"] = "Aday <aday@ornek.com>"
+        msg["Subject"] = "Basvuru"
+        msg["Message-ID"] = "<pdf-test-2@ornek.com>"
+        msg.set_content("Merhaba, ozgecmisim ektedir.")  # govde ipucu vermez; sinif PDF'ten
+        msg.add_attachment(pdf, maintype="application", subtype="pdf", filename="cv.pdf")
+
+        parsed = parse_email(9, msg.as_bytes())
+        config = ImapConfig(host="imap.test", username="u", password="p")
+        self.assertTrue(save_email(self.company, config, 111, parsed))
+
+        app = EmailApplication.objects.get(company=self.company)
+        self.assertEqual(app.predicted_category, "Backend Developer")
+        self.assertIn("Django", app.attachment_text)
+
+        # Ayni posta ikinci kez kaydolmaz
+        self.assertFalse(save_email(self.company, config, 111, parsed))
+
+
 class ImapSettingsApiTests(TestCase):
     def setUp(self):
         self.company_a = Company.objects.create(name="A Şirketi", email="a@test.com")

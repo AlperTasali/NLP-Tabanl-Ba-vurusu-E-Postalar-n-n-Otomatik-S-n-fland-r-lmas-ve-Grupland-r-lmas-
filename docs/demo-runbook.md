@@ -49,11 +49,20 @@ npm run dev        # http://localhost:5173
    gönderin (örn. "React ile frontend geliştirdim" yazın) → kart oluşur,
    kategori + güven çipi görünür. Anlatım: "Sistemin kalbi: metin girer,
    sınıflandırılmış kart çıkar."
-7. **IMAP ekranı** — Kayıtlı ayarları gösterin (sağlayıcı önayarları, şifre
-   maskeli). **Dikkat:** "Bağlantıyı test et" ve "Şimdi senkronize et"
-   gerçek IMAP sunucusu ister; sunumda basmayın (hata banner'ı normal
-   davranıştır, yine de akışı bozabilir). Anlatım: "Her şirket kendi
-   e-postasını buradan bağlar; şifre şifreli saklanır."
+7. **IMAP ekranı (gerçek mail akışı)** — Demo hesabında yerel GreenMail
+   sunucusu hazır bağlıdır (host=`mail`, port 3143, SSL kapalı, kayıtlı
+   şifre). Akışı canlı gösterin:
+   a. Sunumda yeni bir aday maili gönderin: `python3 ml/seed_demo_mail.py`
+      (SMTP ile kutuya düşer; gövde bilerek jenerik, asıl içerik PDF CV'de).
+   b. IMAP ekranında **"Şimdi senkronize et"**e basın → özet (fetched/saved).
+   c. Başvurulara dönün: yeni kartlar PDF CV metniyle sınıflandırılmış
+      görünür; kart detayında **"CV metni (PDF ekinden çıkarıldı)"**
+      bölümünü açıp gösterin.
+   Anlatım: "Mail kutudan IMAP ile çekilir, MIME ayrıştırılır, PDF eki
+   okunur, metin temizlenir, sınıflandırılır ve karta dönüşür."
+   Gerçek dış mailbox (Gmail vb.) için: IMAP ekranına sunucu/kullanıcı/
+   uygulama şifresi girin (Gmail'de "uygulama şifresi" gerekir, normal
+   şifre çalışmaz); aynı akış dış sunucuyla da işler.
 8. **Şirket profili** — Bir alanı değiştirip Kaydet'e basın, başarı
    banner'ını gösterin. Kapatın.
 
@@ -75,7 +84,8 @@ npm run dev        # http://localhost:5173
 | Şirket profili | Şirket bilgisi düzenleme (yalnız kendi şirketi) | `GET/PATCH /api/companies/<id>/` |
 | IMAP ayarları | Sağlayıcı önayarları, şifreli şifre saklama | `GET/PUT /api/mailbox/settings/` |
 | IMAP test bağlantısı | Kaydedilen sunucuya canlı deneme | `POST /api/mailbox/test-connection/` |
-| IMAP senkron | Yeni postaları çek → temizle → sınıflandır → kaydet | `POST /api/mailbox/sync/` + `sync_imap` komutu |
+| IMAP senkron | Yeni postaları çek → MIME ayrıştır → PDF ek metnini çıkar → temizle → sınıflandır → kaydet | `POST /api/mailbox/sync/` + `sync_imap` komutu |
+| CV PDF analizi | PDF/TXT eklerinden metin çıkarılır, sınıflandırma girdisine katılır, kart detayında gösterilir | `mailbox/imap_service.py` (pypdf) |
 | Oturum yönetimi | Access 60 dk, refresh 7 gün (rotasyonlu) | SimpleJWT |
 | Mobil uygulama | Aynı build Android APK (imzalı) | Capacitor (`frontend/app/SIGNING.md`) |
 

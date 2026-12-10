@@ -60,6 +60,7 @@ class ParsedEmail:
     body_text: str
     body_html: str
     clean_text: str
+    attachment_text: str = ""
 
 
 # ---------------------------------------------------------------- Bağlantı
@@ -220,6 +221,51 @@ def _extract_bodies(msg) -> tuple:
     return text, html
 
 
+def _extract_pdf_text(data: bytes) -> str:
+    """PDF ekinden metin çıkarır; başarısızsa boş döner (akış asla kırılmaz)."""
+    try:
+        from io import BytesIO
+
+        from pypdf import PdfReader
+
+        reader = PdfReader(BytesIO(data))
+        pages = [(page.extract_text() or "") for page in reader.pages]
+        return "\n".join(pages).strip()
+    except Exception:
+        logger.warning("PDF metni çıkarılamadı", exc_info=True)
+        return ""
+
+
+def _extract_attachments(msg) -> str:
+    """PDF ve düz metin eklerinden metin çıkarır (örn. CV'ler).
+
+    Toplam uzunluk 20000 karakterle sınırlanır.
+    """
+    sections = []
+    total = 0
+    for part in msg.walk():
+        if part.is_multipart():
+            continue
+        filename = part.get_filename()
+        if not filename:
+            continue
+        content_type = part.get_content_type()
+        payload = part.get_payload(decode=True) or b""
+        text = ""
+        if content_type == "application/pdf":
+            text = _extract_pdf_text(payload)
+        elif content_type.startswith("text/"):
+            charset = part.get_content_charset() or "utf-8"
+            text = payload.decode(charset, errors="replace")
+        if text.strip():
+            sections.append(f"[{filename}]\n{text.strip()}")
+            total += len(text)
+            if total >= 20000:
+                break
+    joined = "\n\n".join(sections)
+    return joined[:20000]
+
+
 def _parse_date(value) -> Optional[datetime]:
     if not value:
         return None
@@ -262,6 +308,7 @@ def parse_email(uid: int, raw_message: bytes) -> ParsedEmail:
         body_text=text,
         body_html=html,
         clean_text=cleaned,
+        attachment_text=_extract_attachments(msg),
     )
 
 
@@ -271,7 +318,7 @@ def save_email(
 ) -> bool:
     """E-postayı sınıflandırıp kaydeder. Yinelenen kayıtta False döner, hata fırlatmaz."""
     category, confidence = classify(
-        f"{parsed.subject}\n{parsed.clean_text or parsed.body_text}"
+        f"{parsed.subject}\n{parsed.clean_text or parsed.body_text}\n{parsed.attachment_text}"
     )
     try:
         with transaction.atomic():  # IntegrityError sonrası bağlantı bozulmasın
@@ -288,6 +335,7 @@ def save_email(
                 body_text=parsed.body_text,
                 body_html=parsed.body_html,
                 clean_text=parsed.clean_text,
+                attachment_text=parsed.attachment_text,
                 predicted_category=category,
                 confidence_score=confidence if category else None,
             )

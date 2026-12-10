@@ -30,6 +30,7 @@ class EmailApplicationDetailSerializer(serializers.ModelSerializer):
             "id", "message_id", "sender_name", "sender_email", "subject",
             "sent_at", "status", "predicted_category", "manual_category",
             "confidence_score", "clean_text", "body_text", "body_html",
+            "attachment_text",
             "created_at",
         ]
         read_only_fields = fields
