@@ -457,19 +457,19 @@ Sonuç: Çekirdek akışın iki tarafı da tam; eksikler "görünürlük" katman
 
 **G7 — Yapılandırılmış aday alanları (v1).** Backend: `extracted_data` JSONField; çıkarım: telefon (TR + uluslararası regex), beceriler (classifier sözlüğünden genişletilmiş ~60 beceri), deneyim yılı ("X yıl deneyim" regex). IMAP ve test-email kayıtlarında doldurulur. UI: modalda "Aday bilgileri" bölümü (telefon `tel:` bağlantısı, beceri çipleri). Kabul: unit testler (telefon/beceri örnekleri), modalda görünüm.
 
-**G8 — Rol denetimli CSV dışa aktarma.** Backend: `GET /api/applications/export/` (güncel filtrelerle; yalnızca `role.code == "admin"` — OpenCATS deseninde CSV site-admin ile sınırlıdır [63]). UI: Liste üstünde "CSV indir"; rol uygunsuzsa backend 403 banner'ı. Kabul: rol matrisi testi (user 403, admin 200 + CSV başlığı).
+**G8 — Rol denetimli CSV dışa aktarma.** Backend: `GET /api/applications/export/` (güncel filtrelerle; yalnızca `role.code == "admin"` — OpenCATS deseninde CSV site-admin ile sınırlıdır [63]; Workable'da rapor dışa aktarma ürünün parçasıdır [74]). UI: Liste üstünde "CSV indir"; rol uygunsuzsa backend 403 banner'ı. Kabul: rol matrisi testi (user 403, admin 200 + CSV başlığı).
 
 **G9 — Notlar.** Model `ApplicationNote` (application, author, text, created). Endpoint'ler: detay altında listele/ekle. UI: modalda not bölümü (ekle + liste). Kabul: test + UI.
 
 **G10 — Başvuru silme (KVKK).** Backend: `DELETE /api/applications/<id>/` (tenant kapsamlı; attachment dosyaları da temizlenir). UI: modalda "Başvuruyu sil" (iki aşamalı onay). Gerekçe: KVKK saklama bulguları [79][80].
 
-**G11 — Kaydedilmiş görünüm + "yeni" rozeti.** UI-only: filtre+sıralama localStorage'da kalıcı; son görülme zamanından yeni başvurulara "YENİ" rozeti (Kanban kartı + liste satırı). Kabul: yenilemede filtreler korunur.
+**G11 — Kaydedilmiş görünüm + "yeni" rozeti.** UI-only: filtre+sıralama localStorage'da kalıcı; son görülme zamanından yeni başvurulara "YENİ" rozeti (Kanban kartı + liste satırı). Bildirim desenleri (zil/okunmamış gruplama) Teamtailor standardıdır [73]. Kabul: yenilemede filtreler korunur.
 
 **G12 — Ayrıştırma durumu görünürlüğü.** Model: `attachment_count` alanı (migration); ek var ama metin çıkmadıysa (taranmış PDF) modalda uyarı banner'ı: "CV metni çıkarılamadı — taranmış PDF olabilir" [78][82]. Kabul: metinsiz PDF'li test senaryosu.
 
 #### P2 — Yol haritası notu (bu plan turunda uygulanmayacak)
 
-OCR katmanı, JD uyum skoru, aday iletişimi (şablonlu e-posta), kaynak takibi alanı, anonim tarama modu, rapor paneli, yan yana karşılaştırma, ekip davet/rol yönetimi, otomatik senkron zamanlayıcısı (cron ile `sync_imap` komutu dokümantasyonu), çoklu posta kutusu. Gerekçeler Bölüm 11.2 kaynaklarında; kapsam kararı ürün sahibinde.
+OCR katmanı, JD uyum skoru, aday iletişimi (şablonlu e-posta), kaynak takibi alanı, anonim tarama modu, rapor paneli, yan yana karşılaştırma, ekip davet/rol yönetimi, otomatik senkron zamanlayıcısı (cron ile `sync_imap` komutu dokümantasyonu), çoklu posta kutusu, mükerrer tespiti (aynı e-posta/telefon aday işaretleme — Workable e-posta çapraz kontrolü deseni [75]). Gerekçeler Bölüm 11.2 kaynaklarında; kapsam kararı ürün sahibinde.
 
 ### 11.4 Uygulama sırası
 
