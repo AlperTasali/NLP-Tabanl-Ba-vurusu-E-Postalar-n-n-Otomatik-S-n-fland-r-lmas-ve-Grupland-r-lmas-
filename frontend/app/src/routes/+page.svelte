@@ -118,7 +118,7 @@
           <Button variant="outline" onclick={() => goto('/register')}>Kayıt ol</Button>
         {/if}
       </div>
-      <p class="mono-meta hero-note">Demo hesabı hazır gelir: 10 başvuru, gerçek senkron kayıtlarıyla.</p>
+      <p class="mono-meta hero-note">Demo hesabı hazır gelir: 15 gerçek CV başvurusu, 8 kategoride değişen güvenlerle.</p>
     </div>
 
     <div class="hero-visual reveal" style="--d:120ms" aria-hidden="true">
