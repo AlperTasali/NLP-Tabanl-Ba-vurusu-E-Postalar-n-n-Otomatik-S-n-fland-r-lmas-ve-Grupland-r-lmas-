@@ -1,0 +1,179 @@
+import { TOKEN_KEYS, storageGet, storageRemove, storageSet } from './storage.js';
+
+const isNative =
+  typeof window !== 'undefined' &&
+  typeof window.Capacitor?.isNativePlatform === 'function' &&
+  window.Capacitor.isNativePlatform();
+
+const platform = typeof window !== 'undefined' ? window.Capacitor?.getPlatform?.() : '';
+
+// Not: Vite yalnizca VITE_ önekli değişkenleri import.meta.env'e verir.
+export const API_BASE =
+  import.meta.env.VITE_PUBLIC_API_BASE_URL ??
+  import.meta.env.PUBLIC_API_BASE_URL ??
+  (isNative && platform === 'android'
+    ? 'http://10.0.2.2:8000/api' // Android emülatörde host loopback'i
+    : 'http://localhost:8000/api');
+
+export class ApiError extends Error {
+  constructor(status, detail, data) {
+    super(detail);
+    this.status = status;
+    this.detail = detail;
+    this.data = data;
+  }
+}
+
+let onSessionExpired = () => {};
+export function setSessionExpiredHandler(handler) {
+  onSessionExpired = handler;
+}
+
+async function refreshAccessToken() {
+  const refresh = await storageGet(TOKEN_KEYS.refresh);
+  if (!refresh) return false;
+  const res = await fetch(`${API_BASE}/auth/refresh/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh }),
+  });
+  if (!res.ok) return false;
+  const data = await res.json();
+  await storageSet(TOKEN_KEYS.access, data.access);
+  return true;
+}
+
+async function request(path, { method = 'GET', body, auth = true, retry = true } = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (auth) {
+    const token = await storageGet(TOKEN_KEYS.access);
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, 'Sunucuya ulaşılamadı. Backend çalışıyor mu kontrol edin.');
+  }
+
+  if (res.status === 401 && auth && retry) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) return request(path, { method, body, auth, retry: false });
+    await clearTokens();
+    onSessionExpired();
+  }
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new ApiError(res.status, errorDetail(res.status, data), data);
+  }
+  return data;
+}
+
+function errorDetail(status, data) {
+  if (data?.detail) return data.detail;
+  if (data && typeof data === 'object') {
+    const messages = Object.values(data)
+      .flat()
+      .filter((v) => typeof v === 'string');
+    if (messages.length) return messages.join(' ');
+  }
+  if (status === 401) return 'Oturumunuz sona erdi. Tekrar giriş yapın.';
+  if (status === 403) return 'Bu işleme yetkiniz yok.';
+  if (status === 404) return 'Kayıt bulunamadı.';
+  return 'Beklenmeyen bir hata oluştu.';
+}
+
+export async function saveTokens({ access, refresh }) {
+  if (access) await storageSet(TOKEN_KEYS.access, access);
+  if (refresh) await storageSet(TOKEN_KEYS.refresh, refresh);
+}
+
+export async function clearTokens() {
+  await storageRemove(TOKEN_KEYS.access);
+  await storageRemove(TOKEN_KEYS.refresh);
+}
+
+export const api = {
+  auth: {
+    async login(email, password) {
+      const data = await request('/auth/login/', {
+        method: 'POST',
+        body: { email, password },
+        auth: false,
+      });
+      await saveTokens(data);
+      return data;
+    },
+    async register(payload) {
+      const data = await request('/auth/register/', {
+        method: 'POST',
+        body: payload,
+        auth: false,
+      });
+      await saveTokens(data);
+      return data;
+    },
+    me: () => request('/auth/me/'),
+  },
+
+  company: {
+    get: (id) => request(`/companies/${id}/`),
+    update: (id, payload) =>
+      request(`/companies/${id}/`, { method: 'PATCH', body: payload }),
+  },
+
+  applications: {
+    list: (params = {}) => {
+      const qs = new URLSearchParams(
+        Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null),
+      ).toString();
+      return request(`/applications/${qs ? `?${qs}` : ''}`);
+    },
+    async listAll(params = {}) {
+      let url = '/applications/';
+      const items = [];
+      let page = 1;
+      // Sayfaları topla (en fazla 10 sayfa / 1000 kayıt güvenlik sınırı)
+      while (url && page <= 10) {
+        const qs = new URLSearchParams({ ...params, page: String(page) }).toString();
+        const data = await request(`/applications/?${qs}`);
+        items.push(...data.results);
+        url = data.next;
+        page += 1;
+        if (!url) break;
+      }
+      return items;
+    },
+    get: (id) => request(`/applications/${id}/`),
+    patch: (id, payload) =>
+      request(`/applications/${id}/`, { method: 'PATCH', body: payload }),
+    summary: () => request('/applications/summary/'),
+    create: (payload) => request('/applications/', { method: 'POST', body: payload }),
+  },
+
+  testEmail: {
+    send: (payload) => request('/test-emails/', { method: 'POST', body: payload }),
+  },
+
+  imap: {
+    getSettings: () => request('/mailbox/settings/'),
+    saveSettings: (payload) =>
+      request('/mailbox/settings/', { method: 'PUT', body: payload }),
+    testConnection: (payload) =>
+      request('/mailbox/test-connection/', { method: 'POST', body: payload }),
+    sync: () => request('/mailbox/sync/', { method: 'POST', body: {} }),
+  },
+};
+
+export function mapApplication(item) {
+  return {
+    ...item,
+    effectiveCategory: item.manual_category || item.predicted_category || '',
+  };
+}

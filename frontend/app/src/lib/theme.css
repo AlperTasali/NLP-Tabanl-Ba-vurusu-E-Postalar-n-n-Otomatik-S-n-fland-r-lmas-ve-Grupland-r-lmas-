@@ -1,0 +1,130 @@
+/* Tasarım token'ları — Revizyon 2 paleti (kontrastlar hesaplandı, bkz. docs/analiz-ve-plan.md §3) */
+:root {
+  --paper: #f4f0e6;
+  --card: #fcfaf4;
+  --ink: #171410;
+  --muted: #5c5546;
+  --signal: #d92b1f;
+  --signal-text: #b91f14;
+  --hairline: #d8d0bc;
+  --navy: #16233f;
+  --brass: #c9a227;
+
+  --success-text: #146b3a;
+  --success-bg: #ddf0d5;
+  --warning-text: #8a5a00;
+  --warning-bg: #fce8c4;
+  --error-text: #a31616;
+  --error-bg: #fadcd6;
+
+  --cat-frontend-text: #1e3a8a;
+  --cat-frontend-tint: #dce4fa;
+  --cat-frontend-solid: #2239a3;
+  --cat-backend-text: #9a1b10;
+  --cat-backend-tint: #fadbd4;
+  --cat-backend-solid: #b91f14;
+  --cat-data-text: #7a4e00;
+  --cat-data-tint: #fce8c4;
+  --cat-data-solid: #b97d06;
+  --cat-network-text: #0b5b4c;
+  --cat-network-tint: #d2ebe2;
+  --cat-network-solid: #0e7a5f;
+  --cat-unclassified-text: #3f3a30;
+  --cat-unclassified-tint: #e7e1d3;
+  --cat-unclassified-solid: #6b6455;
+
+  --font-body: 'Archivo', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-vitrin: 'Cinzel', serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --border: 2px solid var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+}
+
+/* Display: Archivo genişletilmiş Black (poster başlığı) */
+.display {
+  font-family: var(--font-body);
+  font-weight: 900;
+  font-stretch: 125%;
+  letter-spacing: 0.01em;
+  line-height: 1.08;
+}
+
+.headline {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-stretch: 115%;
+  line-height: 1.2;
+}
+
+/* Mono etiket: küçük harf kuralı Türkçe'de uygulanmaz; lang="tr" ile CSS uppercase güvenlidir */
+.mono-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mono-meta {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.vitrin-title {
+  font-family: var(--font-vitrin);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+a {
+  color: var(--signal-text);
+}

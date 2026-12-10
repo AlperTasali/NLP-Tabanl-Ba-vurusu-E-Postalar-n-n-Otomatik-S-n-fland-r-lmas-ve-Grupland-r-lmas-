@@ -1,0 +1,92 @@
+<script>
+  let {
+    variant = 'primary',
+    type = 'button',
+    loading = false,
+    disabled = false,
+    onclick = () => {},
+    children,
+    ...rest
+  } = $props();
+
+  const disabledState = $derived(disabled || loading);
+</script>
+
+<button
+  {type}
+  class="btn btn-{variant}"
+  disabled={disabledState}
+  onclick={onclick}
+  {...rest}
+>
+  {#if loading}
+    <span class="spinner" aria-hidden="true"></span>
+  {/if}
+  <span class="btn-label">{@render children()}</span>
+</button>
+
+<style>
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: 48px;
+    padding: 0 var(--space-5);
+    border: 2px solid var(--ink);
+    border-radius: 0;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: var(--card);
+    color: var(--ink);
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translate(2px, 2px);
+  }
+
+  .btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background: var(--signal);
+    color: #fff;
+  }
+
+  .btn-ink {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .btn-outline {
+    background: transparent;
+    color: var(--ink);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--signal-text);
+    padding: 0 var(--space-3);
+  }
+
+  .spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+</style>
