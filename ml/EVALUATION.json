@@ -46,9 +46,9 @@
       "note": "lang-uk gerçek test alt kümesi, sınıf başına 30 örnek (eşik 0.35)."
     },
     "adapter4_finetuned": {
-      "accuracy": 0.9427,
-      "macro_f1": 0.9427,
-      "tr_probe_accuracy": 0.5385,
+      "accuracy": 0.9396,
+      "macro_f1": 0.9397,
+      "tr_probe_accuracy": 0.4615,
       "model": "distilbert-base-multilingual-cased",
       "train_size": 4800,
       "epochs": 2,

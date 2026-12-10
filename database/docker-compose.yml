@@ -24,7 +24,9 @@ services:
 
   mail:
     # Yerel IMAP/SMTP test sunucusu (demo: gercek mail akisi icin,
-    # bkz. ml/seed_demo_mail.py). Production'da kullanilmaz.
+    # bkz. ml/seed_demo_mail.py). Production'da kullanilmaz;
+    # `podman compose --profile demo up -d` ile acilir.
+    profiles: ["demo"]
     image: greenmail/standalone:2.1.0
     container_name: nlp-mail
     restart: unless-stopped
@@ -47,10 +49,12 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_PORT: "5432"
     ports:
-      - "${BACKEND_PORT:-8000}:8000"
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
     volumes:
       # CV ekleri (ApplicationAttachment dosyaları) kalıcı olsun
       - ../backend/media:/app/media:Z
+      # Eğitilmiş model artifact'ları (imaja girmez, runtime'da)
+      - ../backend/ml_artifacts:/app/ml_artifacts:ro
     depends_on:
       postgres:
         condition: service_healthy

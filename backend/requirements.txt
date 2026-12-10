@@ -7,5 +7,7 @@ djangorestframework-simplejwt==5.5.1
 psycopg2-binary==2.9.13
 pypdf==7.3.1
 scikit-learn==1.10.0
+onnxruntime==1.32.0
+transformers==5.27.0
 sqlparse==0.6.0
 tzdata==2026.5

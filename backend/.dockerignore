@@ -1,0 +1,5 @@
+ml_artifacts/distilbert-jobfit-onnx/
+media/
+db.sqlite3
+__pycache__/
+*.pyc

@@ -36,14 +36,14 @@ def finetuned_artifacts():
     return candidates[0] / "model.onnx", candidates[0]
 
 
-_threshold = None
+_threshold_cache = None
 
 
 def _threshold() -> float:
-    global _threshold
-    if _threshold is None:
-        _threshold = float(os.environ.get("CLASSIFIER_FINETUNED_THRESHOLD", "0.35"))
-    return _threshold
+    global _threshold_cache
+    if _threshold_cache is None:
+        _threshold_cache = float(os.environ.get("CLASSIFIER_FINETUNED_THRESHOLD", "0.35"))
+    return _threshold_cache
 
 
 def _classify_onnx(text: str, onnx_path: Path, tokenizer_dir: Path):
@@ -65,7 +65,12 @@ def _classify_onnx(text: str, onnx_path: Path, tokenizer_dir: Path):
     exp = np.exp(logits - logits.max())
     probs = exp / exp.sum()
     best = int(probs.argmax())
-    labels = tokenizer.config.id2label
+    import json as _json
+
+    config_path = Path(tokenizer_dir) / "config.json"
+    labels = {}
+    if config_path.exists():
+        labels = _json.loads(config_path.read_text(encoding="utf-8")).get("id2label", {})
     label = labels.get(best, labels.get(str(best), str(best)))
     return label, float(probs[best])
 
