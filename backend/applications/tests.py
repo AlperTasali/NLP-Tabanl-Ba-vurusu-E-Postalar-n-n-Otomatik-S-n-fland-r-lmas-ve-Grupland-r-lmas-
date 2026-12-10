@@ -321,6 +321,10 @@ class ApplicationApiTests(TestCase):
         )
         self.assertEqual(res.data["live_stats"]["total_applications"], 1)
         self.assertGreaterEqual(len(res.data["adapters"]), 3)
+        self.assertIn("system", res.data)
+        self.assertIn("database", res.data["system"])
+        self.assertIn("applications", res.data["system"]["database"]["counts"])
+        self.assertTrue(res.data["system"]["links"])
 
     def test_new_categories_rules(self):
         cases = {

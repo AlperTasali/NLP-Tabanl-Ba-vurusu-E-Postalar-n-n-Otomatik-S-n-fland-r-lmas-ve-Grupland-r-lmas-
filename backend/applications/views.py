@@ -1,10 +1,11 @@
 import csv
 import json
+import platform
 import uuid
 from collections import Counter
 from pathlib import Path
 
-from django.db.models import Count, OuterRef, Subquery, Q
+from django.db.models import Count, OuterRef, Subquery, Q, Sum
 from django.http import FileResponse, Http404, HttpResponse
 from django.utils import timezone
 from rest_framework import generics, status
@@ -649,12 +650,84 @@ class MlInfoView(APIView):
             "note": "EVALUATION.json bulunamadı; yedek bilgi gösteriliyor.",
         }
 
+        # Sistem bilgisi (işlem günlüğü sayfası teknik kartı)
+        from django import VERSION as DJANGO_VERSION
+        from django.conf import settings as dj_settings
+        from django.db import connection
+
+        from accounts.models import User
+        from companies.models import Company
+
+        from .models import (
+            ApplicationAttachment,
+            ApplicationNote,
+            ProcessingEvent,
+        )
+
+        db_engine = dj_settings.DATABASES["default"]["ENGINE"]
+        db_label = (
+            "PostgreSQL"
+            if "postgresql" in db_engine
+            else "SQLite"
+            if "sqlite" in db_engine
+            else connection.vendor
+        )
+        attachment_bytes = (
+            ApplicationAttachment.objects.filter(
+                application__company_id=request.user.company_id
+            ).aggregate(total=Sum("size"))["total"]
+            or 0
+        )
+        system_info = {
+            "database": {
+                "engine": db_label,
+                "vendor": connection.vendor,
+                "django_version": ".".join(str(v) for v in DJANGO_VERSION),
+                "python_version": platform.python_version(),
+                "counts": {
+                    "applications": total,
+                    "users": User.objects.filter(company_id=request.user.company_id).count(),
+                    "companies": Company.objects.count(),
+                    "attachments": ApplicationAttachment.objects.filter(
+                        application__company_id=request.user.company_id
+                    ).count(),
+                    "attachment_bytes": attachment_bytes,
+                    "notes": ApplicationNote.objects.filter(
+                        application__company_id=request.user.company_id
+                    ).count(),
+                    "processing_events": ProcessingEvent.objects.filter(
+                        application__company_id=request.user.company_id
+                    ).count(),
+                    "history_entries": PredictionHistory.objects.filter(
+                        application__company_id=request.user.company_id
+                    ).count(),
+                },
+            },
+            "stack": [
+                {"label": "Backend", "value": "Django 6.1 + DRF 3.18 (Python)"},
+                {"label": "Kimlik", "value": "JWT (access 60 dk, refresh 7 gün, rotasyonlu)"},
+                {"label": "Frontend", "value": "SvelteKit (Svelte 5) + Capacitor 9"},
+                {"label": "Mobil", "value": "Android APK (imzalı release üretildi)"},
+                {"label": "Depolama", "value": "Yerel disk (media/) — CV ekleri"},
+                {"label": "Senkron", "value": "IMAP UID-tabanlı artımlı çekme, tekillik: şirket+Message-ID"},
+                {"label": "Barındırma (demo)", "value": "Docker Compose: PostgreSQL 16 + backend + GreenMail"},
+            ],
+            "links": [
+                {"label": "Veri seti (Hugging Face)", "url": "https://huggingface.co/datasets/lang-uk/recruitment-dataset-job-descriptions-english"},
+                {"label": "Adapter-2 modeli (HF)", "url": "https://huggingface.co/MoritzLaurer/mDeBERTa-v3-base-mnli-xnli"},
+                {"label": "Eğitim scripti", "path": "ml/evaluate_real.py"},
+                {"label": "Model artifact", "path": "backend/ml_artifacts/tfidf_adapter3.joblib"},
+                {"label": "Kural sınıflandırıcı", "path": "backend/applications/classifier.py"},
+            ],
+        }
+
         return Response(
             {
                 "active_adapter": active_name,
                 "active_adapter_key": active,
                 "model": model_cards[active],
                 "adapters": adapters_payload,
+                "system": system_info,
                 "dataset": {
                     "name": dataset_info.get("name"),
                     "source_url": dataset_info.get("source_url"),

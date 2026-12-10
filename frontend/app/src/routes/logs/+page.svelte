@@ -278,6 +278,53 @@
     </section>
   </div>
 
+  {#if info.system}
+    <section class="system-card" aria-label="Sistem bilgileri">
+      <p class="mono-label card-tag">Sistem altyapısı</p>
+      <div class="system-grid">
+        <div class="system-block">
+          <h3 class="headline system-title">Yığın</h3>
+          <dl class="tech-dl mono-meta">
+            <div><dt>Veritabanı</dt><dd>{info.system.database.engine} (Django {info.system.database.django_version})</dd></div>
+            <div><dt>Python</dt><dd>{info.system.database.python_version}</dd></div>
+            {#each info.system.stack as row (row.label)}
+              <div><dt>{row.label}</dt><dd>{row.value}</dd></div>
+            {/each}
+          </dl>
+        </div>
+        <div class="system-block">
+          <h3 class="headline system-title">Veri hacmi (şirketiniz)</h3>
+          <dl class="tech-dl mono-meta">
+            <div><dt>Başvuru</dt><dd>{info.system.database.counts.applications}</dd></div>
+            <div><dt>Kullanıcı</dt><dd>{info.system.database.counts.users}</dd></div>
+            <div><dt>Şirket</dt><dd>{info.system.database.counts.companies}</dd></div>
+            <div><dt>Ek dosyası</dt><dd>{info.system.database.counts.attachments} ({Math.max(1, Math.round((info.system.database.counts.attachment_bytes || 0) / 1024))} KB)</dd></div>
+            <div><dt>Not</dt><dd>{info.system.database.counts.notes}</dd></div>
+            <div><dt>İşlem olayı</dt><dd>{info.system.database.counts.processing_events}</dd></div>
+            <div><dt>Geçmiş kaydı</dt><dd>{info.system.database.counts.history_entries}</dd></div>
+          </dl>
+        </div>
+        <div class="system-block">
+          <h3 class="headline system-title">Bağlantılar ve kod</h3>
+          <ul class="links-list mono-meta">
+            {#each info.system.links as link (link.label)}
+              <li>
+                {#if link.url}
+                  <a href={link.url} target="_blank" rel="noreferrer">{link.label} ↗</a>
+                {:else}
+                  <span>{link.label}: <code>{link.path}</code></span>
+                {/if}
+              </li>
+            {/each}
+            <li>
+              <a href="https://huggingface.co/datasets/lang-uk/recruitment-dataset-job-descriptions-english" target="_blank" rel="noreferrer">Veri seti sayfası (HF) ↗</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  {/if}
+
   <section class="terminal-section" aria-label="Terminal akışı">
     <div class="terminal-head">
       <span class="mono-label">Terminal akışı — seçili başvuru</span>
@@ -500,6 +547,79 @@
 
   .terminal-section {
     margin-bottom: var(--space-6);
+  }
+
+  .system-card {
+    border: var(--border);
+    border-top: 8px solid var(--ink);
+    background: var(--card);
+    padding: var(--space-4);
+    margin-bottom: var(--space-6);
+  }
+
+  .system-card .card-tag {
+    color: var(--signal-text);
+    display: block;
+    margin-bottom: var(--space-3);
+  }
+
+  .system-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: var(--space-5);
+  }
+
+  .system-title {
+    font-size: 17px;
+    margin-bottom: var(--space-2);
+  }
+
+  .tech-dl {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .tech-dl div {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    gap: var(--space-2);
+  }
+
+  .tech-dl dt {
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 11px;
+    font-weight: 600;
+    padding-top: 1px;
+  }
+
+  .tech-dl dd {
+    margin: 0;
+    word-break: break-word;
+  }
+
+  .links-list {
+    margin: 0;
+    padding-left: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .links-list a {
+    color: var(--signal-text);
+    font-weight: 600;
+  }
+
+  .links-list code {
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    padding: 0 4px;
+    font-family: var(--font-mono);
+    font-size: 11px;
   }
 
   .terminal-head {

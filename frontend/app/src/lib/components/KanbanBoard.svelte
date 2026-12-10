@@ -17,19 +17,20 @@
   }
 </script>
 
+<!-- Yatay şeritler: her kategori bir şerit, kartlar soldan sağa akar -->
 <div class="board" aria-label="Başvuru kartları">
   {#each COLUMNS as column (column.key)}
-    <section class="column col-{column.key}" aria-label={column.short}>
-      <header class="col-head">
-        <CategoryIcon icon={column.icon} size={18} />
-        <span class="col-name">
-          {column.key === 'unclassified' ? 'Sınıflandırılmamış' : column.short}
+    <section class="lane col-{column.key}" aria-label={column.short}>
+      <header class="lane-head">
+        <CategoryIcon icon={column.icon} size={20} />
+        <span class="lane-name">
+          {column.key === 'unclassified' ? 'Sınıflandırılmamış' : column.name}
         </span>
-        <span class="col-count mono-meta">{(columns[column.key] ?? []).length}</span>
+        <span class="lane-count mono-meta">{(columns[column.key] ?? []).length}</span>
       </header>
 
       <div
-        class="col-body"
+        class="lane-body"
         use:dndzone={{ items: columns[column.key] ?? [], flipDurationMs: 220 }}
         onconsider={(e) => (columns[column.key] = e.detail.items)}
         onfinalize={(e) => handleFinalize(e, column.key)}
@@ -40,7 +41,7 @@
           </div>
         {/each}
         {#if !(columns[column.key] ?? []).length}
-          <p class="empty-col mono-meta">Kart yok</p>
+          <p class="empty-lane mono-meta">Kart yok</p>
         {/if}
       </div>
     </section>
@@ -50,106 +51,122 @@
 <style>
   .board {
     display: flex;
+    flex-direction: column;
     gap: var(--space-3);
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    padding-bottom: var(--space-2);
   }
 
-  .column {
-    flex: 0 0 86vw;
-    max-width: 420px;
-    scroll-snap-align: start;
+  .lane {
+    display: grid;
+    grid-template-columns: 170px 1fr;
     border: var(--border);
     background: var(--card);
+    min-height: 150px;
+  }
+
+  .lane-head {
     display: flex;
     flex-direction: column;
-    min-height: 200px;
-  }
-
-  @media (min-width: 1100px) {
-    .column {
-      flex: 1 1 0;
-      min-width: 250px;
-      max-width: none;
-    }
-  }
-
-  .col-head {
-    display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--space-2);
     padding: var(--space-3);
-    border-bottom: var(--border);
+    border-right: var(--border);
     font-weight: 800;
     font-stretch: 115%;
     text-transform: uppercase;
-    font-size: 14px;
+    font-size: 13px;
     letter-spacing: 0.03em;
+    line-height: 1.3;
   }
 
-  .col-frontend .col-head {
+  .lane-count {
+    border: 2px solid currentColor;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+
+  .col-frontend .lane-head {
     background: var(--cat-frontend-tint);
     color: var(--cat-frontend-text);
   }
-  .col-backend .col-head {
+  .col-backend .lane-head {
     background: var(--cat-backend-tint);
     color: var(--cat-backend-text);
   }
-  .col-data .col-head {
+  .col-mobile .lane-head {
+    background: var(--cat-mobile-tint);
+    color: var(--cat-mobile-text);
+  }
+  .col-data .lane-head {
     background: var(--cat-data-tint);
     color: var(--cat-data-text);
   }
-  .col-network .col-head {
+  .col-devops .lane-head {
+    background: var(--cat-devops-tint);
+    color: var(--cat-devops-text);
+  }
+  .col-qa .lane-head {
+    background: var(--cat-qa-tint);
+    color: var(--cat-qa-text);
+  }
+  .col-uiux .lane-head {
+    background: var(--cat-uiux-tint);
+    color: var(--cat-uiux-text);
+  }
+  .col-network .lane-head {
     background: var(--cat-network-tint);
     color: var(--cat-network-text);
   }
-  .col-unclassified .col-head {
+  .col-unclassified .lane-head {
     background: var(--cat-unclassified-tint);
     color: var(--cat-unclassified-text);
   }
 
-
-  .col-mobile .col-head {
-    background: var(--cat-mobile-tint);
-    color: var(--cat-mobile-text);
-  }
-  .col-devops .col-head {
-    background: var(--cat-devops-tint);
-    color: var(--cat-devops-text);
-  }
-  .col-qa .col-head {
-    background: var(--cat-qa-tint);
-    color: var(--cat-qa-text);
-  }
-  .col-uiux .col-head {
-    background: var(--cat-uiux-tint);
-    color: var(--cat-uiux-text);
-  }
-
-  .col-count {
-    margin-left: auto;
-    border: 2px solid currentColor;
-    padding: 0 6px;
-  }
-
-  .col-body {
+  .lane-body {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     gap: var(--space-3);
     padding: var(--space-3);
-    flex: 1;
-    touch-action: pan-y;
+    overflow-x: auto;
+    align-items: stretch;
+    min-height: 132px;
+  }
+
+  .dnd-item {
+    flex: 0 0 270px;
+    max-width: 270px;
   }
 
   .dnd-item:focus {
     outline: none;
   }
 
-  .empty-col {
+  .empty-lane {
     color: var(--muted);
-    text-align: center;
-    padding: var(--space-5) 0;
-    margin: 0;
+    align-self: center;
+    margin: 0 auto;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  @media (max-width: 720px) {
+    .lane {
+      grid-template-columns: 1fr;
+    }
+
+    .lane-head {
+      flex-direction: row;
+      align-items: center;
+      border-right: 0;
+      border-bottom: var(--border);
+    }
+
+    .lane-count {
+      margin-left: auto;
+    }
+
+    .dnd-item {
+      flex-basis: 230px;
+      max-width: 230px;
+    }
   }
 </style>
