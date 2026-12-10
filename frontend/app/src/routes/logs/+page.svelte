@@ -189,7 +189,13 @@
     {#each info.adapters.slice(1) as adapter (adapter.name)}
       <section class="model-card muted-card" aria-label={adapter.name}>
         <p class="mono-label card-tag">
-          {adapter.name} · {adapter.status === 'production' ? 'üretimde' : 'üretimde değil'}
+          {adapter.name} · {adapter.status === 'production'
+            ? 'üretimde'
+            : adapter.status === 'production-en'
+              ? "İngilizce'de üretimde"
+              : adapter.status === 'fallback'
+                ? 'yedek katman'
+                : 'üretimde değil'}
         </p>
         <h2 class="headline model-name-small">
           {#if adapter.url}
@@ -204,7 +210,11 @@
           <span>
             Durum: {adapter.status === 'production'
               ? 'üretimde'
-              : 'değerlendirildi, üretimde değil'}
+              : adapter.status === 'production-en'
+                ? "İngilizce'de üretimde (otomatik yönlendirme)"
+                : adapter.status === 'fallback'
+                  ? 'yedek katman'
+                  : 'değerlendirildi, üretimde değil'}
           </span>
         </div>
         {#if adapter.report}

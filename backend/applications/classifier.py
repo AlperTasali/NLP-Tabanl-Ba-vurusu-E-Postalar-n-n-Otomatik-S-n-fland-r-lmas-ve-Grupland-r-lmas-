@@ -80,29 +80,66 @@ def _normalize(text: str) -> str:
 
 
 def resolve_default_adapter() -> str:
-    """Varsayılan adapter: env > eğitilmiş model (artifact varsa) > kurallar."""
+    """Env ile açık seçim yoksa 'auto' (dil bazlı yönlendirme)."""
     env_value = os.environ.get("CLASSIFIER_ADAPTER", "").lower()
-    if env_value in ("rules", "hf", "trained", "finetuned"):
+    if env_value in ("rules", "hf", "trained", "finetuned", "auto"):
         return env_value
+    return "auto"
+
+
+def _trained_available() -> bool:
     try:
         from .classifier_trained import artifact_path
 
-        if artifact_path().exists():
-            return "trained"
+        return artifact_path().exists()
     except Exception:
-        pass
+        return False
+
+
+def _finetuned_available() -> bool:
+    try:
+        from .classifier_finetuned import finetuned_artifacts
+
+        onnx_path, pytorch_path = finetuned_artifacts()
+        return onnx_path.exists() or pytorch_path.exists()
+    except Exception:
+        return False
+
+
+def routing_adapter_for(text: str) -> str:
+    """Metin dili + artifact durumuna göre adapter seçer."""
+    env_value = os.environ.get("CLASSIFIER_ADAPTER", "").lower()
+    if env_value in ("rules", "hf", "trained", "finetuned"):
+        return env_value
+    from .language import detect_language
+
+    if detect_language(text) == "en" and _finetuned_available():
+        return "finetuned"
+    if _trained_available():
+        return "trained"
     return "rules"
+
+
+ADAPTER_DISPLAY_NAMES = {
+    "rules": "Adapter-1 (kural tabanlı)",
+    "hf": "Adapter-2 (HF zero-shot)",
+    "trained": "Adapter-3 (TF-IDF eğitilmiş)",
+    "finetuned": "Adapter-4 (fine-tune DistilBERT)",
+}
+
+
+def adapter_name_for(text: str) -> str:
+    return ADAPTER_DISPLAY_NAMES[routing_adapter_for(text)]
 
 
 def classify(text: str):
     """Metni kategoriye sınıflandırır. (kategori, güven, gerekçe) döner.
 
-    Adapter seçimi: ``CLASSIFIER_ADAPTER`` (rules|hf|trained) env'i;
-    verilmezse eğitilmiş model varsa o, yoksa kurallar. adapter
-    herhangi bir hatada (bağımlılık/model yokluğu dahil) kural
-    tabanlı yola düşer.
+    Yönlendirme: env açıksa o adapter; değilse dil bazlı otomatik
+    (EN→finetuned (varsa), TR→trained, yoksa rules). Her adapter
+    hatasında bir sonrakine, en sonda kurallara düşülür.
     """
-    adapter = resolve_default_adapter()
+    adapter = routing_adapter_for(text)
     if adapter == "hf":
         try:
             from .classifier_hf import classify_hf
@@ -122,6 +159,13 @@ def classify(text: str):
             from .classifier_finetuned import classify_finetuned
 
             return classify_finetuned(text)
+        except Exception:
+            pass
+        # Fine-tune düşerse eğitilmiş TF-IDF, o da yoksa kurallar
+        try:
+            from .classifier_trained import classify_trained
+
+            return classify_trained(text)
         except Exception:
             pass
     return _classify_rules(text)

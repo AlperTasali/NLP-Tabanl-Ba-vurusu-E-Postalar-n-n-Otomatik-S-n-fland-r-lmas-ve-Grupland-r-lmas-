@@ -19,7 +19,7 @@ from django.core.files.base import ContentFile
 from django.db import DatabaseError, IntegrityError, transaction
 from django.db.models import Max
 
-from applications.classifier import classify
+from applications.classifier import adapter_name_for, classify
 from applications.extraction import extract_structured
 from applications.models import (
     ApplicationAttachment,
@@ -414,7 +414,7 @@ def save_email(
                         application=application,
                         step=ProcessingEvent.Step.CLASSIFIED,
                         detail={
-                            "adapter": "Adapter-1 (kural tabanlı)",
+                            "adapter": adapter_name_for(classification_text),
                             "category": category or "Sınıflandırılmamış",
                             "confidence": confidence if category else 0,
                             "reasons": reasons,

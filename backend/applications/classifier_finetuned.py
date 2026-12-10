@@ -1,56 +1,101 @@
 """Adapter-4: Fine-tune edilmiş çok dilli transformer (opsiyonel).
 
-Model ``ml/train_finetune.py`` ile eğitilir; artifact varsayılanı
-``ml/artifacts/distilbert-jobfit`` (repo kökü) altındadır ve
-``CLASSIFIER_FINETUNED_PATH`` ile değiştirilebilir. transformers/torch
-veya artifact yoksa FileNotFoundError/ImportError fırlatılır; çağıran
-kural tabanlı Adapter-1'e düşer.
+Önce ONNX artifact'ı (``distilbert-jobfit-onnx/model.onnx``) denenir;
+yoksa transformers pipeline ile PyTorch artifact'ı yüklenir.
+Artifact yoksa FileNotFoundError fırlatılır; çağıran TF-IDF/kurallara düşer.
 
-Üretim kararı ml/EVALUATION.json'daki adapter4_finetuned metriğine göre
-verilir (bkz. ml/README.md); bu modül yalnızca env ile seçilirse çalışır.
+Artifact üretimi: ``ml/train_finetune.py`` + ``ml/export_onnx.py``
 """
 
 import os
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-_pipeline = None
+_BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 
-def model_path() -> Path:
+def finetuned_artifacts():
+    """(onnx_model_path, pytorch_dir) döner."""
     env_path = os.environ.get("CLASSIFIER_FINETUNED_PATH")
+    candidates = []
     if env_path:
-        return Path(env_path)
-    return _REPO_ROOT / "ml" / "artifacts" / "distilbert-jobfit"
+        candidates.append(Path(env_path))
+    candidates += [
+        _BACKEND_DIR / "ml_artifacts" / "distilbert-jobfit-onnx",
+        _REPO_ROOT / "ml" / "artifacts" / "distilbert-jobfit-onnx",
+        _BACKEND_DIR / "ml_artifacts" / "distilbert-jobfit",
+        _REPO_ROOT / "ml" / "artifacts" / "distilbert-jobfit",
+    ]
+    for base in candidates:
+        onnx = base / "model.onnx"
+        if onnx.exists():
+            return onnx, base
+    for base in candidates:
+        if base.exists():
+            return base / "model.onnx", base
+    return candidates[0] / "model.onnx", candidates[0]
 
 
-def _load_pipeline():
-    global _pipeline
-    if _pipeline is None:
-        import torch
-        from transformers import pipeline
+_threshold = None
 
-        path = model_path()
-        if not path.exists():
-            raise FileNotFoundError(f"Fine-tune artifact bulunamadı: {path}")
-        device = 0 if torch.cuda.is_available() else -1
-        _pipeline = pipeline(
-            "text-classification",
-            model=str(path),
-            tokenizer=str(path),
-            device=device,
-        )
-    return _pipeline
+
+def _threshold() -> float:
+    global _threshold
+    if _threshold is None:
+        _threshold = float(os.environ.get("CLASSIFIER_FINETUNED_THRESHOLD", "0.35"))
+    return _threshold
+
+
+def _classify_onnx(text: str, onnx_path: Path, tokenizer_dir: Path):
+    import numpy as np
+    import onnxruntime as ort
+    from transformers import AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(str(tokenizer_dir))
+    inputs = tokenizer(
+        [text[:4000]], padding=True, truncation=True, max_length=512, return_tensors="np"
+    )
+    session = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+    feed = {
+        name: inputs[name]
+        for name in ("input_ids", "attention_mask")
+        if name in inputs
+    }
+    logits = session.run(None, feed)[0][0]
+    exp = np.exp(logits - logits.max())
+    probs = exp / exp.sum()
+    best = int(probs.argmax())
+    labels = tokenizer.config.id2label
+    label = labels.get(best, labels.get(str(best), str(best)))
+    return label, float(probs[best])
+
+
+def _classify_pytorch(text: str, model_dir: Path):
+    from transformers import pipeline
+
+    classifier = pipeline(
+        "text-classification",
+        model=str(model_dir),
+        tokenizer=str(model_dir),
+        device=-1,
+    )
+    result = classifier(text[:4000])[0]
+    return result["label"], float(result["score"])
 
 
 def classify_finetuned(text: str):
     """(kategori, güven, gerekçe[]) — transformer gerekçe üretmez."""
     if not (text or "").strip():
         return "", 0.0, []
-    classifier = _load_pipeline()
-    result = classifier(text[:4000])[0]
-    threshold = float(os.environ.get("CLASSIFIER_FINETUNED_THRESHOLD", "0.35"))
-    score = float(result["score"])
-    if score < threshold:
+
+    onnx_path, model_dir = finetuned_artifacts()
+    if onnx_path.exists():
+        label, score = _classify_onnx(text, onnx_path, model_dir)
+    elif model_dir.exists():
+        label, score = _classify_pytorch(text, model_dir)
+    else:
+        raise FileNotFoundError(f"Fine-tune artifact bulunamadı: {model_dir}")
+
+    if score < _threshold():
         return "", round(score, 3), []
-    return result["label"], round(min(score, 0.99), 3), []
+    return label, round(min(score, 0.99), 3), []

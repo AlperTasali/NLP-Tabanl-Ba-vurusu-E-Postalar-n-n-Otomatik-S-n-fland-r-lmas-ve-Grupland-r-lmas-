@@ -313,7 +313,10 @@ class ApplicationApiTests(TestCase):
     def test_ml_info_shape(self):
         res = self.client.get("/api/ml-info/")
         self.assertEqual(res.status_code, 200, res.content)
-        self.assertIn(res.data["active_adapter"], ("Adapter-1", "Adapter-3"))
+        self.assertIn(
+            res.data["active_adapter"],
+            ("Adapter-1", "Adapter-3", "Otomatik (EN→Adapter-4, TR→Adapter-3)"),
+        )
         self.assertEqual(res.data["dataset"]["size"], 9600)
         self.assertEqual(
             res.data["dataset"]["name"],
@@ -379,6 +382,34 @@ class ApplicationApiTests(TestCase):
         self.assertEqual(res.status_code, 201, res.content)
         created = EmailApplication.objects.get(id=res.data["id"])
         self.assertIn("react", created.prediction_reason)
+
+
+class LanguageRoutingTests(TestCase):
+    def test_detect_turkish(self):
+        from .language import detect_language
+
+        text = "Merhaba, React ile frontend geliştirdim. Kullanıcı deneyimi ve arayüz üzerine çalıştım, üç yıl deneyimim var."
+        self.assertEqual(detect_language(text), "tr")
+
+    def test_detect_english(self):
+        from .language import detect_language
+
+        text = "Senior backend developer with Django and PostgreSQL experience. Built REST APIs for three years."
+        self.assertEqual(detect_language(text), "en")
+
+    def test_turkish_routes_to_trained_adapter(self):
+        import os
+        from unittest.mock import patch
+
+        from .classifier import adapter_name_for
+
+        with patch.dict(os.environ, {"CLASSIFIER_ADAPTER": ""}, clear=False):
+            os.environ.pop("CLASSIFIER_ADAPTER", None)
+            name = adapter_name_for(
+                "React ile frontend geliştirdim, kullanıcı arayüzü üzerine çalıştım."
+            )
+        # Artifact repoda mevcut: TR -> Adapter-3 (TF-IDF); yoksa Adapter-1
+        self.assertTrue(name.startswith(("Adapter-3", "Adapter-1")), name)
 
 
 class ExtractionTests(TestCase):

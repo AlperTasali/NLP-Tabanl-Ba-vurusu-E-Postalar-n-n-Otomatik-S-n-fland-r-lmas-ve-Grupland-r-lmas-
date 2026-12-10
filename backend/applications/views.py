@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 
 from mailbox.imap_service import clean_text
 
-from .classifier import MODEL_INFO, classify
+from .classifier import MODEL_INFO, adapter_name_for, classify
 from .extraction import extract_structured
 from .models import (
     ApplicationAttachment,
@@ -208,7 +208,7 @@ class EmailApplicationListCreateView(generics.ListCreateAPIView):
             source_label="manual",
             received_detail={"channel": "api"},
             classified_detail={
-                "adapter": "Adapter-1 (kural tabanlı)",
+                "adapter": adapter_name_for(f"{subject}\n{clean or body_text}"),
                 "category": category or "Sınıflandırılmamış",
                 "confidence": confidence if category else 0,
                 "reasons": reasons,
@@ -467,7 +467,7 @@ class TestEmailView(APIView):
             source_label="test",
             received_detail={"channel": "test-email"},
             classified_detail={
-                "adapter": "Adapter-1 (kural tabanlı)",
+                "adapter": adapter_name_for(f"{subject}\n{clean or body_text}"),
                 "category": category or "Sınıflandırılmamış",
                 "confidence": confidence if category else 0,
                 "reasons": reasons,
@@ -586,7 +586,9 @@ class MlInfoView(APIView):
             "hf": "Adapter-2",
             "trained": "Adapter-3",
             "finetuned": "Adapter-4",
+            "auto": "Otomatik (EN→Adapter-4, TR→Adapter-3)",
         }[active]
+        card_key = active if active in ("rules", "hf", "trained", "finetuned") else "trained"
         model_cards = {
             "rules": MODEL_INFO,
             "trained": {
@@ -663,12 +665,17 @@ class MlInfoView(APIView):
 
         finetuned_metrics = metrics.get("adapter4_finetuned")
         if finetuned_metrics:
+            from .classifier import _finetuned_available
+
+            finetuned_routing = active == "finetuned" or (
+                active == "auto" and _finetuned_available()
+            )
             adapters_payload.append(
                 {
                     "name": "Adapter-4",
                     "type": "Fine-tune DistilBERT (çok dilli)",
-                    "status": "production"
-                    if active == "finetuned"
+                    "status": "production-en"
+                    if finetuned_routing
                     else "evaluated-not-in-production",
                     "macro_f1": finetuned_metrics.get("macro_f1"),
                     "accuracy": finetuned_metrics.get("accuracy"),
@@ -765,7 +772,7 @@ class MlInfoView(APIView):
             {
                 "active_adapter": active_name,
                 "active_adapter_key": active,
-                "model": model_cards[active],
+                "model": model_cards[card_key],
                 "adapters": adapters_payload,
                 "system": system_info,
                 "dataset": {
