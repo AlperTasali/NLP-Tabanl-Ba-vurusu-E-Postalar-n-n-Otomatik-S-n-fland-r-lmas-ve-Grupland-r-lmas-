@@ -10,17 +10,23 @@ setSessionExpiredHandler(() => {
 });
 
 export async function initSession() {
-  const token = await storageGet(TOKEN_KEYS.access);
-  if (!token) {
-    session.set({ user: null, ready: true });
-    return;
-  }
   try {
-    const user = await api.auth.me();
+    const token = await storageGet(TOKEN_KEYS.access);
+    if (!token) return;
+    const user = await Promise.race([
+      api.auth.me(),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('session restore timeout')), 8000),
+      ),
+    ]);
     session.set({ user, ready: true });
   } catch {
-    await clearTokens();
-    session.set({ user: null, ready: true });
+    try {
+      await clearTokens();
+    } catch {}
+  } finally {
+    // ready bayragi her durumda acilir: depolama/ag takilsa bile acilis ekrani kalmaz.
+    session.update((s) => ({ ...s, ready: true }));
   }
 }
 

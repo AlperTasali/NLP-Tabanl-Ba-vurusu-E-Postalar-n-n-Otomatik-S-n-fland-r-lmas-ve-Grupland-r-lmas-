@@ -32,15 +32,24 @@ export function setSessionExpiredHandler(handler) {
 async function refreshAccessToken() {
   const refresh = await storageGet(TOKEN_KEYS.refresh);
   if (!refresh) return false;
-  const res = await fetch(`${API_BASE}/auth/refresh/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refresh }),
-  });
-  if (!res.ok) return false;
-  const data = await res.json();
-  await storageSet(TOKEN_KEYS.access, data.access);
-  return true;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const res = await fetch(`${API_BASE}/auth/refresh/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh }),
+      signal: controller.signal,
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    await storageSet(TOKEN_KEYS.access, data.access);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function request(path, { method = 'GET', body, auth = true, retry = true } = {}) {
@@ -52,14 +61,19 @@ async function request(path, { method = 'GET', body, auth = true, retry = true }
   }
 
   let res;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
   try {
     res = await fetch(`${API_BASE}${path}`, {
       method,
       headers,
       body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
+      signal: controller.signal,
     });
   } catch {
     throw new ApiError(0, 'Sunucuya ulaşılamadı. Backend çalışıyor mu kontrol edin.');
+  } finally {
+    clearTimeout(timer);
   }
 
   if (res.status === 401 && auth && retry) {
