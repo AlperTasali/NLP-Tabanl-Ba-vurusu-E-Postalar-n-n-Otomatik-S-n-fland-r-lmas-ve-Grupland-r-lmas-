@@ -535,10 +535,92 @@ def save_email(
         return False
 
 
+# ---------------------------------------------------------------- Başvuru filtresi
+# Hızlı ve geniş bir ön eleme: iş başvurusu kaçmasın diye anahtar kelimeler
+# bilerek geniş tutulur; arada çöp mailin Kanban'a düşmesi kabul edilir.
+JOB_KEYWORDS = (
+    "cv",
+    "özgeçmiş",
+    "ozgecmis",
+    "resume",
+    "başvuru",
+    "basvuru",
+    "application",
+    "apply",
+    "pozisyon",
+    "position",
+    "aday",
+    "candidate",
+    "kariyer",
+    "career",
+    "iş ilanı",
+    "işe alım",
+    "mülakat",
+    "staj",
+    "internship",
+    "linkedin",
+    "kariyer.net",
+    "secretcv",
+    "yenibiris",
+    "indeed",
+    "glassdoor",
+    "eleman.net",
+)
+
+_DOCUMENT_CONTENT_TYPES = {
+    "application/pdf",
+    "text/plain",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.oasis.opendocument.text",
+    "application/rtf",
+}
+
+_DOCUMENT_EXTENSIONS = (".pdf", ".txt", ".doc", ".docx", ".odt", ".rtf")
+
+
+def _filter_normalize(text: str) -> str:
+    return (text or "").replace("İ", "i").replace("I", "ı").lower()
+
+
+def _looks_like_job_application(parsed: ParsedEmail) -> bool:
+    """Kaba ön eleme: konu+gönderen+gövde başlangıcı+ek adları taranır.
+
+    Anahtar kelime eşleşmesi veya belge eki (PDF/TXT/DOC…) varsa mail
+    başvuru sayılır. Niyet bilerek geniş: yanlış pozitif (çöp mail)
+    kabul, yanlış negatif (kaçan başvuru) kabul edilmez.
+    """
+    haystack = _filter_normalize(
+        " ".join(
+            [
+                parsed.subject or "",
+                parsed.sender_name or "",
+                parsed.sender_email or "",
+                (parsed.clean_text or parsed.body_text or "")[:4000],
+            ]
+        )
+    )
+    if any(keyword in haystack for keyword in JOB_KEYWORDS):
+        return True
+    for item in parsed.attachments or []:
+        filename = _filter_normalize(item.get("filename", ""))
+        if item.get("content_type") in _DOCUMENT_CONTENT_TYPES or filename.endswith(
+            _DOCUMENT_EXTENSIONS
+        ):
+            return True
+    return False
+
+
 # ---------------------------------------------------------------- Ana akış
 def fetch_new_emails(company: Company, config: ImapConfig, limit: int = 100) -> dict:
-    """Daha önce işlenmemiş (UID'si DB'deki en büyük UID'den büyük) e-postaları çeker."""
-    summary = {"fetched": 0, "saved": 0, "duplicates": 0, "failed": 0}
+    """En yeni ``limit`` işlenmemiş e-postayı çeker; başvuru filtresi uygular.
+
+    Sıra bilerek yeniden eskiye: kalabalık kutuda yeni başvuru pencereye
+    girer, eski yığınla uğraşılmaz. İmleç, kaydedilen en büyük UID'dir;
+    filtrelenenler sayaca yazılır, Kanban'a girmez. Özet:
+    ``{fetched, saved, filtered, duplicates, failed}``.
+    """
+    summary = {"fetched": 0, "saved": 0, "filtered": 0, "duplicates": 0, "failed": 0}
     conn = None
     try:
         conn = connect(config)
@@ -556,7 +638,9 @@ def fetch_new_emails(company: Company, config: ImapConfig, limit: int = 100) -> 
         typ, data = conn.uid("SEARCH", None, f"UID {start}:*")
         if typ != "OK":
             raise ImapServiceError("UID araması başarısız.")
-        uids = sorted(int(u) for u in data[0].split() if int(u) >= start)[:limit]
+        uids = sorted(
+            (int(u) for u in data[0].split() if int(u) >= start), reverse=True
+        )[:limit]
 
         for uid in uids:
             try:
@@ -572,6 +656,9 @@ def fetch_new_emails(company: Company, config: ImapConfig, limit: int = 100) -> 
                     continue
                 summary["fetched"] += 1
                 parsed = parse_email(uid, raw)
+                if not _looks_like_job_application(parsed):
+                    summary["filtered"] += 1
+                    continue
                 if save_email(company, config, uid_validity, parsed):
                     summary["saved"] += 1
                 else:

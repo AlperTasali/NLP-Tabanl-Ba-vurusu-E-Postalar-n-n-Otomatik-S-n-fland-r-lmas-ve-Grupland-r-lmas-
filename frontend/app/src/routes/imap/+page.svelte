@@ -106,7 +106,7 @@
     const data = await run('sync', () => api.imap.sync());
     if (!data) return;
     lastSyncAt = data.last_sync_at;
-    syncSummary = `fetched=${data.fetched ?? 0} saved=${data.saved ?? 0} duplicates=${data.duplicates ?? 0} failed=${data.failed ?? 0}`;
+    syncSummary = `fetched=${data.fetched ?? 0} saved=${data.saved ?? 0} filtered=${data.filtered ?? 0} duplicates=${data.duplicates ?? 0} failed=${data.failed ?? 0}`;
     success = 'Senkron tamamlandı.';
   }
 </script>

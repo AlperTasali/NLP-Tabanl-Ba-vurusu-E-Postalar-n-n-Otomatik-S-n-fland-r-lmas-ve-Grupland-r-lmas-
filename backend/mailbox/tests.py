@@ -8,7 +8,13 @@ from accounts.models import Role
 from companies.models import Company
 
 from . import crypto
-from .imap_service import ImapAuthenticationError, clean_text, parse_email
+from .imap_service import (
+    ImapAuthenticationError,
+    ParsedEmail,
+    _looks_like_job_application,
+    clean_text,
+    parse_email,
+)
 from .models import ImapCompanyConfig
 
 User = get_user_model()
@@ -94,6 +100,61 @@ def _make_pdf(lines):
         f"startxref\n{xref_start}\n%%EOF\n"
     ).encode()
     return bytes(out)
+
+
+class JobApplicationFilterTests(TestCase):
+    def _parsed(self, subject="", body="", sender_email="a@ornek.com", attachments=None):
+        return ParsedEmail(
+            uid=1,
+            message_id="<f@ornek.com>",
+            sender_name="Ali Veli",
+            sender_email=sender_email,
+            subject=subject,
+            sent_at=None,
+            body_text=body,
+            body_html="",
+            clean_text=body,
+            attachments=attachments or [],
+        )
+
+    def test_subject_keyword_matches(self):
+        parsed = self._parsed(subject="Backend Developer İş Başvurusu")
+        self.assertTrue(_looks_like_job_application(parsed))
+
+    def test_body_keyword_matches_turkish(self):
+        parsed = self._parsed(
+            subject="Merhaba", body="Pozisyonunuza başvurmak istiyorum, CV ektedir."
+        )
+        self.assertTrue(_looks_like_job_application(parsed))
+
+    def test_english_resume_matches(self):
+        parsed = self._parsed(subject="My resume", body="I am applying for the role.")
+        self.assertTrue(_looks_like_job_application(parsed))
+
+    def test_pdf_attachment_catchall(self):
+        parsed = self._parsed(
+            subject="Merhaba",
+            body="Ek dosyamı incelemenizi rica ederim.",
+            attachments=[
+                {"filename": "cv.pdf", "content_type": "application/pdf", "data": b"%PDF"}
+            ],
+        )
+        self.assertTrue(_looks_like_job_application(parsed))
+
+    def test_job_board_sender_matches(self):
+        parsed = self._parsed(
+            subject="Yeni aday bildirimi",
+            body="Profilinizle eslesen yeni adaylar var.",
+            sender_email="bildirim@kariyer.net",
+        )
+        self.assertTrue(_looks_like_job_application(parsed))
+
+    def test_junk_mail_filtered_out(self):
+        parsed = self._parsed(
+            subject="Haftalik ekip raporu",
+            body="Toplanti notlari ve bu haftanin gorev listesi ektedir.",
+        )
+        self.assertFalse(_looks_like_job_application(parsed))
 
 
 def _make_pdf_with_image():
