@@ -39,7 +39,7 @@ def main():
     rows = []
     details = []
     for expected, text in SAMPLES:
-        predicted, confidence = classify_hf(text)
+        predicted, confidence, _reasons = classify_hf(text)
         rows.append((expected, predicted))
         details.append((expected, predicted, confidence, text[:60]))
 

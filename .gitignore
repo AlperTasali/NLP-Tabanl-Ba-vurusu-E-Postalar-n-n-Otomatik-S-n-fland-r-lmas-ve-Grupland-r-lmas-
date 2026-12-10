@@ -218,3 +218,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# CV ekleri (yerel medya depolama)
+backend/media/*
+!backend/media/.gitkeep

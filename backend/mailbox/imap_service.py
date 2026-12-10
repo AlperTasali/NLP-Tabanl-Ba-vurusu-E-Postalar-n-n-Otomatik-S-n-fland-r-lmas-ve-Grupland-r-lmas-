@@ -2,6 +2,7 @@
 import hashlib
 import imaplib
 import logging
+import os
 import re
 import socket
 import ssl
@@ -14,11 +15,17 @@ from html import unescape
 from html.parser import HTMLParser
 from typing import Optional
 
+from django.core.files.base import ContentFile
 from django.db import DatabaseError, IntegrityError, transaction
 from django.db.models import Max
 
 from applications.classifier import classify
-from applications.models import EmailApplication, PredictionHistory
+from applications.extraction import extract_structured
+from applications.models import (
+    ApplicationAttachment,
+    EmailApplication,
+    PredictionHistory,
+)
 from companies.models import Company
 
 logger = logging.getLogger(__name__)
@@ -61,6 +68,12 @@ class ParsedEmail:
     body_html: str
     clean_text: str
     attachment_text: str = ""
+    # [{filename, content_type, data}] — orijinal dosya baytları saklanır (G3)
+    attachments: list = None
+
+    def __post_init__(self):
+        if self.attachments is None:
+            self.attachments = []
 
 
 # ---------------------------------------------------------------- Bağlantı
@@ -236,12 +249,18 @@ def _extract_pdf_text(data: bytes) -> str:
         return ""
 
 
-def _extract_attachments(msg) -> str:
-    """PDF ve düz metin eklerinden metin çıkarır (örn. CV'ler).
+MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
 
-    Toplam uzunluk 20000 karakterle sınırlanır.
+
+def _extract_attachments(msg):
+    """PDF ve düz metin eklerinden metin + orijinal baytları çıkarır.
+
+    Döner: (birleşik_metin, attachment_listesi)
+    - metin toplamı 20000 karakterle sınırlanır
+    - 5 MB üstü ekler saklanmaz (yalnızca metin çıkarımı atlanır)
     """
     sections = []
+    items = []
     total = 0
     for part in msg.walk():
         if part.is_multipart():
@@ -251,6 +270,12 @@ def _extract_attachments(msg) -> str:
             continue
         content_type = part.get_content_type()
         payload = part.get_payload(decode=True) or b""
+        if len(payload) > MAX_ATTACHMENT_BYTES:
+            logger.warning("Ek cok buyuk, atlandi: %s (%s bayt)", filename, len(payload))
+            continue
+        items.append(
+            {"filename": filename, "content_type": content_type, "data": payload}
+        )
         text = ""
         if content_type == "application/pdf":
             text = _extract_pdf_text(payload)
@@ -263,7 +288,7 @@ def _extract_attachments(msg) -> str:
             if total >= 20000:
                 break
     joined = "\n\n".join(sections)
-    return joined[:20000]
+    return joined[:20000], items
 
 
 def _parse_date(value) -> Optional[datetime]:
@@ -298,6 +323,7 @@ def parse_email(uid: int, raw_message: bytes) -> ParsedEmail:
     # Düz metin varsa onu tercih et, yoksa HTML'den metin üret
     cleaned = clean_text(text) or clean_text(html)
 
+    attachment_text, attachments = _extract_attachments(msg)
     return ParsedEmail(
         uid=uid,
         message_id=_normalize_message_id(raw_message, msg.get("Message-ID")),
@@ -308,7 +334,8 @@ def parse_email(uid: int, raw_message: bytes) -> ParsedEmail:
         body_text=text,
         body_html=html,
         clean_text=cleaned,
-        attachment_text=_extract_attachments(msg),
+        attachment_text=attachment_text,
+        attachments=attachments,
     )
 
 
@@ -317,9 +344,10 @@ def save_email(
     company: Company, config: ImapConfig, uid_validity: int, parsed: ParsedEmail
 ) -> bool:
     """E-postayı sınıflandırıp kaydeder. Yinelenen kayıtta False döner, hata fırlatmaz."""
-    category, confidence = classify(
+    classification_text = (
         f"{parsed.subject}\n{parsed.clean_text or parsed.body_text}\n{parsed.attachment_text}"
     )
+    category, confidence, reasons = classify(classification_text)
     try:
         with transaction.atomic():  # IntegrityError sonrası bağlantı bozulmasın
             application = EmailApplication.objects.create(
@@ -338,7 +366,20 @@ def save_email(
                 attachment_text=parsed.attachment_text,
                 predicted_category=category,
                 confidence_score=confidence if category else None,
+                prediction_reason=reasons,
+                extracted_data=extract_structured(classification_text),
+                attachment_count=len(parsed.attachments or []),
             )
+            for item in parsed.attachments or []:
+                safe_name = os.path.basename(item["filename"])[:255] or "ek"
+                attachment = ApplicationAttachment(
+                    application=application,
+                    filename=safe_name,
+                    content_type=item["content_type"],
+                    size=len(item["data"]),
+                )
+                attachment.file.save(safe_name, ContentFile(item["data"]), save=False)
+                attachment.save()
             PredictionHistory.objects.create(
                 application=application,
                 kind=PredictionHistory.Kind.AUTO,

@@ -85,6 +85,15 @@ class ProfileSerializer(serializers.ModelSerializer):
         read_only_fields = ('id', 'email', 'company', 'role', 'date_joined', 'last_login')
 
 
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True, min_length=8)
+
+    def validate_new_password(self, value):
+        validate_password(value)
+        return value
+
+
 class CompanyTokenObtainPairSerializer(TokenObtainPairSerializer):
     """Login: access/refresh + şirket/rol claim'leri."""
 

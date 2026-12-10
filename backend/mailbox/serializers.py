@@ -29,7 +29,8 @@ class EmailApplicationDetailSerializer(serializers.ModelSerializer):
         fields = [
             "id", "message_id", "sender_name", "sender_email", "subject",
             "sent_at", "status", "predicted_category", "manual_category",
-            "confidence_score", "clean_text", "body_text", "body_html",
+            "confidence_score", "prediction_reason", "extracted_data",
+            "clean_text", "body_text", "body_html",
             "attachment_text",
             "created_at",
         ]

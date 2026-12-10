@@ -1,7 +1,7 @@
 """Adapter-2: Hugging Face zero-shot sınıflandırma (opsiyonel bağımlılık).
 
 Interface, Adapter-1 (backend/applications/classifier.py) ile aynıdır:
-``classify(text) -> (kategori, guven_skori)``
+``classify(text) -> (kategori, guven_skori, gerekce)``
 
 Model varsayılanı: MoritzLaurer/mDeBERTa-v3-base-mnli-xnli
 (çok dilli; Türkçe destekli — model kartı:
@@ -45,7 +45,7 @@ def _get_pipeline():
 def classify_hf(text: str):
     """(kategori, güven) döner; tavan güvenin altındaysa sınıflandırılmamış."""
     if not (text or "").strip():
-        return "", 0.0
+        return "", 0.0, []
 
     classifier = _get_pipeline()
     result = classifier(
@@ -57,5 +57,5 @@ def classify_hf(text: str):
     label = result["labels"][0]
     score = float(result["scores"][0])
     if score < CONFIDENCE_THRESHOLD:
-        return "", round(score, 3)
-    return label, round(min(score, 0.95), 3)
+        return "", round(score, 3), []
+    return label, round(min(score, 0.95), 3), []

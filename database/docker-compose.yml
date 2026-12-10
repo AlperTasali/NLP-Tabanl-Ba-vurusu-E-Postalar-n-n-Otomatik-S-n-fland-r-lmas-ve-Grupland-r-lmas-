@@ -48,6 +48,9 @@ services:
       POSTGRES_PORT: "5432"
     ports:
       - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      # CV ekleri (ApplicationAttachment dosyaları) kalıcı olsun
+      - ../backend/media:/app/media
     depends_on:
       postgres:
         condition: service_healthy

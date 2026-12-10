@@ -242,6 +242,10 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 
+# Kullanıcı yüklemeleri (CV ekleri vb.)
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
 
 # --------------------------------------------------
 # EMAIL

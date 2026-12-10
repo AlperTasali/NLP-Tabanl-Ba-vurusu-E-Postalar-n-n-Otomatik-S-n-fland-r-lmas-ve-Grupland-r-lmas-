@@ -1,8 +1,10 @@
 """Kural tabanlı sınıflandırma adapter'ı (Adapter-1).
 
-Interface: ``classify(text) -> (kategori, guven_skori)``
+Interface: ``classify(text) -> (kategori, guven_skori, gerekce)``
 
-Kategori bulunamazsa ``("", 0.0)`` döner; bu, başvurunun
+``gerekce``: en yüksek skorlu kategoriye eşleşen anahtar kelimeler
+(aciklanabilirlik için; bkz. docs/analiz-ve-plan.md G4).
+Kategori bulunamazsa ``("", 0.0, [])`` döner; bu, başvurunun
 "Sınıflandırılmamış" kuyruğuna düşmesi demektir.
 Adapter-2 (Hugging Face) aynı interface'i korur; ``CLASSIFIER_ADAPTER=hf``
 ortam değişkeniyle seçilir, başarısızsa sessizce bu kural tabanlı
@@ -47,7 +49,7 @@ def _normalize(text: str) -> str:
 
 
 def classify(text: str):
-    """Metni kategoriye sınıflandırır. (kategori, güven) döner.
+    """Metni kategoriye sınıflandırır. (kategori, güven, gerekçe) döner.
 
     ``CLASSIFIER_ADAPTER=hf`` ise HF adapter'ı denenir; herhangi bir
     hata (bağımlılık/model yokluğu dahil) kural tabanlı yola düşürür.
@@ -66,27 +68,26 @@ def _classify_rules(text: str):
     """Kural tabanlı sınıflandırma (Adapter-1).
 
     Güven: en yüksek skorlu kategorinin, eşleşen toplam ağırlıktaki payı.
-    Hiç anahtar kelime eşleşmezse ("", 0.0).
+    Hiç anahtar kelime eşleşmezse ("", 0.0, []).
     """
     normalized = _normalize(text)
     if not normalized.strip():
-        return UNCLASSIFIED, 0.0
+        return UNCLASSIFIED, 0.0, []
 
     scores = {}
+    matched = {}
     for category, keywords in _TOKEN_MAP.items():
-        score = 0
-        for keyword in keywords:
-            if _normalize(keyword) in normalized:
-                score += 1
-        if score:
-            scores[category] = score
+        hits = [kw for kw in keywords if _normalize(kw) in normalized]
+        if hits:
+            scores[category] = len(hits)
+            matched[category] = hits
 
     if not scores:
-        return UNCLASSIFIED, 0.0
+        return UNCLASSIFIED, 0.0, []
 
     total = sum(scores.values())
     best_category = max(scores, key=scores.get)
     confidence = round(scores[best_category] / total, 3) if total else 0.0
     # Tek eşleşmede bile aşırı özgüvenden kaçın: 0.95 tavanı
     confidence = min(confidence, 0.95)
-    return best_category, confidence
+    return best_category, confidence, matched[best_category]

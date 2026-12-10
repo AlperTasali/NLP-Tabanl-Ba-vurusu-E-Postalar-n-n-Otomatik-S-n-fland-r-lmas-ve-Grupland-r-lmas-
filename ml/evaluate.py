@@ -36,7 +36,7 @@ def macro_f1(rows):
 def main():
     rows = []
     for expected, text in SAMPLES:
-        predicted, _confidence = classify(text)
+        predicted, _confidence, _reasons = classify(text)
         rows.append((expected, predicted))
 
     correct = sum(1 for e, p in rows if e == p)

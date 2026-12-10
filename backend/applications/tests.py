@@ -17,39 +17,39 @@ User = get_user_model()
 
 class ClassifierTests(TestCase):
     def test_frontend_keywords(self):
-        category, confidence = classify("React ve TypeScript ile frontend geliştirdim, CSS yazdım.")
+        category, confidence, _reasons = classify("React ve TypeScript ile frontend geliştirdim, CSS yazdım.")
         self.assertEqual(category, "Frontend Developer")
         self.assertGreater(confidence, 0)
 
     def test_backend_keywords(self):
-        category, _ = classify("Django ile backend API geliştirdim, PostgreSQL kullandım.")
+        category, _, _reasons = classify("Django ile backend API geliştirdim, PostgreSQL kullandım.")
         self.assertEqual(category, "Backend Developer")
 
     def test_data_keywords(self):
-        category, _ = classify("Veri bilimci olarak makine öğrenmesi modelleri eğittim.")
+        category, _, _reasons = classify("Veri bilimci olarak makine öğrenmesi modelleri eğittim.")
         self.assertEqual(category, "Data Scientist")
 
     def test_network_keywords(self):
-        category, _ = classify("Network engineer olarak TCP/IP ve firewall yapılandırdım.")
+        category, _, _reasons = classify("Network engineer olarak TCP/IP ve firewall yapılandırdım.")
         self.assertEqual(category, "Network Engineer")
 
     def test_unclassified_when_no_match(self):
-        category, confidence = classify("Merhaba, genel başvurumdur.")
+        category, confidence, _reasons = classify("Merhaba, genel başvurumdur.")
         self.assertEqual(category, "")
         self.assertEqual(confidence, 0.0)
 
     def test_empty_text(self):
-        self.assertEqual(classify(""), ("", 0.0))
+        self.assertEqual(classify(""), ("", 0.0, []))
 
     def test_hf_adapter_falls_back_to_rules_without_transformers(self):
         # Test ortamında transformers kurulu değil; HF yolu sessizce
         # kural tabanlı adapter'a düşmeli (seam davranışı).
         with patch.dict(os.environ, {"CLASSIFIER_ADAPTER": "hf"}):
-            category, _ = classify("React ile frontend geliştirdim, CSS yazdım.")
+            category, _, _reasons = classify("React ile frontend geliştirdim, CSS yazdım.")
         self.assertEqual(category, "Frontend Developer")
 
     def test_turkish_uppercase_normalization(self):
-        category, _ = classify("FRONTEND alanında çalışmak istiyorum, CSS biliyorum.")
+        category, _, _reasons = classify("FRONTEND alanında çalışmak istiyorum, CSS biliyorum.")
         self.assertEqual(category, "Frontend Developer")
 
 
@@ -191,3 +191,135 @@ class ApplicationApiTests(TestCase):
         self.client.force_authenticate(None)
         res = self.client.get("/api/applications/")
         self.assertEqual(res.status_code, 401)
+
+    def test_ordering_param(self):
+        EmailApplication.objects.create(
+            company=self.company_a, subject="Dusuk guven", confidence_score=0.2,
+            message_id="<ord1@local>",
+        )
+        res = self.client.get("/api/applications/?ordering=confidence_score")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["results"][0]["confidence_score"], 0.2)
+
+    def test_history_endpoint(self):
+        self.client.patch(
+            f"/api/applications/{self.app_a.id}/",
+            {"manual_category": "Backend Developer"},
+            format="json",
+        )
+        res = self.client.get(f"/api/applications/{self.app_a.id}/history/")
+        self.assertEqual(res.status_code, 200, res.content)
+        results = res.data["results"] if isinstance(res.data, dict) else res.data
+        kinds = [h["kind"] for h in results]
+        self.assertIn("manual", kinds)
+        self.assertEqual(results[0]["actor_email"], "a@test.com")
+
+    def test_history_other_company_404(self):
+        res = self.client.get(f"/api/applications/{self.app_b.id}/history/")
+        self.assertEqual(res.status_code, 404)
+
+    def test_bulk_update_and_isolation(self):
+        other = EmailApplication.objects.create(
+            company=self.company_a, subject="Toplu 2", message_id="<bulk2@local>"
+        )
+        res = self.client.post(
+            "/api/applications/bulk/",
+            {"ids": [self.app_a.id, other.id, self.app_b.id], "status": "reviewed"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.data["updated"], 2)
+        self.assertEqual(res.data["skipped"], 1)
+        self.app_b.refresh_from_db()
+        self.assertEqual(self.app_b.status, "new")  # baska sirketin kaydi degismedi
+
+    def test_export_requires_admin_role(self):
+        res = self.client.get("/api/applications/export/")
+        self.assertEqual(res.status_code, 403)
+
+    def test_export_admin_csv(self):
+        self.user_a.role = Role.objects.create(code="admin", name="Admin")
+        self.user_a.save()
+        res = self.client.get("/api/applications/export/")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertIn("text/csv", res["Content-Type"])
+        body = res.content.decode("utf-8-sig")
+        self.assertIn("subject", body)
+        self.assertIn("aday@ornek.com", body)
+
+    def test_notes_create_and_list(self):
+        res = self.client.post(
+            f"/api/applications/{self.app_a.id}/notes/",
+            {"text": "Adayla teknik gorusme planlandi."},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201, res.content)
+        res = self.client.get(f"/api/applications/{self.app_a.id}/notes/")
+        results = res.data["results"] if isinstance(res.data, dict) else res.data
+        self.assertEqual(results[0]["text"], "Adayla teknik gorusme planlandi.")
+        self.assertEqual(results[0]["author_email"], "a@test.com")
+
+    def test_delete_application(self):
+        res = self.client.delete(f"/api/applications/{self.app_a.id}/")
+        self.assertEqual(res.status_code, 204)
+        self.assertFalse(EmailApplication.objects.filter(id=self.app_a.id).exists())
+
+    def test_attachment_download_and_isolation(self):
+        from django.core.files.base import ContentFile
+
+        from .models import ApplicationAttachment
+
+        attachment = ApplicationAttachment.objects.create(
+            application=self.app_a,
+            filename="cv.pdf",
+            content_type="application/pdf",
+            size=4,
+        )
+        attachment.file.save("cv.pdf", ContentFile(b"%PDF"), save=True)
+
+        res = self.client.get(
+            f"/api/applications/{self.app_a.id}/attachments/{attachment.id}/download/"
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(b"".join(res.streaming_content), b"%PDF")
+
+        res = self.client.get(
+            f"/api/applications/{self.app_b.id}/attachments/{attachment.id}/download/"
+        )
+        self.assertEqual(res.status_code, 404)
+
+    def test_prediction_reason_stored_on_create(self):
+        res = self.client.post(
+            "/api/applications/",
+            {
+                "sender_name": "Gerekce Aday",
+                "sender_email": "g@ornek.com",
+                "subject": "Basvuru",
+                "body_text": "React ve CSS ile frontend deneyimim var.",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201, res.content)
+        created = EmailApplication.objects.get(id=res.data["id"])
+        self.assertIn("react", created.prediction_reason)
+
+
+class ExtractionTests(TestCase):
+    def test_extract_phone_skills_experience(self):
+        from .extraction import extract_structured
+
+        data = extract_structured(
+            "Bana 0532 111 22 33 numarasindan ulasin. React ve Django deneyimim var. 5 yil deneyim sahibiyim."
+        )
+        self.assertIsNotNone(data["phone"])
+        self.assertIn("react", data["skills"])
+        self.assertIn("django", data["skills"])
+        self.assertEqual(data["experience_years"], 5)
+
+    def test_extract_empty(self):
+        from .extraction import extract_structured
+
+        data = extract_structured("Merhaba.")
+        self.assertIsNone(data["phone"])
+        self.assertEqual(data["skills"], [])
+        self.assertIsNone(data["experience_years"])

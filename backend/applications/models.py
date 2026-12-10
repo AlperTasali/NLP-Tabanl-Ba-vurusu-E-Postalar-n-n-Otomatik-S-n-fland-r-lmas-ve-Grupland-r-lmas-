@@ -60,6 +60,16 @@ class EmailApplication(models.Model):
     confidence_score = models.FloatField(
         "güven skoru", null=True, blank=True,
     )
+    # Açıklanabilirlik: sınıflandırmayı tetikleyen anahtar kelimeler (G4)
+    prediction_reason = models.JSONField(
+        "tahmin gerekçesi", blank=True, default=list
+    )
+    # Yapılandırılmış aday çıkarma v1: telefon/beceriler/deneyim (G7)
+    extracted_data = models.JSONField(
+        "çıkarılan aday alanları", blank=True, default=dict
+    )
+    # Ek sayısı; metin çıkarılamadıysa UI'da uyarı için (G12)
+    attachment_count = models.PositiveIntegerField("ek sayısı", default=0)
 
     # Süreç durumu (İK aşaması)
     status = models.CharField(
@@ -163,3 +173,43 @@ class PredictionHistory(models.Model):
 
     def __str__(self):
         return f"{self.application_id} · {self.kind} · {self.created_at:%Y-%m-%d %H:%M}"
+
+
+class ApplicationAttachment(models.Model):
+    """Başvurunun orijinal eki (örn. CV PDF'i). Yetki: yalnızca sahip şirket."""
+
+    application = models.ForeignKey(
+        EmailApplication, on_delete=models.CASCADE, related_name="attachments"
+    )
+    filename = models.CharField("dosya adı", max_length=255)
+    content_type = models.CharField("içerik tipi", max_length=128, blank=True)
+    size = models.PositiveIntegerField("boyut (bayt)", default=0)
+    file = models.FileField("dosya", upload_to="attachments/%Y/%m/")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.filename
+
+
+class ApplicationNote(models.Model):
+    """Başvuru üzerine kısa ekip notu (G9)."""
+
+    application = models.ForeignKey(
+        EmailApplication, on_delete=models.CASCADE, related_name="notes"
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="application_notes",
+        verbose_name="yazar",
+    )
+    text = models.TextField("not")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Not {self.id} ({self.application_id})"

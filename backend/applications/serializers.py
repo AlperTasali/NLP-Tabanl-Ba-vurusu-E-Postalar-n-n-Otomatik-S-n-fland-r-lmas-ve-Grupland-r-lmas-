@@ -1,6 +1,52 @@
 from rest_framework import serializers
 
-from .models import EmailApplication
+from .models import (
+    ApplicationAttachment,
+    ApplicationNote,
+    EmailApplication,
+    PredictionHistory,
+)
+
+
+class ApplicationAttachmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ApplicationAttachment
+        fields = ["id", "filename", "content_type", "size", "created_at"]
+        read_only_fields = fields
+
+
+class PredictionHistorySerializer(serializers.ModelSerializer):
+    actor_email = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PredictionHistory
+        fields = [
+            "id",
+            "kind",
+            "old_category",
+            "new_category",
+            "old_status",
+            "new_status",
+            "confidence_score",
+            "actor_email",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+    def get_actor_email(self, obj):
+        return obj.actor.email if obj.actor else None
+
+
+class ApplicationNoteSerializer(serializers.ModelSerializer):
+    author_email = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ApplicationNote
+        fields = ["id", "text", "author_email", "created_at"]
+        read_only_fields = ["id", "author_email", "created_at"]
+
+    def get_author_email(self, obj):
+        return obj.author.email if obj.author else None
 
 
 class EmailApplicationSerializer(serializers.ModelSerializer):
@@ -20,8 +66,11 @@ class EmailApplicationSerializer(serializers.ModelSerializer):
             "body_text",
             "preview",
             "predicted_category",
+            "prediction_reason",
             "manual_category",
             "confidence_score",
+            "extracted_data",
+            "attachment_count",
             "status",
             "message_id",
             "created_at",
@@ -31,7 +80,10 @@ class EmailApplicationSerializer(serializers.ModelSerializer):
             "id",
             "company",
             "predicted_category",
+            "prediction_reason",
             "confidence_score",
+            "extracted_data",
+            "attachment_count",
             "message_id",
             "created_at",
             "updated_at",
@@ -69,6 +121,8 @@ class TestEmailSerializer(serializers.Serializer):
 class EmailApplicationDetailSerializer(serializers.ModelSerializer):
     """Detay görünümü. body_html yalnızca burada döner; arayüz ham HTML render etmez."""
 
+    attachments = ApplicationAttachmentSerializer(many=True, read_only=True)
+
     class Meta:
         model = EmailApplication
         fields = [
@@ -83,8 +137,12 @@ class EmailApplicationDetailSerializer(serializers.ModelSerializer):
             "clean_text",
             "attachment_text",
             "predicted_category",
+            "prediction_reason",
             "manual_category",
             "confidence_score",
+            "extracted_data",
+            "attachment_count",
+            "attachments",
             "status",
             "mailbox",
             "message_id",
@@ -92,3 +150,19 @@ class EmailApplicationDetailSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = fields
+
+
+class BulkUpdateSerializer(serializers.Serializer):
+    ids = serializers.ListField(child=serializers.IntegerField(), min_length=1, max_length=500)
+    status = serializers.ChoiceField(
+        choices=[c for c, _ in EmailApplication.Status.choices], required=False
+    )
+    manual_category = serializers.ChoiceField(
+        choices=[*(c for c, _ in EmailApplication.Category.choices), "unclassified", ""],
+        required=False,
+    )
+
+    def validate(self, attrs):
+        if "status" not in attrs and "manual_category" not in attrs:
+            raise serializers.ValidationError("status veya manual_category alanlarından biri zorunludur.")
+        return attrs

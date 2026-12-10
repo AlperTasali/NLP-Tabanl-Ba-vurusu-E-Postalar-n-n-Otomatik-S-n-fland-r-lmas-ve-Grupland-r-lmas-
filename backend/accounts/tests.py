@@ -91,6 +91,30 @@ class AuthFlowTests(APITestCase):
         self.assertEqual(user.company.name, 'Yeni Şirket A.Ş.')
         self.assertEqual(user.role.code, 'user')
 
+    def _register_and_authenticate(self):
+        self.client.post(self.register_url, self.user_payload, format='json')
+        user = User.objects.get(email='ik@test.com')
+        self.client.force_authenticate(user)
+        return user
+
+    def test_change_password(self):
+        user = self._register_and_authenticate()
+        res = self.client.post(
+            '/api/auth/change-password/',
+            {'current_password': 'GucluParola123!', 'new_password': 'YeniGucluParola456!'},
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password('YeniGucluParola456!'))
+
+    def test_change_password_wrong_current(self):
+        self._register_and_authenticate()
+        res = self.client.post(
+            '/api/auth/change-password/',
+            {'current_password': 'yanlis-parola', 'new_password': 'YeniGucluParola456!'},
+        )
+        self.assertEqual(res.status_code, 400)
+
     def test_refresh_returns_new_access(self):
         reg = self.client.post(self.register_url, self.user_payload, format='json')
         res = self.client.post(
