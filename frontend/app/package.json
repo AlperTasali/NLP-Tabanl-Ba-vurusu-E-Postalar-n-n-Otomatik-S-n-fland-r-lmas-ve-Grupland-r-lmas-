@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  },
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
@@ -10,7 +13,20 @@
     "cap:sync": "vite build && cap sync",
     "cap:android": "vite build && cap sync android && cap build android"
   },
-  "imports": {
-    "#lib/*": "./src/lib/*"
+  "dependencies": {
+    "@aparajita/capacitor-secure-storage": "^8.0.1",
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/ios": "^9.1.1",
+    "@capacitor/preferences": "^9.0.2",
+    "@sveltejs/kit": "^3.5.2",
+    "svelte": "^5.60.2",
+    "svelte-dnd-action": "^0.9.81"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1",
+    "@sveltejs/adapter-static": "^4.0.1",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "vite": "^8.4.2"
   }
 }
