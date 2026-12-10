@@ -11,7 +11,7 @@ const colors = {
   success: '#16A34A',
   white: '#FFFFFF',
   disabled: '#A5B4FC',
-    // Kategori renkleri (arka plan, yazı)
+  // Kategori renkleri (arka plan, yazı)
   categoryFrontend: '#DBEAFE',
   categoryFrontendText: '#1D4ED8',
   categoryBackend: '#DCFCE7',

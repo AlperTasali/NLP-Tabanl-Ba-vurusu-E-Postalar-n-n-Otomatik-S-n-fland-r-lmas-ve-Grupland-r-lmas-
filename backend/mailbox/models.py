@@ -1,6 +1,6 @@
 from django.db import models
 
-from accounts.models import Company
+from companies.models import Company
 
 
 class EmailApplication(models.Model):

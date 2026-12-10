@@ -12,7 +12,7 @@ class EmailApplication(models.Model):
     company = models.ForeignKey(
         "companies.Company",
         on_delete=models.CASCADE,
-        related_name="email_applications",
+        related_name="applications",
     )
 
     sender_email = models.EmailField()
