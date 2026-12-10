@@ -1,0 +1,8 @@
+# Adapter-2 (Hugging Face) opsiyonel bağımlılıkları — ana backend
+# requirements'ına dahil değildir; yalnızca değerlendirme ve
+# CLASSIFIER_ADAPTER=hf çalıştırmalarında kurulur.
+#
+# Kurulum (CPU):
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r ml/requirements-ml.txt
+transformers>=4.40

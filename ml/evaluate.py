@@ -5,31 +5,17 @@ Kullanım:
 
 Makine öğrenmesi bağımlılığı yoktur; sınıf bazlı precision/recall/F1
 ve makro-F1'i standart kütüphane ile hesaplar. Adapter-2 (Hugging
-Face) geldiğinde aynı sentetik setle karşılaştırma yapılır.
+Face) ml/evaluate_hf.py ile aynı sentetik sette değerlendirilir.
 """
 
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from applications.classifier import classify  # noqa: E402
-
-SAMPLES = [
-    ("Frontend Developer", "React ve TypeScript ile frontend geliştirdim, CSS ve kullanıcı arayüzü deneyimim var."),
-    ("Frontend Developer", "Vue.js ve JavaScript ile responsive web arayüzleri yazdım."),
-    ("Frontend Developer", "Angular ile SPA geliştirdim, HTML ve modern CSS biliyorum."),
-    ("Backend Developer", "Django ve PostgreSQL ile REST API geliştirdim, microservice mimarisi çalıştım."),
-    ("Backend Developer", "Node.js backend servisleri ve veritabanı tasarımı yaptım."),
-    ("Backend Developer", "FastAPI ile sunucu tarafı API geliştirme deneyimim var."),
-    ("Data Scientist", "Python ile veri bilimi yaptım, pandas ve makine öğrenmesi modelleri eğittim."),
-    ("Data Scientist", "Yapay zeka ve NLP projelerinde istatistiksel analizler gerçekleştirdim."),
-    ("Data Scientist", "Veri bilimci olarak churn tahmini üzerine makine öğrenmesi çalışması yaptım."),
-    ("Network Engineer", "TCP/IP ve routing konularında ağ mühendisi olarak çalıştım, firewall yapılandırdım."),
-    ("Network Engineer", "Switching ve networking altyapısını kuran network ekibinde yer aldım."),
-    ("", "Merhaba, genel başvurumdur. Ekip çalışmasına yatkınım."),
-    ("", "Açık pozisyonlarınız için değerlendirilmek isterim, teşekkürler."),
-]
+from dataset import SAMPLES  # noqa: E402
 
 
 def macro_f1(rows):

@@ -24,6 +24,9 @@ android {
     }
     buildTypes {
         release {
+            // Release imzalama `npx cap build android --keystorepath ...`
+            // flag'leriyle CLI tarafından yapılır (bkz. SIGNING.md).
+            // Keystore/şifreler repoya girmez.
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

@@ -3,7 +3,7 @@
 **Proje:** NLP tabanlı iş başvurusu e-postalarının otomatik sınıflandırılması ve gruplandırılması (SaaS)
 **Tarih:** 10 Aralık 2026 — **Revizyon 2:** Tasarım yönü grafik tasarım tarihi araştırmasıyla kökten yenilendi. Inter ve genel "Material SaaS" yönü kullanıcı isteğiyle reddedildi; yerine Konstrüktivist editoryal dil + İsviçre ızgara disiplini, Art Deco yalnızca vitrin ekranlarında. **Revizyon 3:** Framework kararı değişti — React Native/Expo kaldırıldı, yerine **SvelteKit (Svelte 5) SPA/statik + Capacitor** geldi (Bölüm 5). Backend (Django) aynen kalır.
 **Kapsam:** (1) Mevcut sistem denetimi — PROJECT_PLAN.md/README.md vaatleri vs gerçek kod. (2) Tasarım araştırması — Art Deco, Rus Konstrüktivizmi (Rodchenko, Lissitzky, Klutsis), Bauhaus, İsviçre Tipografisi, De Stijl, Fütürizm, Suprematizm, Memphis, Weingart; fontların Türkçe glif desteği makineyle doğrulandı. (3) Kabul kriterli düzeltme planı.
-**Uygulama durumu (10 Aralık 2026):** B0-B6 ve F0-F5 tamamlandı. Backend: 42/42 test, Docker full-stack health 200, `ml/evaluate.py` Macro-F1 1.000. Frontend: SvelteKit build temiz, Capacitor Android `gradlew assembleDebug` sistem JDK 25 ile başarılı (debug APK 4.7MB; release imzalama için keystore ayrıca tanımlanmalıdır — `cap build` imzalı üretimde keystore ister). Eski RN frontend'leri kaldırıldı.
+**Uygulama durumu (10 Aralık 2026):** B0-B6 ve F0-F5 tamamlandı. Backend: 43/43 test, Docker full-stack health 200, Adapter-1 `ml/evaluate.py` Macro-F1 1.000. Adapter-2 (HF zero-shot) aynı sette değerlendirildi: Macro-F1 0.770 (`ml/ADAPTER2_RAPORU.md`) — üretimde Adapter-1 kalıyor, HF seam'i opsiyonel olarak hazır. Frontend: SvelteKit build temiz; Capacitor imzalı release APK üretildi (`cap build android` keystore flag'leriyle, sistem JDK 25 + Node 24, `apksigner verify` ✓; bkz. `frontend/app/SIGNING.md`). Eski RN frontend'leri kaldırıldı.
 
 **Yöntem notu:** Her olgusal iddia kaynaklıdır; kaynaklar Bölüm 10'dadır. Kaynaksız yorumlar "(öneri)" olarak işaretlenir. Font Türkçe desteği: Google Fonts css2 API subsetleri + indirilen TTF'lerde cmap taraması (12 Türkçe kod noktası) ile doğrulandı. Renk kontrastları WCAG 2.2 formülüyle [15] yerel olarak hesaplandı.
 
@@ -295,7 +295,7 @@ Tasarım dili: her iş bir modül, küçük interface, derin implementation; de�
 - Classifier interface: `siniflandir(metin) -> (kategori, guven)`. Adapter-1 kural tabanlı (frontend classify mantığının backend karşılığı); Adapter-2 Hugging Face (`ml/` klasörü + Macro-F1 raporu).
 - Pipeline: fetch → temizleme → sınıflandırma → unique Message-ID ile kayıt; `connect()`e retry/backoff.
 - `PredictionHistory` modeli (auto/manual, kullanıcı, zaman).
-- **Kabul:** Sahte transport ile uçtan uca test; ikinci senkronda tekrar kayıt olmaz; Adapter-2 için F1 raporu.
+- **Kabul:** Sahte transport ile uçtan uca test; ikinci senkronda tekrar kayıt olmaz; Adapter-2 F1 raporu üretildi (`ml/ADAPTER2_RAPORU.md`, Macro-F1 0.770) — Adapter-1 (1.000) karşısında üretimde Adapter-1 kalır kararı verildi.
 
 ### Faz B4 — Arama/filtre/summary
 - `search` (konu+gönderen), `category`, `status`, tarih aralığı; indeksler `(company, predicted_category)`, `(company, status)`.
@@ -378,7 +378,7 @@ Mevcut RN frontend'i (2063 satır) taşınmaz; yeni uygulama sıfırdan yazılı
 2. **Secure-storage uyumu:** `@aparajita/capacitor-secure-storage` 8.0.1'in Capacitor 9 ile uyumu spike'ta doğrulanır; tutmazsa Preferences + kısa ömürlü token deseni kullanılır [61].
 3. **Türkçe büyük harf:** JS `toUpperCase()` Türkçe'yi bozar; tüm etiketler tr-TR helper'dan geçer. Font seçiminde İ/ı glifleri cmap ile doğrulandı.
 4. **Model birleştirme verisi:** Mevcut DB varsa tek seferlik taşıma komutu gerekir.
-5. **HF modeli:** Boyut/lisans/veri belirsiz; Adapter-1 (kural tabanlı) kesintisiz çalışırken Adapter-2 sonra takılır.
+5. **HF modeli:** Değerlendirildi (mDeBERTa-v3-base-mnli-xnli, Macro-F1 0.770). Üretimde Adapter-1 kalıyor; HF yolu daha büyük gerçek etiketli sette yeniden değerlendirilirse alınır (`ml/ADAPTER2_RAPORU.md`).
 6. **IMAP OAuth:** H9'da "mümkünse" olarak geçiyor; app-password varsayılanı, OAuth kapsam dışı bırakılabilir.
 7. **Kanban sürükleme:** HTML5 DnD dokunmada çalışmaz [58][59]; `svelte-dnd-action` pointer tabanlıdır ve dokunmada `delayTouchStart` ile scroll çakışmasını yönetir [60]. Menü yolu her zaman birincil alternatif olarak kalır.
 8. **Mağaza incelemesi (Apple 4.2):** Repackaged-website eleştirisine karşı gömülü kod + görünür native özellikler (paylaşım/haptics) planlanır [57].

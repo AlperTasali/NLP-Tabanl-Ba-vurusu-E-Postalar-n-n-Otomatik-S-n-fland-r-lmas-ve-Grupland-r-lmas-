@@ -1,3 +1,6 @@
+import os
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -37,6 +40,13 @@ class ClassifierTests(TestCase):
 
     def test_empty_text(self):
         self.assertEqual(classify(""), ("", 0.0))
+
+    def test_hf_adapter_falls_back_to_rules_without_transformers(self):
+        # Test ortamında transformers kurulu değil; HF yolu sessizce
+        # kural tabanlı adapter'a düşmeli (seam davranışı).
+        with patch.dict(os.environ, {"CLASSIFIER_ADAPTER": "hf"}):
+            category, _ = classify("React ile frontend geliştirdim, CSS yazdım.")
+        self.assertEqual(category, "Frontend Developer")
 
     def test_turkish_uppercase_normalization(self):
         category, _ = classify("FRONTEND alanında çalışmak istiyorum, CSS biliyorum.")

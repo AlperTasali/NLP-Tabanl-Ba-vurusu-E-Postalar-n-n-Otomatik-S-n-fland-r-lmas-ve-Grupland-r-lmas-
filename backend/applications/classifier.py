@@ -4,9 +4,12 @@ Interface: ``classify(text) -> (kategori, guven_skori)``
 
 Kategori bulunamazsa ``("", 0.0)`` döner; bu, başvurunun
 "Sınıflandırılmamış" kuyruğuna düşmesi demektir.
-Adapter-2 (Hugging Face) aynı interface'i koruyarak bu modülün
-yerine geçecek şekilde tasarlanmıştır (bkz. ml/README.md).
+Adapter-2 (Hugging Face) aynı interface'i korur; ``CLASSIFIER_ADAPTER=hf``
+ortam değişkeniyle seçilir, başarısızsa sessizce bu kural tabanlı
+adapter'a düşülür (bkz. ml/README.md, ml/ADAPTER2_RAPORU.md).
 """
+
+import os
 
 _TOKEN_MAP = {
     "Frontend Developer": [
@@ -45,6 +48,22 @@ def _normalize(text: str) -> str:
 
 def classify(text: str):
     """Metni kategoriye sınıflandırır. (kategori, güven) döner.
+
+    ``CLASSIFIER_ADAPTER=hf`` ise HF adapter'ı denenir; herhangi bir
+    hata (bağımlılık/model yokluğu dahil) kural tabanlı yola düşürür.
+    """
+    if os.environ.get("CLASSIFIER_ADAPTER", "").lower() == "hf":
+        try:
+            from .classifier_hf import classify_hf
+
+            return classify_hf(text)
+        except Exception:
+            pass
+    return _classify_rules(text)
+
+
+def _classify_rules(text: str):
+    """Kural tabanlı sınıflandırma (Adapter-1).
 
     Güven: en yüksek skorlu kategorinin, eşleşen toplam ağırlıktaki payı.
     Hiç anahtar kelime eşleşmezse ("", 0.0).

@@ -16,14 +16,25 @@ Değerlendirme (sentetik etiketli set, sınıf bazlı precision/recall/F1 ve mak
 python3 ml/evaluate.py
 ```
 
-## Adapter-2 planı (Hugging Face)
+## Adapter-2 (Hugging Face) — değerlendirildi, üretimde Adapter-1 kalıyor
 
-1. Eşleştirilmiş bir model seç (örn. Türkçe çok dilli bir sınıflandırma modeli),
-   model kartı + lisansını burada belgeleyin.
-2. `backend/applications/classifier.py` içindeki `classify` gövdesini
-   model çıkarımıyla değiştirin; interface (imza + dönüş biçimi) aynı kalır,
-   çağıran kod (imap_service.save_email, test-email ucu) etkilenmez.
-3. Aynı sentetik setle `ml/evaluate.py` çıktısını karşılaştırın; Macro-F1
-   Adapter-1'i geçerse üretimde Adapter-2 kullanılır.
-4. `transformers` gibi ağır bağımlılıklar requirements'a ayrıca eklenir ve
-   model dosyaları repo'ya değil model indirme adımına bağlanır.
+Adapter-2, aynı interface ile (`backend/applications/classifier_hf.py`,
+`CLASSIFIER_ADAPTER=hf` ile seçilir; hata anında Adapter-1'e düşer)
+uygulandı ve aynı sentetik sette değerlendirildi
+(`ml/evaluate_hf.py` → `ml/ADAPTER2_RAPORU.md`):
+
+- Model: `MoritzLaurer/mDeBERTa-v3-base-mnli-xnli` (zero-shot, CPU)
+- Sonuç: Doğruluk 10/13 = 0.77, **Makro-F1 0.770** (Frontend F1 0.50)
+- Adapter-1 (kural tabanlı): **Makro-F1 1.000** (aynı set)
+
+**Karar:** Üretim adapter'ı Adapter-1 olarak kalıyor. HF yolu opsiyonel
+bağımlılıklarla (`ml/requirements-ml.txt`) hazır; daha büyük ve gerçek
+etiketli bir doğrulama setinde Adapter-1'i geçerse prod'a alınır.
+
+Yeniden koşmak için:
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r ml/requirements-ml.txt
+python ml/evaluate_hf.py
+```

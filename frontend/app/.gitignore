@@ -5,4 +5,6 @@ android/app/build
 android/.gradle
 android/.idea
 *.jks
+*.keystore
+keystore.properties
 .DS_Store
