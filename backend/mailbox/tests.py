@@ -141,13 +141,31 @@ class JobApplicationFilterTests(TestCase):
         )
         self.assertTrue(_looks_like_job_application(parsed))
 
-    def test_job_board_sender_matches(self):
+    def test_job_board_notification_filtered(self):
+        # v2: is platformu bildirimleri dogrudan basvuru degildir
         parsed = self._parsed(
             subject="Yeni aday bildirimi",
             body="Profilinizle eslesen yeni adaylar var.",
             sender_email="bildirim@kariyer.net",
         )
-        self.assertTrue(_looks_like_job_application(parsed))
+        self.assertFalse(_looks_like_job_application(parsed))
+
+    def test_newsletter_application_subject_filtered(self):
+        # Konuda "basvuru" gecse de bulten gondereni elenir (etkinlik duyurusu)
+        parsed = self._parsed(
+            subject="Brandstorm Başvuruları Devam Ediyor! Hemen Başvur",
+            body="Programımıza başvurular başladı, fırsatları yakala.",
+            sender_email="newsletter@youthall.com",
+        )
+        self.assertFalse(_looks_like_job_application(parsed))
+
+    def test_noreply_promo_filtered(self):
+        parsed = self._parsed(
+            subject="Mektubunuz var.",
+            body="Bu hafta en iyi pozisyonları keşfet, hemen izlemeye başla.",
+            sender_email="no-reply@info.hbomax.com",
+        )
+        self.assertFalse(_looks_like_job_application(parsed))
 
     def test_junk_mail_filtered_out(self):
         parsed = self._parsed(

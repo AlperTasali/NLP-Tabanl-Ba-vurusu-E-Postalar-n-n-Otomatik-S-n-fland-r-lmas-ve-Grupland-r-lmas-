@@ -535,36 +535,52 @@ def save_email(
         return False
 
 
-# ---------------------------------------------------------------- Başvuru filtresi
-# Hızlı ve geniş bir ön eleme: iş başvurusu kaçmasın diye anahtar kelimeler
-# bilerek geniş tutulur; arada çöp mailin Kanban'a düşmesi kabul edilir.
-JOB_KEYWORDS = (
-    "cv",
+# ---------------------------------------------------------------- Başvuru filtresi (v2)
+# Kural (herhangi biri yeterli):  a) belge eki (PDF/TXT/DOC…)  b) konuda güçlü
+# başvuru ifadesi  c) gövdenin ilk 800 karakterinde başvuru niyeti.
+# Buna karşılık bülten/bildirim gönderenleri (no-reply, newsletter,
+# notifications…) kural b/c'yi geçemez; belge eki varsa her zaman geçer.
+# Gerekçe: v1 gövde genelinde geniş kelime taraması yaptığı için pazarlama
+# maillerinin alt bilgi metinlerindeki "career/position/application"
+# kelimeleri yanlış pozitif üretiyordu (canlı kutuda 30/30 çöp geçti).
+SUBJECT_KEYWORDS = (
+    "başvuru",
+    "basvuru",
     "özgeçmiş",
     "ozgecmis",
     "resume",
-    "başvuru",
-    "basvuru",
     "application",
-    "apply",
-    "pozisyon",
-    "position",
-    "aday",
-    "candidate",
-    "kariyer",
-    "career",
-    "iş ilanı",
-    "işe alım",
-    "mülakat",
-    "staj",
-    "internship",
-    "linkedin",
-    "kariyer.net",
-    "secretcv",
-    "yenibiris",
-    "indeed",
-    "glassdoor",
-    "eleman.net",
+    "applied",
+    "cv",
+)
+
+BODY_INTENT_PHRASES = (
+    "başvur",
+    "özgeçmiş",
+    "ozgecmis",
+    "cv'm",
+    "ekteki cv",
+    "pozisyonuna",
+    "pozisyonu için",
+    "adayım",
+    "i am applying",
+    "i'm applying",
+    "applying for",
+    "apply for the",
+    "my resume",
+    "application for",
+)
+
+# Bülten/bildirim gönderen kalıpları (kullanıcı adı + alan adı birlikte)
+SENDER_DENY_SUBSTRINGS = (
+    "no-reply",
+    "noreply",
+    "donotreply",
+    "do-not-reply",
+    "newsletter",
+    "notification",
+    "mailer-daemon",
+    "postmaster",
 )
 
 _DOCUMENT_CONTENT_TYPES = {
@@ -583,25 +599,7 @@ def _filter_normalize(text: str) -> str:
     return (text or "").replace("İ", "i").replace("I", "ı").lower()
 
 
-def _looks_like_job_application(parsed: ParsedEmail) -> bool:
-    """Kaba ön eleme: konu+gönderen+gövde başlangıcı+ek adları taranır.
-
-    Anahtar kelime eşleşmesi veya belge eki (PDF/TXT/DOC…) varsa mail
-    başvuru sayılır. Niyet bilerek geniş: yanlış pozitif (çöp mail)
-    kabul, yanlış negatif (kaçan başvuru) kabul edilmez.
-    """
-    haystack = _filter_normalize(
-        " ".join(
-            [
-                parsed.subject or "",
-                parsed.sender_name or "",
-                parsed.sender_email or "",
-                (parsed.clean_text or parsed.body_text or "")[:4000],
-            ]
-        )
-    )
-    if any(keyword in haystack for keyword in JOB_KEYWORDS):
-        return True
+def _has_document_attachment(parsed: ParsedEmail) -> bool:
     for item in parsed.attachments or []:
         filename = _filter_normalize(item.get("filename", ""))
         if item.get("content_type") in _DOCUMENT_CONTENT_TYPES or filename.endswith(
@@ -609,6 +607,24 @@ def _looks_like_job_application(parsed: ParsedEmail) -> bool:
         ):
             return True
     return False
+
+
+def _looks_like_job_application(parsed: ParsedEmail) -> bool:
+    """Hızlı ön eleme; bkz. bölüm başlığı. Yanlış pozitif kabul,
+    yanlış negatif (kaçan gerçek başvuru) kabul edilmez."""
+    if _has_document_attachment(parsed):
+        return True
+
+    sender = _filter_normalize(parsed.sender_email)
+    if any(pattern in sender for pattern in SENDER_DENY_SUBSTRINGS):
+        return False
+
+    subject = _filter_normalize(parsed.subject)
+    if any(keyword in subject for keyword in SUBJECT_KEYWORDS):
+        return True
+
+    body_head = _filter_normalize((parsed.clean_text or parsed.body_text or "")[:800])
+    return any(phrase in body_head for phrase in BODY_INTENT_PHRASES)
 
 
 # ---------------------------------------------------------------- Ana akış
