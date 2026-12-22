@@ -16,6 +16,19 @@ Değerlendirme (sentetik etiketli set, sınıf bazlı precision/recall/F1 ve mak
 python3 ml/evaluate.py
 ```
 
+## Adapter-5 (Öğrenci Gelen Kutusu) — üniversite profili
+
+- 6 kategori: Sınav & Notlar, Ödev & Proje, Staj & Kariyer, Kulüp & Etkinlik,
+  İdari Duyuru, Bülten & Gürültü (`backend/applications/taxonomy.py`).
+- Eğitim: 432 sentetik Türkçe üniversite maili (kategori başına 72),
+  TF-IDF (word 1-2 + char_wb 3-5) + LogisticRegression, %80/20 stratifiye.
+- Değerlendirme: rastgele bölmede Macro-F1 1.000 (iyimser), **eğitime girmeyen
+  18 elle yazılmış altın sette Macro-F1 0.943**.
+- Artifact: `backend/ml_artifacts/student_inbox.joblib` (~734 KB);
+  metrikler: `student_inbox_metrics.json`. Eşik 0.35; model yoksa kural
+  fallback'i (`classifier_student.py`).
+- Yeniden eğitim: `python ml/train_student_inbox.py`.
+
 ## Adapter-2 (Hugging Face) — değerlendirildi, üretimde Adapter-1 kalıyor
 
 Adapter-2, aynı interface ile (`backend/applications/classifier_hf.py`,
