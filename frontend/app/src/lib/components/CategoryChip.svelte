@@ -12,7 +12,7 @@
   const display = $derived(
     meta.unknown
       ? meta.short
-      : meta.key === 'unclassified'
+      : meta.groupKey === 'unclassified'
         ? 'Sınıflandırılmamış'
         : meta.short,
   );

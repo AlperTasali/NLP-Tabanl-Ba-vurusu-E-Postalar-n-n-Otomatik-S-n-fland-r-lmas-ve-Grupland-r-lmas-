@@ -202,7 +202,7 @@
 
   function countFor(column) {
     if (!summary) return 0;
-    if (column.key === 'unclassified') return summary.unclassified ?? 0;
+    if (column.groupKey === 'unclassified') return summary.unclassified ?? 0;
     return summary.by_category?.[column.name] ?? 0;
   }
 
@@ -479,12 +479,12 @@
 
       <div class="board-feed">
         <div class="board" aria-label="Kategori sayaçları">
-          {#each columnDefs as column (column.key)}
+          {#each columnDefs as column (column.groupKey)}
             <div class="board-tile tile-{column.key}">
               <span class="tile-top">
                 <CategoryIcon icon={column.icon} size={15} />
                 <span class="tile-name mono-label">
-                  {column.key === 'unclassified' ? 'Sınıflandırılmamış' : column.short}
+                  {column.groupKey === 'unclassified' ? 'Sınıflandırılmamış' : column.short}
                 </span>
               </span>
               <span class="tile-count">{countFor(column)}</span>

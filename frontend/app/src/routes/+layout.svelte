@@ -78,7 +78,19 @@
       <a class="brand" href="/" aria-label="Ana sayfa">
         <span class="brand-mark" aria-hidden="true"></span>
         <span class="brand-word">TASNİF</span>
-        <span class="profile-badge">{$taxonomy.profile === 'student' ? 'ÖĞRENCİ MODU' : 'İK MODU'}</span>
+        <span
+          class="profile-badge badge-{$taxonomy.profile === 'student'
+            ? 'student'
+            : $taxonomy.profile === 'custom'
+              ? 'custom'
+              : 'hr'}"
+        >
+          {$taxonomy.profile === 'student'
+            ? 'ÖĞRENCİ MODU'
+            : $taxonomy.profile === 'custom'
+              ? 'ATÖLYE MODU'
+              : 'İK MODU'}
+        </span>
       </a>
       <nav class="topnav" aria-label="Ana menü">
         <a href="/applications" class:active={isActive('/applications')}>Başvurular</a>
@@ -206,8 +218,25 @@
     letter-spacing: 0.08em;
     border: 2px solid var(--ink);
     background: var(--card);
+    color: var(--ink);
     padding: 2px 6px;
     white-space: nowrap;
+  }
+
+  /* Profil kimliği uzaktan okunur: İK kırmızı, öğrenci çivit, atölye hardal */
+  .badge-hr {
+    background: var(--signal);
+    color: #ffffff;
+  }
+
+  .badge-student {
+    background: var(--navy);
+    color: var(--paper);
+  }
+
+  .badge-custom {
+    background: var(--brass);
+    color: var(--ink);
   }
 
   .brand-word {

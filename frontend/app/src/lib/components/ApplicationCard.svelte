@@ -5,7 +5,7 @@
   import CategoryIcon from './CategoryIcon.svelte';
   import PhotoAvatar from './PhotoAvatar.svelte';
 
-  let { item, onopen = () => {}, isNewFlag = false } = $props();
+  let { item, onopen = () => {}, isNewFlag = false, learned = false } = $props();
   const meta = $derived(metaFor($taxonomy, item.manual_category === 'unclassified' ? '' : item.manual_category || item.predicted_category));
   const catKey = $derived(effectiveKeyFor($taxonomy, item));
   const initials = $derived(
@@ -37,6 +37,7 @@
   <span class="card-subject">
     {item.subject || '(konusuz)'}
     {#if isNewFlag}<span class="new-badge">YENİ</span>{/if}
+    {#if learned}<span class="learned-chip">DÜZELTMENDEN ÖĞRENİLDİ</span>{/if}
   </span>
   <span class="card-sender mono-meta">
     {item.sender_name || item.sender_email}
@@ -195,6 +196,17 @@
     font-weight: 600;
     letter-spacing: 0.06em;
     padding: 2px 6px;
+  }
+
+  .learned-chip {
+    background: var(--brass);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    padding: 1px 4px;
   }
 
   .conf-bar {

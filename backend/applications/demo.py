@@ -11,7 +11,7 @@ import os
 from rest_framework import status
 from rest_framework.response import Response
 
-DEFAULT_DEMO_EMAILS = "demo@basvuru.test,ogrenci@demo.test"
+DEFAULT_DEMO_EMAILS = "demo@basvuru.test,ogrenci@demo.test,atolye@demo.test"
 
 
 def demo_emails() -> set:

@@ -20,7 +20,9 @@
     const credentials =
       kind === 'student'
         ? { email: 'ogrenci@demo.test', password: 'OgrenciDemo123!' }
-        : { email: 'demo@basvuru.test', password: 'GucluParola123!' };
+        : kind === 'custom'
+          ? { email: 'atolye@demo.test', password: 'AtolyeDemo123!' }
+          : { email: 'demo@basvuru.test', password: 'GucluParola123!' };
     try {
       await login(credentials.email, credentials.password);
       goto('/applications');
@@ -125,6 +127,9 @@
           </Button>
           <Button variant="outline" loading={demoBusy} onclick={() => enterDemo('student')}>
             Öğrenci Panosunu Aç
+          </Button>
+          <Button variant="outline" loading={demoBusy} onclick={() => enterDemo('custom')}>
+            Atölye Panosunu Aç
           </Button>
           <Button variant="ghost" onclick={() => goto('/discover')}>Alanını Bul →</Button>
         {/if}

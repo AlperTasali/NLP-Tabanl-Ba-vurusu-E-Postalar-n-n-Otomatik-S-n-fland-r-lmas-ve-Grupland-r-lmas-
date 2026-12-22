@@ -38,6 +38,7 @@ from .language import detect_language
 from .models import (
     ApplicationAttachment,
     ApplicationNote,
+    CategoryFeedback,
     EmailApplication,
     PredictionHistory,
     ProcessingEvent,
@@ -516,12 +517,17 @@ class ApplicationsSummaryView(APIView):
         if config is not None:
             last_sync_at = config.last_sync_at
 
+        feedback_examples = CategoryFeedback.objects.filter(
+            company_id=request.user.company_id
+        ).count()
+
         return Response(
             {
                 "total": qs.count(),
                 "by_category": dict(category_counts),
                 "by_status": dict(status_counts),
                 "unclassified": unclassified,
+                "feedback_examples": feedback_examples,
                 "last_sync_at": last_sync_at,
                 "generated_at": timezone.now(),
             }

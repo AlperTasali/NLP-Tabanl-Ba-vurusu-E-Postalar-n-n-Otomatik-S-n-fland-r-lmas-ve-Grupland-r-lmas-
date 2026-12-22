@@ -5,7 +5,7 @@
   import ApplicationCard from './ApplicationCard.svelte';
   import CategoryIcon from './CategoryIcon.svelte';
 
-  let { columns = $bindable({}), onmove = () => {}, onopen = () => {}, isNewFn = () => false } = $props();
+  let { columns = $bindable({}), onmove = () => {}, onopen = () => {}, isNewFn = () => false, learnedIds = new Set() } = $props();
   const columnDefs = $derived(buildColumns($taxonomy));
 
   function handleFinalize(event, columnKey) {
@@ -20,28 +20,28 @@
 
 <!-- Yatay şeritler: her kategori bir şerit, kartlar soldan sağa akar -->
 <div class="board" aria-label="Başvuru kartları">
-  {#each columnDefs as column (column.key)}
+  {#each columnDefs as column (column.groupKey)}
     <section class="lane col-{column.key}" aria-label={column.short}>
       <header class="lane-head">
         <CategoryIcon icon={column.icon} size={20} />
         <span class="lane-name">
-          {column.key === 'unclassified' ? 'Sınıflandırılmamış' : column.short}
+          {column.groupKey === 'unclassified' ? 'Sınıflandırılmamış' : column.short}
         </span>
-        <span class="lane-count mono-meta">{(columns[column.key] ?? []).length}</span>
+        <span class="lane-count mono-meta">{(columns[column.groupKey] ?? []).length}</span>
       </header>
 
       <div
         class="lane-body"
-        use:dndzone={{ items: columns[column.key] ?? [], flipDurationMs: 220 }}
-        onconsider={(e) => (columns[column.key] = e.detail.items)}
-        onfinalize={(e) => handleFinalize(e, column.key)}
+        use:dndzone={{ items: columns[column.groupKey] ?? [], flipDurationMs: 220 }}
+        onconsider={(e) => (columns[column.groupKey] = e.detail.items)}
+        onfinalize={(e) => handleFinalize(e, column.groupKey)}
       >
-        {#each columns[column.key] ?? [] as item (item.id)}
+        {#each columns[column.groupKey] ?? [] as item (item.id)}
           <div class="dnd-item">
-            <ApplicationCard {item} {onopen} isNewFlag={isNewFn(item)} />
+            <ApplicationCard {item} {onopen} isNewFlag={isNewFn(item)} learned={learnedIds.has(item.id)} />
           </div>
         {/each}
-        {#if !(columns[column.key] ?? []).length}
+        {#if !(columns[column.groupKey] ?? []).length}
           <p class="empty-lane mono-meta">Kart yok</p>
         {/if}
       </div>

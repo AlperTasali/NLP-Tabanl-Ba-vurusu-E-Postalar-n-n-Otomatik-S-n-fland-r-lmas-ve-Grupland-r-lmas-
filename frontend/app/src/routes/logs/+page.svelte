@@ -194,12 +194,12 @@
         {:else}
           {#each columnDefs as col (col.key)}
             {@const count =
-              col.key === 'unclassified'
+              col.groupKey === 'unclassified'
                 ? (info.dataset.per_class['Sınıflandırılmamış'] ?? 0)
                 : (info.dataset.per_class[col.name] ?? 0)}
             <div class="dist-row">
               <span class="dist-label mono-meta">
-                {col.key === 'unclassified' ? 'Sınıflandırılmamış' : col.short}
+                {col.groupKey === 'unclassified' ? 'Sınıflandırılmamış' : col.short}
               </span>
               <span class="dist-bar">
                 <span class="dist-fill fill-{col.key}" style="width: {datasetTotal ? Math.round((count / datasetTotal) * 100) : 0}%"></span>

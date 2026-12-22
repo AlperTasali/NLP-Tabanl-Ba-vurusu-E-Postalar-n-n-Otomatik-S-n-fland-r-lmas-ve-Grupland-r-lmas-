@@ -8,6 +8,7 @@ import { CATEGORIES as HR_CATEGORIES } from './categories.js';
 
 const UNCLASSIFIED_COLUMN = {
   key: 'unclassified',
+  groupKey: 'unclassified',
   code: 'unclassified',
   name: '',
   short: 'Sınıflandırılmamış',
@@ -33,10 +34,18 @@ const ICON_BY_COLOR_KEY = {
   unclassified: 'unknown',
 };
 
+function slug(value) {
+  return String(value ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
 function toColumn(category) {
   const colorKey = category.color_key || category.code;
   return {
-    key: colorKey,
+    key: colorKey, // CSS renk sınıfları için (çakışabilir)
+    groupKey: `g-${slug(category.code) || colorKey}`, // benzersiz gruplama kimliği
     code: category.code,
     name: category.code,
     short: category.label || category.code,
@@ -97,6 +106,13 @@ export function metaFor(t, code) {
     short: code,
     unknown: true,
   };
+}
+
+export function groupKeyFor(t, item) {
+  const manual = item?.manual_category;
+  if (manual === 'unclassified') return 'unclassified';
+  const code = manual || item?.predicted_category || '';
+  return metaFor(t, code).groupKey;
 }
 
 export function effectiveKeyFor(t, item) {

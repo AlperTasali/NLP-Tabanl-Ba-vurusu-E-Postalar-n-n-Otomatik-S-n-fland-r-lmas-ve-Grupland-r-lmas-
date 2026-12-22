@@ -1218,6 +1218,32 @@ class WorkspaceCustomProfileTests(TestCase):
             _should_skip_message(self.company, ParsedEmail(sender_email="biri@gmail.com", **base))
         )
 
+    def test_summary_includes_feedback_examples(self):
+        CategoryFeedback.objects.create(
+            company=self.company, text="ornek", category_code="CUSTOM_1"
+        )
+        res = self.client.get("/api/applications/summary/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["feedback_examples"], 1)
+
+    def test_seed_custom_demo_idempotent(self):
+        from django.core.management import call_command
+
+        call_command("seed_custom_demo", verbosity=0)
+        company = Company.objects.get(name="Atölye Demo")
+        first_apps = EmailApplication.objects.filter(company=company).count()
+        first_cats = WorkspaceCategory.objects.filter(company=company).count()
+        self.assertGreaterEqual(first_apps, 8)
+        self.assertEqual(first_cats, 5)
+
+        call_command("seed_custom_demo", verbosity=0)
+        self.assertEqual(
+            EmailApplication.objects.filter(company=company).count(), first_apps
+        )
+        self.assertEqual(
+            WorkspaceCategory.objects.filter(company=company).count(), first_cats
+        )
+
     def test_demo_account_can_still_create_category(self):
         demo = User.objects.create_user(
             email="demo@basvuru.test", password="GucluParola123!",

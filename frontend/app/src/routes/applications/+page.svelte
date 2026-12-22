@@ -14,7 +14,7 @@
   import SegmentedControl from '#lib/components/SegmentedControl.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { STATUS_LABELS } from '#lib/categories.js';
-  import { buildColumns, effectiveKeyFor, taxonomy } from '#lib/taxonomy.js';
+  import { buildColumns, effectiveKeyFor, groupKeyFor, taxonomy } from '#lib/taxonomy.js';
   import { api } from '#lib/api.js';
   import { formatDateTime, formatPercent } from '#lib/tr.js';
 
@@ -50,6 +50,16 @@
 
   let selectedIds = $state([]);
   let actionMessage = $state('');
+  let learnToast = $state('');
+  let learnedIds = $state(new Set());
+  let learnToastTimer = null;
+
+  function showLearnToast(applicationId) {
+    learnedIds = new Set([...learnedIds, applicationId]);
+    learnToast = '+1 ÖRNEK ÖĞRENİLDİ · ADAPTER-6 GÜNCELLENDİ';
+    clearTimeout(learnToastTimer);
+    learnToastTimer = setTimeout(() => (learnToast = ''), 3200);
+  }
   let bulkBusy = $state(false);
   let exportBusy = $state(false);
   let syncBusy = $state(false);
@@ -93,9 +103,9 @@
   let actionBusy = $state(false);
 
   function groupColumns(list) {
-    const grouped = Object.fromEntries(columnDefs.map((c) => [c.key, []]));
+    const grouped = Object.fromEntries(columnDefs.map((c) => [c.groupKey, []]));
     for (const item of list) {
-      const key = effectiveKeyFor($taxonomy, item);
+      const key = groupKeyFor($taxonomy, item);
       (grouped[key] ?? (grouped[key] = [])).push(item);
     }
     return grouped;
@@ -152,12 +162,14 @@
   async function handleMove(itemId, columnKey) {
     const item = items.find((i) => i.id === itemId);
     if (!item) return;
-    if (effectiveKeyFor($taxonomy, item) === columnKey) return; // aynı kolon: PATCH yok
-    const meta = columnDefs.find((c) => c.key === columnKey);
+    const currentGroup = groupKeyFor($taxonomy, item);
+    if (currentGroup === columnKey) return; // aynı kolon: PATCH yok
+    const meta = columnDefs.find((c) => c.groupKey === columnKey);
     const manualValue = columnKey === 'unclassified' ? 'unclassified' : meta.code;
     try {
       await api.applications.patch(itemId, { manual_category: manualValue });
       item.manual_category = manualValue;
+      if ($taxonomy.profile === 'custom') showLearnToast(itemId);
       summary = await api.applications.summary();
     } catch (err) {
       error = `Kart taşınamadı: ${err.message}`;
@@ -324,15 +336,15 @@
       <span class="mono-label">sınıflandırılmamış</span>
     </div>
     <div class="dist" aria-label="Kategori dağılımı">
-      {#each columnDefs as col (col.key)}
+      {#each columnDefs as col (col.groupKey)}
         {@const count =
-          col.key === 'unclassified'
+          col.groupKey === 'unclassified'
             ? (summary.unclassified ?? 0)
             : (summary.by_category?.[col.code] ?? 0)}
         <div class="dist-row">
           <span class="dist-label mono-meta">
             <CategoryIcon icon={col.icon} size={13} />
-            {col.key === 'unclassified' ? 'Sınıflandırılmamış' : col.short}
+            {col.groupKey === 'unclassified' ? 'Sınıflandırılmamış' : col.short}
           </span>
           <span class="dist-bar"><span class="dist-fill fill-{col.key}" style="width: {Math.round((count / totalForBar) * 100)}%"></span></span>
           <span class="mono-meta dist-count">{count}</span>
@@ -378,7 +390,7 @@
     <select bind:value={categoryFilter} onchange={load} aria-label="Kategoriye göre filtrele">
       <option value="">Tümü</option>
       <option value="unclassified">Sınıflandırılmamış</option>
-      {#each columnDefs.filter((c) => c.key !== 'unclassified') as col}
+      {#each columnDefs.filter((c) => c.groupKey !== 'unclassified') as col}
         <option value={col.code}>{col.short}</option>
       {/each}
     </select>
@@ -426,7 +438,7 @@
       <select id="bulk-category" aria-label="Toplu kategori">
         <option value="">Seç…</option>
         <option value="unclassified">Sınıflandırılmamış</option>
-        {#each columnDefs.filter((c) => c.key !== 'unclassified') as col}
+        {#each columnDefs.filter((c) => c.groupKey !== 'unclassified') as col}
           <option value={col.code}>{col.short}</option>
         {/each}
       </select>
@@ -507,7 +519,20 @@
       </Button>
     </EmptyState>
   {:else if view === 'kanban'}
-    <KanbanBoard bind:columns onmove={handleMove} onopen={openDetail} isNewFn={isNew} />
+    {#if $taxonomy.profile === 'custom'}
+      <div class="learn-strip" aria-live="polite">
+        <span class="learn-dot" class:pulse={(summary?.feedback_examples ?? 0) > 0}></span>
+        <span class="mono-label">
+          {(summary?.feedback_examples ?? 0) > 0
+            ? `ÖĞRENME AKTİF // ${summary.feedback_examples} ÖRNEK`
+            : 'KART SÜRÜKLE → MODELİ EĞİT (0 ÖRNEK)'}
+        </span>
+      </div>
+    {/if}
+    <KanbanBoard bind:columns onmove={handleMove} onopen={openDetail} isNewFn={isNew} {learnedIds} />
+    {#if learnToast}
+      <div class="learn-toast" role="status">{learnToast}</div>
+    {/if}
     <p class="mono-meta drag-hint">
       Kartı sürükleyerek veya kart detayından “Şu kategoriye taşı” ile kategoriyi değiştir.
     </p>
@@ -643,7 +668,7 @@
 
     <h4 class="mono-label section-label">Şu kategoriye taşı</h4>
     <div class="picker">
-      {#each columnDefs as col (col.key)}
+      {#each columnDefs as col (col.groupKey)}
         <button
           type="button"
           class="picker-block pick-{col.key}"
@@ -651,11 +676,11 @@
           disabled={actionBusy}
           onclick={() =>
             patchSelected({
-              manual_category: col.key === 'unclassified' ? 'unclassified' : col.code,
+              manual_category: col.groupKey === 'unclassified' ? 'unclassified' : col.code,
             })}
         >
           <CategoryIcon icon={col.icon} size={18} />
-          <span>{col.key === 'unclassified' ? 'Sınıflandırılmamış' : col.short}</span>
+          <span>{col.groupKey === 'unclassified' ? 'Sınıflandırılmamış' : col.short}</span>
         </button>
       {/each}
     </div>
@@ -886,6 +911,51 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
+  }
+
+  .learn-strip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    border: var(--border);
+    background: var(--brass);
+    color: var(--ink);
+    padding: var(--space-1) var(--space-3);
+    align-self: flex-start;
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+
+  .learn-dot {
+    width: 10px;
+    height: 10px;
+    background: var(--ink);
+    display: inline-block;
+  }
+
+  .learn-dot.pulse {
+    animation: learn-pulse 1.4s ease-in-out infinite;
+  }
+
+  @keyframes learn-pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.6); opacity: 0.5; }
+  }
+
+  .learn-toast {
+    position: fixed;
+    left: var(--space-4);
+    bottom: var(--space-4);
+    z-index: 80;
+    background: var(--signal);
+    color: #ffffff;
+    border: var(--border);
+    box-shadow: 6px 6px 0 var(--ink);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    padding: var(--space-3) var(--space-4);
+    animation: rise 0.25s ease-out;
   }
 
   .drag-hint {
