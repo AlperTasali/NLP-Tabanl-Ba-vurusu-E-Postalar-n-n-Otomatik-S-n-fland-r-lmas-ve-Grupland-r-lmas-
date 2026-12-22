@@ -4,12 +4,12 @@
 #
 # Kullanım:
 #   scripts/smoke_exhibition.sh
-#       # canlı ortam: https://basvuru.yilmazcs.xyz
+#       # canlı ortam: https://tasnif.yilmazcs.xyz
 #   scripts/smoke_exhibition.sh http://127.0.0.1:5173 http://127.0.0.1:18000/api
 #       # yerel: frontend dev/preview + backend
 set -u
 
-BASE="${1:-https://basvuru.yilmazcs.xyz}"
+BASE="${1:-https://tasnif.yilmazcs.xyz}"
 API="${2:-$BASE/api}"
 
 PASS=0

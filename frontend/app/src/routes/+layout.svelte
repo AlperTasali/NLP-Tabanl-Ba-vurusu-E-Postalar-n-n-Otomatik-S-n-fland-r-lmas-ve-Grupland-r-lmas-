@@ -69,7 +69,7 @@
 </script>
 
 <svelte:head>
-  <title>PRİZMA — E-posta Gruplama Platformu</title>
+  <title>TASNİF — E-posta Gruplama Platformu</title>
 </svelte:head>
 
 {#if $session.ready}
@@ -77,7 +77,7 @@
     <header class="topbar">
       <a class="brand" href="/" aria-label="Ana sayfa">
         <span class="brand-mark" aria-hidden="true"></span>
-        <span class="brand-word">PRİZMA</span>
+        <span class="brand-word">TASNİF</span>
         <span class="profile-badge">{$taxonomy.profile === 'student' ? 'ÖĞRENCİ MODU' : 'İK MODU'}</span>
       </a>
       <nav class="topnav" aria-label="Ana menü">

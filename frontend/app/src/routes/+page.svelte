@@ -82,14 +82,14 @@
 </script>
 
 <svelte:head>
-  <title>PRİZMA — Posta kutusundan karta</title>
+  <title>TASNİF — Posta kutusundan karta</title>
 </svelte:head>
 
 <div class="landing">
   <header class="landing-bar">
     <span class="brand">
       <span class="brand-mark" aria-hidden="true"></span>
-      <span class="brand-word">PRİZMA</span>
+      <span class="brand-word">TASNİF</span>
     </span>
     <nav class="landing-nav">
       <a class="nav-link" href="/discover">Alanını Bul</a>
@@ -217,7 +217,7 @@
   </p>
 
   <footer class="landing-foot mono-meta">
-    <span>PRİZMA</span>
+    <span>TASNİF</span>
     <span>Django + PostgreSQL · SvelteKit + Capacitor · IMAP/GreenMail demo</span>
   </footer>
 </div>

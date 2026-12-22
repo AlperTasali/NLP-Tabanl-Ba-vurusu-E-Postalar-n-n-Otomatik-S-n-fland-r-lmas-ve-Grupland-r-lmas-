@@ -156,18 +156,18 @@ tmux attach -t basvuru   # günlükler
 ```bash
 # a) Herkese açık analiz ucu (200 beklenir)
 curl -s -o /dev/null -w "discover %{http_code}\n" -X POST \
-  https://basvuru.yilmazcs.xyz/api/applications/discover/ \
+  https://tasnif.yilmazcs.xyz/api/applications/discover/ \
   -H 'Content-Type: application/json' -d '{"text":"React ile arayüz geliştirdim"}'
 
 # b) Taksonomi ucu (token'sız 401 = uç ayakta ve auth zorunlu; token'la 200)
-TOKEN=$(curl -s -X POST https://basvuru.yilmazcs.xyz/api/auth/login/ \
+TOKEN=$(curl -s -X POST https://tasnif.yilmazcs.xyz/api/auth/login/ \
   -H 'Content-Type: application/json' \
   -d '{"email":"demo@basvuru.test","password":"GucluParola123!"}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["access"])')
 curl -s -o /dev/null -w "taxonomy %{http_code}\n" \
-  -H "Authorization: Bearer $TOKEN" https://basvuru.yilmazcs.xyz/api/applications/taxonomy/
+  -H "Authorization: Bearer $TOKEN" https://tasnif.yilmazcs.xyz/api/applications/taxonomy/
 
 # c) APK indirmesi (200 + Content-Length + apk içerik tipi beklenir)
-curl -sI https://basvuru.yilmazcs.xyz/downloads/basvuru.apk | grep -iE "^HTTP|content-length|content-type"
+curl -sI https://tasnif.yilmazcs.xyz/downloads/basvuru.apk | grep -iE "^HTTP|content-length|content-type"
 ```
 
 ### 60 saniyelik stant akışı
@@ -198,7 +198,7 @@ Yalnız hazırlık (imzasız, sync'e kadar): `npm run apk:prepare`
 (production API URL'i ile build alır, `build/downloads`'ı temizler, `cap sync android`).
 
 Notlar: `apk:prepare` API adresini `APK_API_BASE` ortam değişkeninden okur
-(varsayılan `https://basvuru.yilmazcs.xyz/api`). Script sonunda web build'i
+(varsayılan `https://tasnif.yilmazcs.xyz/api`). Script sonunda web build'i
 göreli `/api` ile yeniden üretir, çünkü VDS'e giden frontend göreli adres kullanır.
 
 ## 5. Sorun çıkarsa
@@ -215,9 +215,9 @@ göreli `/api` ile yeniden üretir, çünkü VDS'e giden frontend göreli adres 
 Sunum öncesi son kontrol listesi: ☐ health 200 ☐ giriş denendi
 ☐ bir kart sürüklendi ☐ bir test e-postası gönderildi ☐ tarayıcı tam ekran
 
-## 6. VDS dağıtımı (basvuru.yilmazcs.xyz)
+## 6. VDS dağıtımı (tasnif.yilmazcs.xyz)
 
-Canlı adres: **https://basvuru.yilmazcs.xyz** (demo hesabı Bölüm 1'dekiyle aynı).
+Canlı adres: **https://tasnif.yilmazcs.xyz** (demo hesabı Bölüm 1'dekiyle aynı).
 
 Topoloji (VDS: Debian 13, rootless Podman, Caddy):
 
@@ -253,7 +253,7 @@ Canlı container'ın doğrulanmış parametreleri (22 Aralık 2026, `podman insp
   (gunicorn değil; restart otomatik migrate eder).
 - Mount'lar: `~/basvuru/backend/media → /app/media`, `~/basvuru/backend/ml_artifacts → /app/ml_artifacts (ro)`.
 - Env: `--env-file ~/basvuru/backend/.env` (`DJANGO_DEBUG=False`, `CLASSIFIER_ADAPTER=auto`,
-  `POSTGRES_HOST=127.0.0.1`, `POSTGRES_PORT=55432`, `DJANGO_ALLOWED_HOSTS=basvuru.yilmazcs.xyz,...`).
+  `POSTGRES_HOST=127.0.0.1`, `POSTGRES_PORT=55432`, `DJANGO_ALLOWED_HOSTS=tasnif.yilmazcs.xyz,...`).
 - `RestartPolicy: unless-stopped`.
 
 Güncelleme prosedürü (disk-güvenli + geri dönüşlü):
@@ -293,7 +293,7 @@ sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak-sergi
 sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
 
 # --- CANLI SMOKE (yerelde) ---
-scripts/smoke_exhibition.sh https://basvuru.yilmazcs.xyz     # tümü PASS olmalı
+scripts/smoke_exhibition.sh https://tasnif.yilmazcs.xyz     # tümü PASS olmalı
 
 # --- YER AÇMA (yalnız smoke PASS sonrası) ---
 podman image prune -f    # dangling eski imajları siler; :prev etiketi korunur
@@ -315,11 +315,11 @@ rsync -az --delete ~/basvuru-frontend.prev/ vds:basvuru-frontend/
 
 Sergi öncesi 30 saniyelik canlı kontrol listesi:
 
-- ☐ `curl -s https://basvuru.yilmazcs.xyz/api/health/` → `{"status":"success"...}`
+- ☐ `curl -s https://tasnif.yilmazcs.xyz/api/health/` → `{"status":"success"...}`
 - ☐ `ogrenci@demo.test` ile canlı giriş → ÖĞRENCİ MODU rozeti ve 7 şerit
 - ☐ `/exhibition` → Ziyaretçi QR Aç → telefonda `/stand?t=...` açılıyor mu
 - ☐ Android telefonda güncel APK → bir kart sürükle-bırak
-- ☐ `scripts/smoke_exhibition.sh https://basvuru.yilmazcs.xyz` → tümü PASS
+- ☐ `scripts/smoke_exhibition.sh https://tasnif.yilmazcs.xyz` → tümü PASS
 
 Gerçek Gmail ile denemek için: IMAP ekranında Gmail sağlayıcısını seçip
 kullanıcı adınız (Gmail adresi) ve **uygulama şifresi** ile kaydedin;

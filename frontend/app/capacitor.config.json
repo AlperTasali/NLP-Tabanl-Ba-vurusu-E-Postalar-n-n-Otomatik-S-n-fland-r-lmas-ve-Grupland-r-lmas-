@@ -1,6 +1,6 @@
 {
   "appId": "com.recruitflow.basvuru",
-  "appName": "Prizma",
+  "appName": "Tasnif",
   "webDir": "build",
   "server": {
     "androidScheme": "https"

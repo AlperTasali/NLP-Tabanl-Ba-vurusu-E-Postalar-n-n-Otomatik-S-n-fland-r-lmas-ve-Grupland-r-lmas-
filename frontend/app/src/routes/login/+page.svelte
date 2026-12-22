@@ -49,7 +49,7 @@
 <div class="login-wrap">
   <section class="hero">
     <Sunburst size={200} />
-    <h1 class="vitrin-title hero-title">PRİZMA</h1>
+    <h1 class="vitrin-title hero-title">TASNİF</h1>
     <p class="hero-sub mono-label">İş başvurusu e-postaları · Otomatik sınıflandırma</p>
   </section>
 
