@@ -173,6 +173,10 @@ export const api = {
       request(`/applications/${id}/`, { method: 'PATCH', body: payload }),
     summary: () => request('/applications/summary/'),
     processingLog: (id) => request(`/applications/${id}/processing-log/`),
+    activity: (after, limit = 100) =>
+      request(
+        `/applications/activity/?limit=${limit}${after ? `&after=${after}` : ''}`,
+      ),
     create: (payload) => request('/applications/', { method: 'POST', body: payload }),
     history: (id) => request(`/applications/${id}/history/`),
     notes: (id) => request(`/applications/${id}/notes/`),

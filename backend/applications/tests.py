@@ -10,7 +10,7 @@ from companies.models import Company
 from accounts.models import Role
 
 from .classifier import _classify_rules, classify
-from .models import EmailApplication, PredictionHistory
+from .models import EmailApplication, PredictionHistory, ProcessingEvent
 
 User = get_user_model()
 
@@ -434,6 +434,71 @@ class LanguageRoutingTests(TestCase):
             )
         # Artifact repoda mevcut: TR -> Adapter-3 (TF-IDF); yoksa Adapter-1
         self.assertTrue(name.startswith(("Adapter-3", "Adapter-1")), name)
+
+
+class ExhibitionActivityTests(TestCase):
+    def setUp(self):
+        self.company_a = Company.objects.create(name="Sergi A", email="sa@test.com")
+        self.company_b = Company.objects.create(name="Sergi B", email="sb@test.com")
+        self.role = Role.objects.create(code="user", name="User")
+        self.user_a = User.objects.create_user(
+            email="sa@test.com", password="GucluParola123!",
+            company=self.company_a, role=self.role,
+        )
+        self.user_b = User.objects.create_user(
+            email="sb@test.com", password="GucluParola123!",
+            company=self.company_b, role=self.role,
+        )
+        self.app_a = EmailApplication.objects.create(
+            company=self.company_a, subject="A başvuru", message_id="<sa@local>"
+        )
+        self.app_b = EmailApplication.objects.create(
+            company=self.company_b, subject="B başvuru", message_id="<sb@local>"
+        )
+        self.event_a1 = ProcessingEvent.objects.create(
+            application=self.app_a,
+            step=ProcessingEvent.Step.PARSED,
+            detail={"body_chars": 10},
+        )
+        self.event_a2 = ProcessingEvent.objects.create(
+            application=self.app_a,
+            step=ProcessingEvent.Step.CLASSIFIED,
+            detail={"category": "Frontend Developer", "confidence": 0.9},
+        )
+        self.event_b = ProcessingEvent.objects.create(
+            application=self.app_b,
+            step=ProcessingEvent.Step.PARSED,
+            detail={},
+        )
+        self.client = APIClient()
+        self.client.force_authenticate(self.user_a)
+
+    def test_activity_tenant_scoped(self):
+        res = self.client.get("/api/applications/activity/")
+        self.assertEqual(res.status_code, 200, res.content)
+        ids = [e["id"] for e in res.data["events"]]
+        self.assertEqual(ids, [self.event_a1.id, self.event_a2.id])
+        self.assertNotIn(self.event_b.id, ids)
+        self.assertEqual([a["id"] for a in res.data["latest_applications"]], [self.app_a.id])
+        self.assertEqual(res.data["latest_event_id"], self.event_a2.id)
+
+    def test_activity_after_filter(self):
+        res = self.client.get(f"/api/applications/activity/?after={self.event_a1.id}")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual([e["id"] for e in res.data["events"]], [self.event_a2.id])
+
+    def test_activity_limit(self):
+        res = self.client.get("/api/applications/activity/?limit=1")
+        self.assertEqual([e["id"] for e in res.data["events"]], [self.event_a2.id])
+
+    def test_activity_invalid_after(self):
+        res = self.client.get("/api/applications/activity/?after=abc")
+        self.assertEqual(res.status_code, 400)
+
+    def test_activity_unauthenticated(self):
+        self.client.force_authenticate(None)
+        res = self.client.get("/api/applications/activity/")
+        self.assertEqual(res.status_code, 401)
 
 
 class ExtractionTests(TestCase):

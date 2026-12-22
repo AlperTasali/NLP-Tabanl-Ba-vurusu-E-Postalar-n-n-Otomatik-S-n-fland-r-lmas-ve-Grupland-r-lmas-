@@ -7,6 +7,7 @@
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { api } from '#lib/api.js';
   import { COLUMNS, categoryMeta } from '#lib/categories.js';
+  import { detailLines, terminalLine, timeOf } from '#lib/processing.js';
   import { formatDateTime, formatPercent } from '#lib/tr.js';
 
   let info = $state(null);
@@ -30,50 +31,6 @@
     status_changed: '09',
   };
 
-  function detailLines(event) {
-    const d = event.detail ?? {};
-    switch (event.step) {
-      case 'fetched':
-        return [
-          `Posta kutusu: ${d.mailbox ?? '-'} · UID ${d.uid ?? '-'} · UIDVALIDITY ${d.uid_validity ?? '-'}`,
-          d.host ? `Sunucu: ${d.host}` : null,
-        ].filter(Boolean);
-      case 'received':
-        return [`Kanal: ${d.channel ?? d.source ?? '-'}`];
-      case 'parsed':
-        return [
-          `Konu: ${d.subject ?? '-'}`,
-          `Gönderen: ${d.sender_email ?? '-'}`,
-          `Gövde: ${d.body_chars ?? 0} karakter · HTML: ${d.html_chars ?? 0} karakter`,
-          d.message_id ? `Message-ID: ${d.message_id}` : null,
-        ].filter(Boolean);
-      case 'attachment_extracted':
-        return [
-          `${d.count ?? 0} ek işlendi · ${d.text_chars ?? 0} karakter metin çıkarıldı`,
-          d.filenames?.length ? `Dosyalar: ${d.filenames.join(', ')}` : null,
-        ].filter(Boolean);
-      case 'cleaned':
-        return [`Temiz metin: ${d.chars ?? 0} karakter`];
-      case 'classified':
-        return [
-          `${d.adapter ?? ''}`,
-          `Kategori: ${d.category ?? '-'} · Güven: ${formatPercent(d.confidence)}`,
-          d.reasons?.length ? `Gerekçe: ${d.reasons.join(', ')}` : 'Gerekçe: eşleşen anahtar kelime yok',
-        ];
-      case 'extracted':
-        return [
-          `Telefon: ${d.phone_found ? 'bulundu' : 'bulunamadı'} · Beceri: ${d.skills_count ?? 0} · Deneyim: ${d.experience_years ? `${d.experience_years} yıl` : '-'}`,
-        ];
-      case 'saved':
-        return [`Kaynak: ${d.source ?? '-'}`];
-      case 'manual_corrected':
-        return [`${d.from ?? '-'} → ${d.to ?? '-'}${event.actor_email ? ` · ${event.actor_email}` : ''}`];
-      case 'status_changed':
-        return [`${d.from ?? '-'} → ${d.to ?? '-'}${event.actor_email ? ` · ${event.actor_email}` : ''}`];
-      default:
-        return Object.entries(d).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : v}`);
-    }
-  }
 
   async function selectApplication(id) {
     selectedId = id;
@@ -110,33 +67,14 @@
     info ? Object.values(info.dataset.per_class).reduce((a, b) => a + b, 0) : 0,
   );
 
-  const TERMINAL_PREFIX = {
-    fetched: 'IMAP',
-    received: 'IN',
-    parsed: 'PARSE',
-    attachment_extracted: 'EKOKU',
-    cleaned: 'CLEAN',
-    classified: 'ML',
-    extracted: 'CV',
-    saved: 'DB',
-    manual_corrected: 'MANUEL',
-    status_changed: 'DURUM',
-  };
 
-  function timeOf(iso) {
-    if (!iso) return '--:--:--';
-    return new Date(iso).toLocaleTimeString('tr-TR', { hour12: false });
-  }
 
   const terminalText = $derived.by(() => {
     const app = applications.find((a) => a.id === selectedId);
     const header = app
       ? `$ basvuru pipeline replay --application #${app.id} "${(app.subject || '').slice(0, 48)}"`
       : '$ basvuru pipeline replay';
-    const lines = events.map((event) => {
-      const prefix = (TERMINAL_PREFIX[event.step] ?? 'LOG').padEnd(7, ' ');
-      return `[${timeOf(event.created_at)}] ${prefix} ${detailLines(event).join(' · ')}`;
-    });
+    const lines = events.map((event) => terminalLine(event));
     return [header, ...lines, `$ exit 0 · ${events.length} adım tamamlandı`].join('\n');
   });
 

@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .views import (
+    ActivityFeedView,
     ApplicationAttachmentDownloadView,
     ApplicationHistoryView,
     ApplicationNotesView,
@@ -17,6 +18,11 @@ urlpatterns = [
         "summary/",
         ApplicationsSummaryView.as_view(),
         name="application-summary",
+    ),
+    path(
+        "activity/",
+        ActivityFeedView.as_view(),
+        name="application-activity",
     ),
     path(
         "export/",

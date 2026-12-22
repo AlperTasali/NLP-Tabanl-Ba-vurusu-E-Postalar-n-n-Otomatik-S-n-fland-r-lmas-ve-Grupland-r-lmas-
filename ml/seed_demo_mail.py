@@ -22,7 +22,9 @@ from email.message import EmailMessage
 API = "http://localhost:8080"
 SMTP_HOST, SMTP_PORT = "localhost", 3025
 BOX_EMAIL = "ik@basvuru.test"
-BOX_LOGIN = "ikbasvuru"
+# GreenMail'de teslimat e-posta adresine yapılır; IMAP girişi de aynı kimlikle
+# yapılmalı (login = e-posta), yoksa mail başka kullanıcının kutusuna düşer.
+BOX_LOGIN = BOX_EMAIL
 BOX_PASSWORD = "DemoMail123!"
 
 

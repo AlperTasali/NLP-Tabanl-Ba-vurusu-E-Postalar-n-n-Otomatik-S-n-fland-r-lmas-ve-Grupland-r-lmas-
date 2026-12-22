@@ -20,6 +20,7 @@
     "@capacitor/ios": "^9.1.1",
     "@capacitor/preferences": "^9.0.2",
     "@sveltejs/kit": "^3.5.2",
+    "qrcode": "^1.5.4",
     "svelte": "^5.60.2",
     "svelte-dnd-action": "^0.9.81"
   },

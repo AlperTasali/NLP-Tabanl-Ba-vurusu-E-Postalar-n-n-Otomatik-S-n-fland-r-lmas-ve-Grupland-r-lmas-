@@ -5,7 +5,7 @@ import uuid
 from collections import Counter
 from pathlib import Path
 
-from django.db.models import Count, OuterRef, Subquery, Q, Sum
+from django.db.models import Count, Max, OuterRef, Subquery, Q, Sum
 from django.http import FileResponse, Http404, HttpResponse
 from django.utils import timezone
 from rest_framework import generics, status
@@ -604,6 +604,97 @@ class ProcessingLogView(APIView):
         for item in items:
             item.pop("_sort", None)
         return Response(items)
+
+
+class ActivityFeedView(APIView):
+    """GET: sergi modu için salt-okunur canlı akış.
+
+    ?after=<event_id> verilirse yalnızca yeni ProcessingEvent'ler döner.
+    Cevap: server_time, latest_event_id, events[], latest_applications[].
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        company_id = getattr(request.user, "company_id", None)
+        if company_id is None:
+            return Response(
+                {
+                    "server_time": timezone.now(),
+                    "latest_event_id": 0,
+                    "events": [],
+                    "latest_applications": [],
+                }
+            )
+
+        after_raw = request.query_params.get("after")
+        try:
+            after = int(after_raw) if after_raw not in (None, "") else None
+            limit = min(int(request.query_params.get("limit", 100)), 200)
+        except (TypeError, ValueError):
+            return Response(
+                {"detail": "after ve limit sayı olmalıdır."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        limit = max(limit, 1)
+
+        events_qs = ProcessingEvent.objects.filter(
+            application__company_id=company_id
+        ).select_related("application")
+        latest_event_id = events_qs.aggregate(m=Max("id"))["m"] or 0
+
+        if after is not None:
+            rows = list(events_qs.filter(id__gt=after).order_by("id")[:limit])
+        else:
+            # İlk yüklemede son N olayı, eski→yeni sırasıyla ver
+            rows = list(events_qs.order_by("-id")[:limit])[::-1]
+
+        events = [
+            {
+                "id": event.id,
+                "application": {
+                    "id": event.application_id,
+                    "subject": event.application.subject,
+                    "sender_name": event.application.sender_name,
+                    "sender_email": event.application.sender_email,
+                },
+                "step": event.step,
+                "label": event.get_step_display(),
+                "detail": event.detail or {},
+                "created_at": event.created_at,
+            }
+            for event in rows
+        ]
+
+        latest_applications = [
+            {
+                "id": app.id,
+                "subject": app.subject,
+                "sender_name": app.sender_name,
+                "sender_email": app.sender_email,
+                "predicted_category": app.predicted_category,
+                "manual_category": app.manual_category,
+                "confidence_score": app.confidence_score,
+                "prediction_reason": app.prediction_reason or [],
+                "extracted_data": app.extracted_data or {},
+                "status": app.status,
+                "source": app.source,
+                "attachment_count": app.attachment_count,
+                "created_at": app.created_at,
+            }
+            for app in EmailApplication.objects.filter(company_id=company_id).order_by(
+                "-created_at"
+            )[:6]
+        ]
+
+        return Response(
+            {
+                "server_time": timezone.now(),
+                "latest_event_id": latest_event_id,
+                "events": events,
+                "latest_applications": latest_applications,
+            }
+        )
 
 
 class MlInfoView(APIView):
