@@ -171,6 +171,49 @@ def classify(text: str):
     return _classify_rules(text)
 
 
+def top_matches(text: str, count: int = 3):
+    """Yönlendirilen adapter'ın olasılık dağılımından en yakın ``count`` kategori.
+
+    Kural tabanlı yolda normalize edilmiş anahtar-kelime skorları kullanılır.
+    """
+    adapter = routing_adapter_for(text)
+    try:
+        if adapter == "finetuned":
+            from .classifier_finetuned import top_matches_finetuned
+
+            matches = top_matches_finetuned(text, count)
+            if matches:
+                return matches
+        if adapter in ("finetuned", "trained"):
+            from .classifier_trained import top_matches_trained
+
+            matches = top_matches_trained(text, count)
+            if matches:
+                return matches
+    except Exception:
+        pass
+    return _top_matches_rules(text, count)
+
+
+def _top_matches_rules(text: str, count: int = 3):
+    normalized = _normalize(text)
+    if not normalized.strip():
+        return []
+    scores = {}
+    for category, keywords in _TOKEN_MAP.items():
+        hits = sum(1 for kw in keywords if _normalize(kw) in normalized)
+        if hits:
+            scores[category] = hits
+    if not scores:
+        return []
+    total = sum(scores.values())
+    pairs = sorted(scores.items(), key=lambda pair: pair[1], reverse=True)
+    return [
+        {"category": category, "score": round(score / total, 3)}
+        for category, score in pairs[:count]
+    ]
+
+
 def _classify_rules(text: str):
     """Kural tabanlı sınıflandırma (Adapter-1).
 

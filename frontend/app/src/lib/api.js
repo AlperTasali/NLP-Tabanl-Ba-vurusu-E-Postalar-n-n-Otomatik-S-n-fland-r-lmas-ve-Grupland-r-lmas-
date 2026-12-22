@@ -217,6 +217,27 @@ export const api = {
 
   mlInfo: () => request('/ml-info/'),
 
+  // Girişsiz alan analizi: metin ve/veya PDF CV
+  discover: {
+    analyze: (text, file) => {
+      if (file) {
+        const form = new FormData();
+        if (text) form.append('text', text);
+        form.append('file', file);
+        return request('/applications/discover/', {
+          method: 'POST',
+          body: form,
+          auth: false,
+        });
+      }
+      return request('/applications/discover/', {
+        method: 'POST',
+        body: { text },
+        auth: false,
+      });
+    },
+  },
+
   imap: {
     getSettings: () => request('/mailbox/settings/'),
     saveSettings: (payload) =>

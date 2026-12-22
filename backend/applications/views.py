@@ -10,14 +10,30 @@ from django.http import FileResponse, Http404, HttpResponse
 from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from mailbox.imap_service import _extract_photo, clean_text, save_photo_attachment
+from mailbox.imap_service import (
+    _extract_photo,
+    clean_text,
+    extract_pdf_text,
+    save_photo_attachment,
+)
 
-from .classifier import MODEL_INFO, adapter_name_for, classify
+from .archetypes import archetype_for, recommended_skills_for
+from .classifier import (
+    ADAPTER_DISPLAY_NAMES,
+    MODEL_INFO,
+    adapter_name_for,
+    classify,
+    routing_adapter_for,
+    top_matches,
+)
 from .extraction import extract_structured
+from .language import detect_language
 from .models import (
     ApplicationAttachment,
     ApplicationNote,
@@ -28,6 +44,7 @@ from .models import (
 from .serializers import (
     ApplicationNoteSerializer,
     BulkUpdateSerializer,
+    DiscoverSerializer,
     EmailApplicationDetailSerializer,
     EmailApplicationSerializer,
     EmailApplicationUpdateSerializer,
@@ -470,13 +487,13 @@ class TestEmailView(APIView):
         attachment_name = ""
         attachment_type = ""
         if attachment_file is not None:
-            from mailbox.imap_service import _extract_pdf_text
+            from mailbox.imap_service import extract_pdf_text
 
             attachment_bytes = attachment_file.read()
             attachment_name = attachment_file.name or "cv"
             attachment_type = attachment_file.content_type or ""
             if attachment_type == "application/pdf" or attachment_name.lower().endswith(".pdf"):
-                attachment_text = _extract_pdf_text(attachment_bytes)
+                attachment_text = extract_pdf_text(attachment_bytes)
             else:
                 attachment_text = attachment_bytes.decode("utf-8", errors="replace")
             attachment_text = clean_text(attachment_text)
@@ -693,6 +710,64 @@ class ActivityFeedView(APIView):
                 "latest_event_id": latest_event_id,
                 "events": events,
                 "latest_applications": latest_applications,
+            }
+        )
+
+
+class DiscoverView(APIView):
+    """POST: girişsiz, hızlı ve DB'ye yazmayan alan analizi (/discover).
+
+    Girdi: text (≤15.000 karakter) ve/veya PDF CV (≤5 MB).
+    Çıktı: tahmin, ilk 3 yakın alan, gerekçe, beceriler, arketip, öneriler.
+    Kişisel veri saklanmaz: hiçbir model kaydı oluşturulmaz.
+    """
+
+    permission_classes = [AllowAny]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "discover"
+
+    def post(self, request):
+        serializer = DiscoverSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        text = (data.get("text") or "").strip()
+        pdf_text = ""
+        upload = data.get("file")
+        if upload is not None:
+            pdf_text = extract_pdf_text(upload.read()).strip()
+            if not pdf_text:
+                return Response(
+                    {
+                        "detail": (
+                            "PDF içinden metin çıkarılamadı (taranmış görüntü olabilir). "
+                            "Metni yapıştırarak da analiz yapabilirsiniz."
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        combined = "\n".join(part for part in (text, pdf_text) if part).strip()
+        combined = combined[: DiscoverSerializer.MAX_TEXT]
+
+        category, confidence, reasons = classify(combined)
+        adapter_key = routing_adapter_for(combined)
+        detected_skills = extract_structured(combined).get("skills") or []
+
+        return Response(
+            {
+                "predicted_category": category,
+                "confidence_score": confidence if category else None,
+                "adapter_used": ADAPTER_DISPLAY_NAMES.get(adapter_key, adapter_key),
+                "language": detect_language(combined),
+                "top_matches": top_matches(combined, 3),
+                "reasons": reasons,
+                "detected_skills": detected_skills,
+                "archetype": archetype_for(category),
+                "recommended_skills": recommended_skills_for(
+                    category, detected_skills
+                ),
             }
         )
 

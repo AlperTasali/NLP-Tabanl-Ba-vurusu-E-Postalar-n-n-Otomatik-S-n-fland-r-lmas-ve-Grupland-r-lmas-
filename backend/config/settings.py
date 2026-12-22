@@ -171,6 +171,11 @@ REST_FRAMEWORK = {
         "rest_framework.pagination.PageNumberPagination"
     ),
     "PAGE_SIZE": 20,
+
+    # Yalnızca DiscoverView kullanır (ScopedRateThrottle)
+    "DEFAULT_THROTTLE_RATES": {
+        "discover": "30/min",
+    },
 }
 
 

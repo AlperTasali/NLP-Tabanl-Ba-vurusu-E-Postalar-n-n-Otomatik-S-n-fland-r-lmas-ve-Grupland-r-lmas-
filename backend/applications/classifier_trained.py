@@ -42,6 +42,20 @@ def _load_pipeline():
     return _pipeline
 
 
+def top_matches_trained(text: str, count: int = 3):
+    """En yüksek olasılıklı ``count`` kategori: [{category, score}]."""
+    if not (text or "").strip():
+        return []
+    pipeline = _load_pipeline()
+    proba = pipeline.predict_proba([text])[0]
+    classes = list(pipeline.classes_)
+    pairs = sorted(zip(classes, proba), key=lambda pair: pair[1], reverse=True)
+    return [
+        {"category": str(label), "score": round(float(score), 3)}
+        for label, score in pairs[:count]
+    ]
+
+
 def classify_trained(text: str):
     """(kategori, güven, gerekçe[]) — gerekçe en etkili TF-IDF terimleridir."""
     if not (text or "").strip():

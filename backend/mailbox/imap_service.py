@@ -237,7 +237,7 @@ def _extract_bodies(msg) -> tuple:
     return text, html
 
 
-def _extract_pdf_text(data: bytes) -> str:
+def extract_pdf_text(data: bytes) -> str:
     """PDF ekinden metin çıkarır; başarısızsa boş döner (akış asla kırılmaz)."""
     try:
         from io import BytesIO
@@ -281,7 +281,7 @@ def _extract_attachments(msg):
         )
         text = ""
         if content_type == "application/pdf":
-            text = _extract_pdf_text(payload)
+            text = extract_pdf_text(payload)
         elif content_type.startswith("text/"):
             charset = part.get_content_charset() or "utf-8"
             text = payload.decode(charset, errors="replace")

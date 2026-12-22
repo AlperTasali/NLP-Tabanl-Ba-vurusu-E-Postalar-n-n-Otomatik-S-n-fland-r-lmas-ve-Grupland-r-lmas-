@@ -46,7 +46,8 @@ def _threshold() -> float:
     return _threshold_cache
 
 
-def _classify_onnx(text: str, onnx_path: Path, tokenizer_dir: Path):
+def _onnx_probabilities(text: str, onnx_path: Path, tokenizer_dir: Path):
+    """Tüm sınıflar için [(label, prob)] döner (en yüksek önce)."""
     import numpy as np
     import onnxruntime as ort
     from transformers import AutoTokenizer
@@ -64,15 +65,23 @@ def _classify_onnx(text: str, onnx_path: Path, tokenizer_dir: Path):
     logits = session.run(None, feed)[0][0]
     exp = np.exp(logits - logits.max())
     probs = exp / exp.sum()
-    best = int(probs.argmax())
     import json as _json
 
     config_path = Path(tokenizer_dir) / "config.json"
     labels = {}
     if config_path.exists():
         labels = _json.loads(config_path.read_text(encoding="utf-8")).get("id2label", {})
-    label = labels.get(best, labels.get(str(best), str(best)))
-    return label, float(probs[best])
+    pairs = [
+        (labels.get(i, labels.get(str(i), str(i))), float(p))
+        for i, p in enumerate(probs)
+    ]
+    return sorted(pairs, key=lambda pair: pair[1], reverse=True)
+
+
+def _classify_onnx(text: str, onnx_path: Path, tokenizer_dir: Path):
+    pairs = _onnx_probabilities(text, onnx_path, tokenizer_dir)
+    label, prob = pairs[0]
+    return label, float(prob)
 
 
 def _classify_pytorch(text: str, model_dir: Path):
@@ -86,6 +95,32 @@ def _classify_pytorch(text: str, model_dir: Path):
     )
     result = classifier(text[:4000])[0]
     return result["label"], float(result["score"])
+
+
+def top_matches_finetuned(text: str, count: int = 3):
+    """En yüksek olasılıklı ``count`` kategori: [{category, score}]."""
+    if not (text or "").strip():
+        return []
+    onnx_path, model_dir = finetuned_artifacts()
+    if onnx_path.exists():
+        pairs = _onnx_probabilities(text, onnx_path, model_dir)
+    elif model_dir.exists():
+        from transformers import pipeline
+
+        classifier = pipeline(
+            "text-classification",
+            model=str(model_dir),
+            tokenizer=str(model_dir),
+            device=-1,
+            top_k=count,
+        )
+        pairs = [(r["label"], float(r["score"])) for r in classifier(text[:4000])]
+    else:
+        return []
+    return [
+        {"category": str(label), "score": round(float(score), 3)}
+        for label, score in pairs[:count]
+    ]
 
 
 def classify_finetuned(text: str):

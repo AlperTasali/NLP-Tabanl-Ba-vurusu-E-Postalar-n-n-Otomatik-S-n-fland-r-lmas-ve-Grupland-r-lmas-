@@ -127,6 +127,30 @@ class EmailApplicationUpdateSerializer(serializers.ModelSerializer):
         fields = ["status", "manual_category"]
 
 
+class DiscoverSerializer(serializers.Serializer):
+    """Girişsiz alan analizi girdisi: serbest metin ve/veya PDF CV."""
+
+    MAX_TEXT = 15000
+    MAX_FILE = 5 * 1024 * 1024
+
+    text = serializers.CharField(required=False, allow_blank=True, max_length=MAX_TEXT)
+    file = serializers.FileField(required=False, allow_null=True)
+
+    def validate(self, attrs):
+        has_text = bool((attrs.get("text") or "").strip())
+        upload = attrs.get("file")
+        if not has_text and not upload:
+            raise serializers.ValidationError(
+                "text veya file alanlarından biri zorunludur."
+            )
+        if upload:
+            if upload.size > self.MAX_FILE:
+                raise serializers.ValidationError({"file": "Dosya en fazla 5 MB olabilir."})
+            if not (upload.name or "").lower().endswith(".pdf"):
+                raise serializers.ValidationError({"file": "Yalnızca PDF kabul edilir."})
+        return attrs
+
+
 class TestEmailSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=255)
     email = serializers.EmailField()

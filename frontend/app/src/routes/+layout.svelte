@@ -10,7 +10,7 @@
 
   let { children } = $props();
 
-  const PUBLIC_ROUTES = ['/', '/login', '/register'];
+  const PUBLIC_ROUTES = ['/', '/login', '/register', '/discover'];
 
   onMount(async () => {
     await initSession();
@@ -75,6 +75,7 @@
         <a href="/test-email" class:active={isActive('/test-email')}>Test E-postası</a>
         <a href="/logs" class:active={isActive('/logs')}>İşlem Günlüğü</a>
         <a href="/exhibition" class:active={isActive('/exhibition')}>Sergi Modu</a>
+        <a href="/discover" class:active={isActive('/discover')}>Alanını Bul</a>
       </nav>
       <div class="topbar-user">
         <span class="mono-meta user-mail">{$session.user.email}</span>

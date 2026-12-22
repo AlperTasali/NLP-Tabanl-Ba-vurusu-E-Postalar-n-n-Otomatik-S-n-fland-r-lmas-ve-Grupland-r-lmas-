@@ -10,7 +10,13 @@ from companies.models import Company
 from accounts.models import Role
 
 from .classifier import _classify_rules, classify
-from .models import EmailApplication, PredictionHistory, ProcessingEvent
+from .models import (
+    ApplicationAttachment,
+    ApplicationNote,
+    EmailApplication,
+    PredictionHistory,
+    ProcessingEvent,
+)
 
 User = get_user_model()
 
@@ -499,6 +505,121 @@ class ExhibitionActivityTests(TestCase):
         self.client.force_authenticate(None)
         res = self.client.get("/api/applications/activity/")
         self.assertEqual(res.status_code, 401)
+
+
+def _make_pdf(lines):
+    """Test için tek sayfalık minimal PDF üretir (xref ofsetleri doğru)."""
+
+    def esc(s):
+        return s.replace("\\", r"\\").replace("(", r"\(").replace(")", r"\)")
+
+    content_parts = ["BT /F1 20 Tf 16 TL 56 760 Td"]
+    for line in lines:
+        content_parts.append(f"({esc(line)}) Tj T*")
+    content_parts.append("ET")
+    stream = "\n".join(content_parts).encode("ascii")
+
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        b"/Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for i, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n".encode() + body + b"\nendobj\n"
+    xref_start = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n".encode()
+    out += b"0000000000 65535 f \n"
+    for offset in offsets:
+        out += f"{offset:010d} 00000 n \n".encode()
+    out += (
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
+        f"startxref\n{xref_start}\n%%EOF\n"
+    ).encode()
+    return bytes(out)
+
+
+class DiscoverTests(TestCase):
+    """Girişsiz /discover ucu: /api/applications/discover/"""
+
+    URL = "/api/applications/discover/"
+
+    def _db_counts(self):
+        return {
+            "applications": EmailApplication.objects.count(),
+            "events": ProcessingEvent.objects.count(),
+            "history": PredictionHistory.objects.count(),
+            "notes": ApplicationNote.objects.count(),
+            "attachments": ApplicationAttachment.objects.count(),
+        }
+
+    def test_text_only_returns_full_payload_without_db_writes(self):
+        before = self._db_counts()
+        res = self.client.post(
+            self.URL,
+            {"text": "React ve TypeScript ile arayüz geliştirdim, CSS yazdım."},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        for key in (
+            "predicted_category", "confidence_score", "adapter_used", "language",
+            "top_matches", "reasons", "detected_skills", "archetype", "recommended_skills",
+        ):
+            self.assertIn(key, res.data)
+        self.assertLessEqual(len(res.data["top_matches"]), 3)
+        self.assertEqual(len(res.data["recommended_skills"]), 3)
+        self.assertIn("title", res.data["archetype"])
+        self.assertEqual(self._db_counts(), before)  # hiçbir kayıt yazılmadı
+
+    def test_pdf_upload(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        pdf = _make_pdf(["Backend Developer CV", "Django ve PostgreSQL ile REST API gelistirdim"])
+        upload = SimpleUploadedFile("cv.pdf", pdf, content_type="application/pdf")
+        before = self._db_counts()
+        res = self.client.post(self.URL, {"file": upload}, format="multipart")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(self._db_counts(), before)
+
+    def test_empty_request_400(self):
+        res = self.client.post(self.URL, {}, format="json")
+        self.assertEqual(res.status_code, 400)
+
+    def test_non_pdf_file_400(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        upload = SimpleUploadedFile("cv.txt", b"merhaba", content_type="text/plain")
+        res = self.client.post(self.URL, {"file": upload}, format="multipart")
+        self.assertEqual(res.status_code, 400)
+
+    def test_broken_pdf_400(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        upload = SimpleUploadedFile("cv.pdf", b"bozuk-pdf", content_type="application/pdf")
+        res = self.client.post(self.URL, {"file": upload}, format="multipart")
+        self.assertEqual(res.status_code, 400)
+
+    def test_recommended_skills_excludes_detected(self):
+        from .archetypes import recommended_skills_for
+
+        recommended = recommended_skills_for(
+            "Frontend Developer", ["react", "css"], count=3
+        )
+        self.assertEqual(len(recommended), 3)
+        self.assertNotIn("react", recommended)
+        self.assertNotIn("css", recommended)
+
+    def test_discover_is_auth_free(self):
+        # APIClient varsayılan olarak kimliksizdir; AllowAny olduğu için 401 değil 200 alınır
+        res = self.client.post(
+            self.URL, {"text": "Python ve veri analizi ile ilgileniyorum."}, format="json"
+        )
+        self.assertEqual(res.status_code, 200, res.content)
 
 
 class ExtractionTests(TestCase):

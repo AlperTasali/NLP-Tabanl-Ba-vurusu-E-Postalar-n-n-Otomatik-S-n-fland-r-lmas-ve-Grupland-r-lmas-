@@ -88,6 +88,7 @@
       <span class="brand-word">BAŞVURU</span>
     </span>
     <nav class="landing-nav">
+      <a class="nav-link" href="/discover">Alanını Bul</a>
       <a class="nav-link" href="/login">Giriş yap</a>
       <a class="nav-link" href="/register">Kayıt ol</a>
     </nav>
@@ -116,6 +117,7 @@
         {:else}
           <Button variant="primary" loading={demoBusy} onclick={enterDemo}>Demoyu aç</Button>
           <Button variant="outline" onclick={() => goto('/register')}>Kayıt ol</Button>
+          <Button variant="ghost" onclick={() => goto('/discover')}>Alanını Bul →</Button>
         {/if}
       </div>
       <p class="mono-meta hero-note">Demo hesabı hazır gelir: 15 gerçek CV başvurusu, 8 kategoride değişen güvenlerle.</p>
