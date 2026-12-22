@@ -31,6 +31,7 @@
   ];
 
   let text = $state('');
+  let displayName = $state('');
   let file = $state(null);
   let fileName = $state('');
   let loading = $state(false);
@@ -149,6 +150,12 @@
     ctx.fillStyle = paper;
     ctx.font = '600 42px "IBM Plex Mono"';
     ctx.fillText('BAŞVURU // ALANINI BUL', 64, 118);
+    if (displayName.trim()) {
+      ctx.fillStyle = signal;
+      ctx.font = '600 34px "IBM Plex Mono"';
+      const nameLabel = `${displayName.trim().toLocaleUpperCase('tr-TR')} // ${(result.archetype?.title ?? '').toLocaleUpperCase('tr-TR')}`;
+      ctx.fillText(nameLabel.slice(0, 48), 64, 162);
+    }
 
     // Etiket
     ctx.fillStyle = signal;
@@ -264,6 +271,15 @@
   </header>
 
   <form class="form-card" onsubmit={analyze}>
+    <label class="mono-label" for="discover-name">Adın / takma adın (opsiyonel, karnede görünür)</label>
+    <input
+      id="discover-name"
+      type="text"
+      maxlength="40"
+      bind:value={displayName}
+      placeholder="Örn. Yılmaz"
+    />
+
     <label class="mono-label" for="discover-text">2 cümleyle kendin</label>
     <textarea
       id="discover-text"
@@ -312,6 +328,12 @@
       </h2>
       <p class="headline result-archetype">{result.archetype.title}</p>
       <p class="result-summary">{result.archetype.summary}</p>
+      {#if result.archetype.mini_project}
+        <div class="mini-project">
+          <span class="mono-label mini-title">Mini proje önerisi</span>
+          <p>{result.archetype.mini_project}</p>
+        </div>
+      {/if}
 
       <div class="result-meta">
         <CategoryChip categoryValue={result.predicted_category} />
@@ -549,6 +571,33 @@
   .result-summary {
     margin: 0 0 var(--space-3);
     line-height: 1.55;
+  }
+
+  .mini-project {
+    border: var(--border);
+    background: var(--paper);
+    padding: var(--space-3);
+    margin: 0 0 var(--space-3);
+  }
+
+  .mini-project p {
+    margin: var(--space-1) 0 0;
+    line-height: 1.5;
+  }
+
+  .mini-title {
+    color: var(--signal-text);
+  }
+
+  #discover-name {
+    width: 100%;
+    border: var(--border);
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: 0;
+    padding: var(--space-3);
+    font-size: 16px;
+    margin-bottom: var(--space-2);
   }
 
   .result-meta {

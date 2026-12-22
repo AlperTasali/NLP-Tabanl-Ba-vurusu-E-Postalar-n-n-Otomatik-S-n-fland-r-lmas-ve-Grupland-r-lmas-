@@ -11,6 +11,7 @@ ARCHETYPES = {
             "Görünen her şeyin sahibisin: tasarımı koda çevirirsin. "
             "HTML/CSS/JS ile ekranları kurar, kullanıcının ilk izlenimini sen yazarsın."
         ),
+        "mini_project": "Bu hafta: kişisel portföy sayfanı Svelte veya React ile yayınla; bir GitHub Pages linki yeter.",
     },
     "Backend Developer": {
         "title": "Sistemin Motoru",
@@ -18,6 +19,7 @@ ARCHETYPES = {
             "Uygulamanın arkasındaki mantığı ve veriyi yönetirsin. "
             "API'ler, veritabanı ve iş kuralları senin elinden geçer."
         ),
+        "mini_project": "Bu hafta: Django ile küçük bir not API'si yaz (liste/ekle/sil) ve SQLite yerine PostgreSQL'e bağla.",
     },
     "Mobile Developer": {
         "title": "Cebindeki Usta",
@@ -25,6 +27,7 @@ ARCHETYPES = {
             "İnsanların gün boyu elinde tuttuğu uygulamayı sen yaparsın. "
             "Küçük ekran, büyük sorumluluk: performans ve deneyim senin işin."
         ),
+        "mini_project": "Bu hafta: Flutter veya React Native ile tek ekranlık bir yapılacaklar uygulaması yap ve telefonda çalıştır.",
     },
     "Data Scientist": {
         "title": "Veri Dedektifi",
@@ -32,6 +35,7 @@ ARCHETYPES = {
             "Dağınık veriden anlam çıkarırsın: temizler, incelersin, modele dönüştürürsün. "
             "İstatistik ve kod, senin iki alet çantan."
         ),
+        "mini_project": "Bu hafta: açık bir CSV veri setinde pandas ile 5 soruyu cevaplayan kısa bir notebook yaz.",
     },
     "DevOps Engineer": {
         "title": "Altyapı Kumandanı",
@@ -39,6 +43,7 @@ ARCHETYPES = {
             "Kodun çalıştığı ortamı sen kurar ve ayakta tutarsın: sunucular, konteynerler, "
             "otomatik dağıtım. Kimse fark etmez ama sen yoksan hiçbir şey çalışmaz."
         ),
+        "mini_project": "Bu hafta: bir küçük Dockerfile'ı yaz, compose ile ayağa kaldır ve GitHub Actions'ta otomatik test ekle.",
     },
     "QA Engineer": {
         "title": "Kalite Bekçisi",
@@ -46,6 +51,7 @@ ARCHETYPES = {
             "Her şeyin kırıldığı yeri önce sen bulursun. Test yazar, hataları izler, "
             "ürünün güvenilir çıkmasını sağlarsın."
         ),
+        "mini_project": "Bu hafta: mevcut bir açık kaynak projeye Playwright ile 3 uçtan uca test yaz.",
     },
     "UI/UX Designer": {
         "title": "Deneyim Tasarımcısı",
@@ -53,6 +59,7 @@ ARCHETYPES = {
             "Kullanıcının ne hissettiğini sen tasarlarsın: araştırma, akış, prototip. "
             "Figma senin atölyen, kullanıcı senin öğretmenin."
         ),
+        "mini_project": "Bu hafta: bir uygulamanın 3 ekranını Figma'da yeniden tasarla ve tıklanabilir prototip hazırla.",
     },
     "Network Engineer": {
         "title": "Ağ Mimarı",
@@ -60,6 +67,7 @@ ARCHETYPES = {
             "Makinelerin birbiriyle konuşmasını sağlarsın: yönlendirme, güvenlik duvarları, "
             "bağlantı sorunlarını çözmek senin günlük işin."
         ),
+        "mini_project": "Bu hafta: Wireshark ile bir HTTP isteğini yakalayıp TCP el sıkışmasını adım adım anlat.",
     },
     "": {
         "title": "Keşif Modunda",
@@ -67,6 +75,7 @@ ARCHETYPES = {
             "Henüz net bir alan işareti yok; bu bir eksiklik değil, başlangıç. "
             "Birkaç ders ve küçük proje deneyerek yönünü belirleyebilirsin."
         ),
+        "mini_project": "Bu hafta: ilgini çeken 3 alanı seç, her birinde 1 saatlik küçük bir deneme projesi yap ve hangisinin seni çektiğine bak.",
     },
 }
 

@@ -89,6 +89,11 @@ class ChangePasswordView(generics.GenericAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
+        from applications.demo import demo_guard
+
+        denied = demo_guard(request)
+        if denied:
+            return denied
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 

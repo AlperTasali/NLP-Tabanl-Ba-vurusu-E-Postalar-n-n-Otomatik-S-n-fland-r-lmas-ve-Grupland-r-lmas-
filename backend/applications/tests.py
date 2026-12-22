@@ -574,6 +574,7 @@ class DiscoverTests(TestCase):
         self.assertLessEqual(len(res.data["top_matches"]), 3)
         self.assertEqual(len(res.data["recommended_skills"]), 3)
         self.assertIn("title", res.data["archetype"])
+        self.assertTrue(res.data["archetype"].get("mini_project"))
         self.assertEqual(self._db_counts(), before)  # hiçbir kayıt yazılmadı
 
     def test_pdf_upload(self):
@@ -816,6 +817,75 @@ class StudentInboxTests(TestCase):
         }
         for app in EmailApplication.objects.filter(company=company):
             self.assertIn(app.predicted_category, valid)
+
+
+class DemoProtectionTests(TestCase):
+    """Sergide paylaşılan demo hesapları yıkıcı işlemlerden korunur."""
+
+    def setUp(self):
+        self.company = Company.objects.create(name="Demo Koruma Şirketi", email="dk@test.com")
+        self.admin_role = Role.objects.create(code="admin", name="Admin")
+        self.demo_user = User.objects.create_user(
+            email="demo@basvuru.test", password="GucluParola123!",
+            company=self.company, role=self.admin_role,
+        )
+        self.normal_user = User.objects.create_user(
+            email="gercek@test.com", password="GucluParola123!",
+            company=self.company, role=self.admin_role,
+        )
+        self.application = EmailApplication.objects.create(
+            company=self.company, subject="Korunan", message_id="<dl@local>"
+        )
+        self.client = APIClient()
+
+    def test_demo_user_cannot_delete_application(self):
+        self.client.force_authenticate(self.demo_user)
+        res = self.client.delete(f"/api/applications/{self.application.id}/")
+        self.assertEqual(res.status_code, 403)
+        self.assertTrue(EmailApplication.objects.filter(id=self.application.id).exists())
+
+    def test_demo_user_cannot_bulk_update(self):
+        self.client.force_authenticate(self.demo_user)
+        res = self.client.post(
+            "/api/applications/bulk/",
+            {"ids": [self.application.id], "status": "accepted"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 403)
+
+    def test_demo_user_cannot_change_workspace_profile(self):
+        self.client.force_authenticate(self.demo_user)
+        res = self.client.patch(
+            f"/api/companies/{self.company.id}/",
+            {"workspace_profile": "student"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 403)
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.workspace_profile, "hr")
+
+    def test_demo_user_cannot_change_password(self):
+        self.client.force_authenticate(self.demo_user)
+        res = self.client.post(
+            "/api/auth/change-password/",
+            {"current_password": "GucluParola123!", "new_password": "BaskaParola789!"},
+        )
+        self.assertEqual(res.status_code, 403)
+
+    def test_demo_user_can_clear_stand_cards(self):
+        EmailApplication.objects.create(
+            company=self.company, subject="Stant",
+            source=EmailApplication.Source.STAND, message_id="<dl-stand@local>",
+        )
+        self.client.force_authenticate(self.demo_user)
+        res = self.client.post("/api/applications/stand/clear/")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.data["deleted"], 1)
+
+    def test_normal_user_can_delete(self):
+        self.client.force_authenticate(self.normal_user)
+        res = self.client.delete(f"/api/applications/{self.application.id}/")
+        self.assertEqual(res.status_code, 204)
 
 
 class StandBridgeTests(TestCase):

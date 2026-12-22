@@ -3,6 +3,8 @@ from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from applications.demo import demo_guard
+
 from .models import Company
 from .serializers import CompanySerializer
 
@@ -18,6 +20,9 @@ class CompanyDetailView(generics.RetrieveUpdateAPIView):
 
     def update(self, request, *args, **kwargs):
         if "workspace_profile" in request.data:
+            denied = demo_guard(request)
+            if denied:
+                return denied
             role_code = getattr(request.user.role, "code", None) if request.user.role else None
             if role_code != "admin":
                 return Response(

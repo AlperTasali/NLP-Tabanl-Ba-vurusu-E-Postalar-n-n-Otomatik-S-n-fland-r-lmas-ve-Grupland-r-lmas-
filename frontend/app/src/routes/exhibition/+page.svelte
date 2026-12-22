@@ -60,6 +60,30 @@
   };
   let sampleCursor = 0;
 
+  // Oto vitrin (attract mode): 25 sn'de bir örnek fırlat; ziyaretçi mesajı gelince durur
+  let attractMode = $state(false);
+  let attractTimer = null;
+  let lastStandSeen = null;
+
+  function startAttract() {
+    attractMode = true;
+    clearInterval(attractTimer);
+    attractTimer = setInterval(() => {
+      if (attractMode && !polling) launchSample();
+    }, 25000);
+  }
+
+  function stopAttract() {
+    attractMode = false;
+    clearInterval(attractTimer);
+    attractTimer = null;
+  }
+
+  function toggleAttract() {
+    if (attractMode) stopAttract();
+    else startAttract();
+  }
+
   async function renderQr(content) {
     if (!content) {
       qrSvg = '';
@@ -152,6 +176,7 @@
   function handleGlobalKey(event) {
     if (isTypingTarget(event.target) || !isAdmin) return;
     if (event.key === 'd' || event.key === 'D') launchSample();
+    if (event.key === 'o' || event.key === 'O') toggleAttract();
     if (event.key === 'n' || event.key === 'N') {
       if (standCount > 0) clearStand();
     }
@@ -202,6 +227,11 @@
       summary = await api.applications.summary();
       if (isAdmin && Date.now() - lastStatusAt > 10000) {
         await refreshStandStatus();
+      }
+      const newest = latestApps[0];
+      if (newest?.source === 'stand' && newest.id !== lastStandSeen) {
+        lastStandSeen = newest.id;
+        if (attractMode) stopAttract();
       }
       lastUpdate = new Date();
       pollError = '';
@@ -279,6 +309,7 @@
   onDestroy(() => {
     if (countdownTimer) clearInterval(countdownTimer);
     window.removeEventListener('keydown', handleGlobalKey);
+    clearInterval(attractTimer);
   });
 
   $effect(() => {
@@ -325,6 +356,9 @@
             onclick={toggleStand}
           >
             Ziyaretçi QR: {standEnabled ? 'Açık' : 'Kapalı'}
+          </button>
+          <button type="button" class="ctrl-btn" class:ctrl-on={attractMode} onclick={toggleAttract}>
+            Oto Vitrin: {attractMode ? 'Açık' : 'Kapalı'} (O)
           </button>
           <button type="button" class="ctrl-btn" onclick={launchSample}>
             Örnek Fırlat (D)

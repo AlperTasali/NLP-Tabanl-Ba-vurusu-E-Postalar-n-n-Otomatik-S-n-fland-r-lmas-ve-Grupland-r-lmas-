@@ -14,11 +14,15 @@
     // Giris yapmis kullanici da landing'i gorebilir; otomatik yonlendirme yok.
   });
 
-  async function enterDemo() {
+  async function enterDemo(kind = 'hr') {
     demoBusy = true;
     demoError = '';
+    const credentials =
+      kind === 'student'
+        ? { email: 'ogrenci@demo.test', password: 'OgrenciDemo123!' }
+        : { email: 'demo@basvuru.test', password: 'GucluParola123!' };
     try {
-      await login('demo@basvuru.test', 'GucluParola123!');
+      await login(credentials.email, credentials.password);
       goto('/applications');
     } catch {
       demoError = 'Demo girişi başarısız. Önce kayıt olup kendi hesabınızı açın.';
@@ -116,8 +120,12 @@
             Başvurulara git
           </Button>
         {:else}
-          <Button variant="primary" loading={demoBusy} onclick={enterDemo}>Demoyu aç</Button>
-          <Button variant="outline" onclick={() => goto('/register')}>Kayıt ol</Button>
+          <Button variant="primary" loading={demoBusy} onclick={() => enterDemo('hr')}>
+            İK Panosunu Aç
+          </Button>
+          <Button variant="outline" loading={demoBusy} onclick={() => enterDemo('student')}>
+            Öğrenci Panosunu Aç
+          </Button>
           <Button variant="ghost" onclick={() => goto('/discover')}>Alanını Bul →</Button>
         {/if}
       </div>

@@ -24,6 +24,7 @@ from mailbox.imap_service import (
 )
 
 from .archetypes import archetype_for, recommended_skills_for
+from .demo import demo_guard
 from .classifier import (
     ADAPTER_DISPLAY_NAMES,
     MODEL_INFO,
@@ -289,6 +290,12 @@ class EmailApplicationDetailView(generics.RetrieveUpdateDestroyAPIView):
         updated = serializer.save()
         _record_history(updated, old_status, old_manual, self.request.user)
 
+    def destroy(self, request, *args, **kwargs):
+        denied = demo_guard(request)
+        if denied:
+            return denied
+        return super().destroy(request, *args, **kwargs)
+
     def perform_destroy(self, instance):
         # Ek dosyalarını storage'dan da kaldır (KVKK silme bütünlüğü)
         for attachment in instance.attachments.all():
@@ -364,6 +371,9 @@ class ApplicationsBulkView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        denied = demo_guard(request)
+        if denied:
+            return denied
         serializer = BulkUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
