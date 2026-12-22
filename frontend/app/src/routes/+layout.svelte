@@ -7,6 +7,7 @@
   import { onMount } from 'svelte';
 
   import { initSession, logout, session } from '#lib/store.js';
+  import { loadTaxonomy, taxonomy } from '#lib/taxonomy.js';
 
   let { children } = $props();
 
@@ -14,6 +15,16 @@
 
   onMount(async () => {
     await initSession();
+  });
+
+  // Oturum açan kullanıcı değişince taksonomiyi yükle (hr | student)
+  let taxonomyLoadedFor = null;
+  $effect(() => {
+    const userId = $session.user?.id ?? null;
+    if (userId && userId !== taxonomyLoadedFor) {
+      taxonomyLoadedFor = userId;
+      loadTaxonomy();
+    }
   });
 
   const AUTH_ROUTES = ['/login', '/register'];
@@ -67,6 +78,7 @@
       <a class="brand" href="/" aria-label="Ana sayfa">
         <span class="brand-mark" aria-hidden="true"></span>
         <span class="brand-word">BAŞVURU</span>
+        <span class="profile-badge">{$taxonomy.profile === 'student' ? 'ÖĞRENCİ MODU' : 'İK MODU'}</span>
       </a>
       <nav class="topnav" aria-label="Ana menü">
         <a href="/applications" class:active={isActive('/applications')}>Başvurular</a>
@@ -184,6 +196,17 @@
     height: 22px;
     background: var(--signal);
     border: var(--border);
+  }
+
+  .profile-badge {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    border: 2px solid var(--ink);
+    background: var(--card);
+    padding: 2px 6px;
+    white-space: nowrap;
   }
 
   .brand-word {

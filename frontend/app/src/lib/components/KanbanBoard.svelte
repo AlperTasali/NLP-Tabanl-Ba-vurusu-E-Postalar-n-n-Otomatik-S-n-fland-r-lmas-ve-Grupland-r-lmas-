@@ -1,11 +1,12 @@
 <script>
   import { dndzone } from 'svelte-dnd-action';
 
-  import { COLUMNS } from '../categories.js';
+  import { buildColumns, taxonomy } from '../taxonomy.js';
   import ApplicationCard from './ApplicationCard.svelte';
   import CategoryIcon from './CategoryIcon.svelte';
 
   let { columns = $bindable({}), onmove = () => {}, onopen = () => {}, isNewFn = () => false } = $props();
+  const columnDefs = $derived(buildColumns($taxonomy));
 
   function handleFinalize(event, columnKey) {
     columns[columnKey] = event.detail.items;
@@ -19,12 +20,12 @@
 
 <!-- Yatay şeritler: her kategori bir şerit, kartlar soldan sağa akar -->
 <div class="board" aria-label="Başvuru kartları">
-  {#each COLUMNS as column (column.key)}
+  {#each columnDefs as column (column.key)}
     <section class="lane col-{column.key}" aria-label={column.short}>
       <header class="lane-head">
         <CategoryIcon icon={column.icon} size={20} />
         <span class="lane-name">
-          {column.key === 'unclassified' ? 'Sınıflandırılmamış' : column.name}
+          {column.key === 'unclassified' ? 'Sınıflandırılmamış' : column.short}
         </span>
         <span class="lane-count mono-meta">{(columns[column.key] ?? []).length}</span>
       </header>

@@ -1,5 +1,6 @@
 <script>
-  import { STATUS_LABELS, effectiveCategoryKey } from '../categories.js';
+  import { STATUS_LABELS } from '../categories.js';
+  import { effectiveKeyFor, taxonomy } from '../taxonomy.js';
   import { formatDateTime, formatPercent } from '../tr.js';
   import CategoryChip from './CategoryChip.svelte';
   import CategoryIcon from './CategoryIcon.svelte';
@@ -31,7 +32,7 @@
     <span class="mono-meta header-meta">Durum</span>
   </div>
   {#each items as item (item.id)}
-    <div class="row cat-{effectiveCategoryKey(item)}" class:selected={selectedIds.includes(item.id)}>
+    <div class="row cat-{effectiveKeyFor($taxonomy, item)}" class:selected={selectedIds.includes(item.id)}>
       <label class="select-cell" aria-label={`${item.subject || 'Başvuru'} seç`}>
         <input
           type="checkbox"
@@ -43,7 +44,7 @@
         <PhotoAvatar
           applicationId={item.id}
           attachmentId={item.photo_attachment_id}
-          tone={`var(--cat-${effectiveCategoryKey(item)}-solid)`}
+          tone={`var(--cat-${effectiveKeyFor($taxonomy, item)}-solid)`}
           initials={(item.sender_name || item.sender_email || '?')
             .trim()
             .split(/\s+/)

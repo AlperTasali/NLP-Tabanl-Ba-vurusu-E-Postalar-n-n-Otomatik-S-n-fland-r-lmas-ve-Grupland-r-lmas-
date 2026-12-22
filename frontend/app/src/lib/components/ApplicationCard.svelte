@@ -1,12 +1,13 @@
 <script>
-  import { effectiveCategoryKey, categoryMeta } from '../categories.js';
+  import { effectiveKeyFor, metaFor, taxonomy } from '../taxonomy.js';
   import { formatDateTime, formatPercent } from '../tr.js';
   import CategoryChip from './CategoryChip.svelte';
   import CategoryIcon from './CategoryIcon.svelte';
   import PhotoAvatar from './PhotoAvatar.svelte';
 
   let { item, onopen = () => {}, isNewFlag = false } = $props();
-  const meta = $derived(categoryMeta(item.manual_category || item.predicted_category));
+  const meta = $derived(metaFor($taxonomy, item.manual_category === 'unclassified' ? '' : item.manual_category || item.predicted_category));
+  const catKey = $derived(effectiveKeyFor($taxonomy, item));
   const initials = $derived(
     (item.sender_name || item.sender_email || '?')
       .trim()
@@ -18,16 +19,16 @@
   );
 </script>
 
-<button type="button" class="card cat-{effectiveCategoryKey(item)}" onclick={() => onopen(item)}>
+<button type="button" class="card cat-{catKey}" onclick={() => onopen(item)}>
   <span class="card-top">
     <span class="card-top-main">
       <PhotoAvatar
         applicationId={item.id}
         attachmentId={item.photo_attachment_id}
         {initials}
-        tone={`var(--cat-${effectiveCategoryKey(item)}-solid)`}
+        tone={`var(--cat-${catKey}-solid)`}
       />
-      <CategoryChip categoryValue={meta.name} small />
+      <CategoryChip categoryValue={meta.unknown ? meta.short : meta.name} small />
     </span>
     {#if item.confidence_score !== null && item.confidence_score !== undefined}
       <span class="mono-meta conf">{formatPercent(item.confidence_score)}</span>

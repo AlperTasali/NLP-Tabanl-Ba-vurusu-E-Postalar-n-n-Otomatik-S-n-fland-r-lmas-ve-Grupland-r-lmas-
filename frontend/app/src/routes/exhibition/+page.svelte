@@ -5,11 +5,12 @@
   import CategoryChip from '#lib/components/CategoryChip.svelte';
   import CategoryIcon from '#lib/components/CategoryIcon.svelte';
   import { api } from '#lib/api.js';
-  import { COLUMNS, categoryMeta } from '#lib/categories.js';
+  import { buildColumns, metaFor, taxonomy } from '#lib/taxonomy.js';
   import { terminalLine, timeOf } from '#lib/processing.js';
   import { formatDateTime, formatPercent } from '#lib/tr.js';
 
   const POLL_SECONDS = 6;
+  const columnDefs = $derived(buildColumns($taxonomy));
   const SYNC_MIN_INTERVAL_MS = 30000;
 
   let rootEl = $state(null);
@@ -41,7 +42,7 @@
     const classified = [...events]
       .reverse()
       .find((e) => e.step === 'classified' && e.application?.id === spot.id);
-    return classified?.detail?.adapter ?? '-';
+    return classified?.detail?.adapter ?? ($taxonomy.profile === 'student' ? 'Adapter-5 (öğrenci TF-IDF)' : '-');
   });
   const isNew = (app) =>
     app?.created_at && Date.now() - new Date(app.created_at).getTime() < 15 * 60 * 1000;
@@ -268,7 +269,7 @@
 
       <div class="board-feed">
         <div class="board" aria-label="Kategori sayaçları">
-          {#each COLUMNS as column (column.key)}
+          {#each columnDefs as column (column.key)}
             <div class="board-tile tile-{column.key}">
               <span class="tile-top">
                 <CategoryIcon icon={column.icon} size={15} />
@@ -285,7 +286,7 @@
           <span class="mono-label feed-title">Son gelen kartlar</span>
           {#each latestApps.slice(0, 5) as app (app.id)}
             <div class="feed-row">
-              <span class="feed-cat cat-{categoryMeta(app.manual_category || app.predicted_category).key}"></span>
+              <span class="feed-cat cat-{metaFor($taxonomy, app.manual_category === 'unclassified' ? '' : app.manual_category || app.predicted_category).key}"></span>
               <span class="feed-main">
                 <span class="feed-subject">{app.subject || '(konusuz)'}</span>
                 <span class="mono-meta feed-meta">

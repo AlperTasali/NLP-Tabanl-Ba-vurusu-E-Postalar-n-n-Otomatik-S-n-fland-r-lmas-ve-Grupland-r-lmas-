@@ -115,7 +115,11 @@ def classify_student(text: str):
         feature_names = pipeline.named_steps["tfidf"].get_feature_names_out()
         contributions = coef[best_idx] * vector.toarray()[0]
         top_idx = contributions.argsort()[::-1][:5]
-        reasons = [str(feature_names[i]) for i in top_idx if contributions[i] > 0]
+        reasons = [
+            str(feature_names[i]).split('__')[-1]
+            for i in top_idx
+            if contributions[i] > 0
+        ]
     except Exception:
         reasons = []
     return str(label), confidence, reasons

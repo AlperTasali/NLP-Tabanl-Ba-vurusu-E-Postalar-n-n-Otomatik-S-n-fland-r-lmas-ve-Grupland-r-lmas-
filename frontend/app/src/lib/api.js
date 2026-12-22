@@ -217,6 +217,10 @@ export const api = {
 
   mlInfo: () => request('/ml-info/'),
 
+  taxonomy: {
+    get: () => request('/applications/taxonomy/'),
+  },
+
   // Girişsiz alan analizi: metin ve/veya PDF CV
   discover: {
     analyze: (text, file) => {

@@ -96,15 +96,15 @@
 
   <section class="hero">
     <div class="hero-copy reveal">
-      <p class="mono-label kicker"><span class="kicker-sq" aria-hidden="true"></span> Posta kutusu → Kanban</p>
+      <p class="mono-label kicker"><span class="kicker-sq" aria-hidden="true"></span> Çok profilli e-posta gruplama</p>
       <h1 class="display hero-title">
         Posta kutundan<br />
         karta<span class="hero-dot">.</span>
       </h1>
       <p class="hero-sub">
-        İş başvurusu e-postaları IMAP ile çekilir, CV PDF'leri okunur,
-        eğitilmiş model pozisyonu tahmin eder — siz yalnızca kartları
-        sürükleyip işinizi yaparsınız.
+        İK başvuruları, üniversite gelen kutunuz ya da herhangi bir e-posta
+        akışı: IMAP'ten çekilir, CV/PDF ekleri okunur, eğitilmiş modeller
+        konuya göre gruplar. Siz yalnızca kartları yönetirsiniz.
       </p>
       {#if demoError}
         <p class="demo-error mono-meta" role="alert">{demoError}</p>
@@ -120,7 +120,7 @@
           <Button variant="ghost" onclick={() => goto('/discover')}>Alanını Bul →</Button>
         {/if}
       </div>
-      <p class="mono-meta hero-note">Demo hesabı hazır gelir: 15 gerçek CV başvurusu, 8 kategoride değişen güvenlerle.</p>
+      <p class="mono-meta hero-note">İki demo hazır: İK (15 gerçek CV başvurusu) ve Öğrenci Gelen Kutusu (17 üniversite maili). Girişsiz denemek için: Alanını Bul.</p>
     </div>
 
     <div class="hero-visual reveal" style="--d:120ms" aria-hidden="true">

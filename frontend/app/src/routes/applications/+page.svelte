@@ -13,7 +13,8 @@
   import PhotoAvatar from '#lib/components/PhotoAvatar.svelte';
   import SegmentedControl from '#lib/components/SegmentedControl.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
-  import { COLUMNS, STATUS_LABELS, effectiveCategoryKey } from '#lib/categories.js';
+  import { STATUS_LABELS } from '#lib/categories.js';
+  import { buildColumns, effectiveKeyFor, taxonomy } from '#lib/taxonomy.js';
   import { api } from '#lib/api.js';
   import { formatDateTime, formatPercent } from '#lib/tr.js';
 
@@ -79,7 +80,8 @@
     return !!item?.id && newIds.has(item.id);
   }
 
-  let columns = $state(Object.fromEntries(COLUMNS.map((c) => [c.key, []])));
+  const columnDefs = $derived(buildColumns($taxonomy));
+  let columns = $state({});
 
   let selected = $state(null);
   let detail = $state(null);
@@ -91,9 +93,9 @@
   let actionBusy = $state(false);
 
   function groupColumns(list) {
-    const grouped = Object.fromEntries(COLUMNS.map((c) => [c.key, []]));
+    const grouped = Object.fromEntries(columnDefs.map((c) => [c.key, []]));
     for (const item of list) {
-      const key = effectiveCategoryKey(item);
+      const key = effectiveKeyFor($taxonomy, item);
       (grouped[key] ?? (grouped[key] = [])).push(item);
     }
     return grouped;
@@ -150,9 +152,9 @@
   async function handleMove(itemId, columnKey) {
     const item = items.find((i) => i.id === itemId);
     if (!item) return;
-    if (effectiveCategoryKey(item) === columnKey) return; // aynı kolon: PATCH yok
-    const meta = COLUMNS.find((c) => c.key === columnKey);
-    const manualValue = columnKey === 'unclassified' ? 'unclassified' : meta.name;
+    if (effectiveKeyFor($taxonomy, item) === columnKey) return; // aynı kolon: PATCH yok
+    const meta = columnDefs.find((c) => c.key === columnKey);
+    const manualValue = columnKey === 'unclassified' ? 'unclassified' : meta.code;
     try {
       await api.applications.patch(itemId, { manual_category: manualValue });
       item.manual_category = manualValue;
@@ -322,11 +324,11 @@
       <span class="mono-label">sınıflandırılmamış</span>
     </div>
     <div class="dist" aria-label="Kategori dağılımı">
-      {#each COLUMNS as col (col.key)}
+      {#each columnDefs as col (col.key)}
         {@const count =
           col.key === 'unclassified'
             ? (summary.unclassified ?? 0)
-            : (summary.by_category?.[col.name] ?? 0)}
+            : (summary.by_category?.[col.code] ?? 0)}
         <div class="dist-row">
           <span class="dist-label mono-meta">
             <CategoryIcon icon={col.icon} size={13} />
@@ -376,8 +378,8 @@
     <select bind:value={categoryFilter} onchange={load} aria-label="Kategoriye göre filtrele">
       <option value="">Tümü</option>
       <option value="unclassified">Sınıflandırılmamış</option>
-      {#each COLUMNS.filter((c) => c.key !== 'unclassified') as col}
-        <option value={col.name}>{col.name}</option>
+      {#each columnDefs.filter((c) => c.key !== 'unclassified') as col}
+        <option value={col.code}>{col.short}</option>
       {/each}
     </select>
   </label>
@@ -424,8 +426,8 @@
       <select id="bulk-category" aria-label="Toplu kategori">
         <option value="">Seç…</option>
         <option value="unclassified">Sınıflandırılmamış</option>
-        {#each COLUMNS.filter((c) => c.key !== 'unclassified') as col}
-          <option value={col.name}>{col.name}</option>
+        {#each columnDefs.filter((c) => c.key !== 'unclassified') as col}
+          <option value={col.code}>{col.short}</option>
         {/each}
       </select>
     </label>
@@ -530,7 +532,7 @@
             .map((w) => w[0])
             .join('')
             .toLocaleUpperCase('tr-TR')}
-          tone={`var(--cat-${effectiveCategoryKey(detail)}-solid)`}
+          tone={`var(--cat-${effectiveKeyFor($taxonomy, detail)}-solid)`}
           large
         />
       {/if}
@@ -635,19 +637,19 @@
 
     <h4 class="mono-label section-label">Şu kategoriye taşı</h4>
     <div class="picker">
-      {#each COLUMNS as col (col.key)}
+      {#each columnDefs as col (col.key)}
         <button
           type="button"
           class="picker-block pick-{col.key}"
-          class:active={effectiveCategoryKey(detail) === col.key}
+          class:active={effectiveKeyFor($taxonomy, detail) === col.key}
           disabled={actionBusy}
           onclick={() =>
             patchSelected({
-              manual_category: col.key === 'unclassified' ? 'unclassified' : col.name,
+              manual_category: col.key === 'unclassified' ? 'unclassified' : col.code,
             })}
         >
           <CategoryIcon icon={col.icon} size={18} />
-          <span>{col.key === 'unclassified' ? 'Sınıflandırılmamış' : col.name}</span>
+          <span>{col.key === 'unclassified' ? 'Sınıflandırılmamış' : col.short}</span>
         </button>
       {/each}
     </div>

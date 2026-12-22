@@ -12,6 +12,25 @@
   let error = $state('');
   let loading = $state(false);
 
+  async function quickLogin(kind) {
+    const creds =
+      kind === 'student'
+        ? { email: 'ogrenci@demo.test', password: 'OgrenciDemo123!' }
+        : { email: 'demo@basvuru.test', password: 'GucluParola123!' };
+    email = creds.email;
+    password = creds.password;
+    error = '';
+    loading = true;
+    try {
+      await login(creds.email, creds.password);
+      goto('/applications');
+    } catch (err) {
+      error = err.message || 'Giriş yapılamadı.';
+    } finally {
+      loading = false;
+    }
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     error = '';
@@ -30,7 +49,7 @@
 <div class="login-wrap">
   <section class="hero">
     <Sunburst size={200} />
-    <h1 class="vitrin-title hero-title">Uygulama Adı</h1>
+    <h1 class="vitrin-title hero-title">BAŞVURU</h1>
     <p class="hero-sub mono-label">İş başvurusu e-postaları · Otomatik sınıflandırma</p>
   </section>
 
@@ -61,6 +80,11 @@
     <Button type="submit" loading={loading} variant="primary">
       Giriş yap
     </Button>
+
+    <div class="demo-row" aria-label="Hızlı demo girişleri">
+      <Button variant="outline" onclick={() => quickLogin('hr')}>İK Demo</Button>
+      <Button variant="outline" onclick={() => quickLogin('student')}>Öğrenci Demo</Button>
+    </div>
 
     <p class="footer-line">
       Hesabın yok mu?
@@ -110,6 +134,16 @@
   .form-sub {
     margin: 0 0 var(--space-3);
     color: var(--muted);
+  }
+
+  .demo-row {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+  }
+
+  .demo-row :global(.btn) {
+    flex: 1;
   }
 
   .footer-line {

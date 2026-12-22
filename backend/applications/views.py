@@ -928,6 +928,38 @@ class MlInfoView(APIView):
             },
         ]
 
+        # Öğrenci gelen kutusu modeli (Adapter-5)
+        student_metrics = {}
+        _student_metrics_path = (
+            Path(__file__).resolve().parents[1]
+            / "ml_artifacts"
+            / "student_inbox_metrics.json"
+        )
+        if _student_metrics_path.exists():
+            try:
+                student_metrics = json.loads(
+                    _student_metrics_path.read_text(encoding="utf-8")
+                )
+            except (ValueError, OSError):
+                student_metrics = {}
+        adapters_payload.append(
+            {
+                "name": "Adapter-5",
+                "type": "Öğrenci Gelen Kutusu TF-IDF + LR",
+                "status": "production-student"
+                if getattr(request.user.company, "workspace_profile", "hr") == "student"
+                else "available-student-profile",
+                "macro_f1": (student_metrics.get("gold_eval") or {}).get("macro_f1"),
+                "accuracy": (student_metrics.get("gold_eval") or {}).get("accuracy"),
+                "report": "backend/ml_artifacts/student_inbox_metrics.json",
+                "note": (
+                    "Altın set (eğitime girmeyen 18 elle yazılmış mail) Macro-F1; "
+                    f"artifact {student_metrics.get('artifact_bytes', 0) // 1024} KB, "
+                    "6 kategori."
+                ),
+            }
+        )
+
         finetuned_metrics = metrics.get("adapter4_finetuned")
         if finetuned_metrics:
             from .classifier import _finetuned_available
@@ -1033,23 +1065,70 @@ class MlInfoView(APIView):
             ],
         }
 
+        profile = getattr(request.user.company, "workspace_profile", "hr")
+        response_model = model_cards[card_key]
+        response_adapter_name = active_name
+        response_dataset = {
+            "name": dataset_info.get("name"),
+            "source_url": dataset_info.get("source_url"),
+            "license": dataset_info.get("license"),
+            "size": dataset_info.get("mapped_samples", dataset_info.get("size")),
+            "train_size": dataset_info.get("train_size"),
+            "test_size": dataset_info.get("test_size"),
+            "per_class": dataset_info.get("mapped_counts") or dataset_info.get("per_class"),
+            "note": dataset_info.get("note"),
+        }
+        if profile == "student":
+            from .taxonomy import categories_for
+
+            student_labels = [c["label"] for c in categories_for("student")]
+            response_adapter_name = "Adapter-5 (öğrenci TF-IDF)"
+            response_model = {
+                "adapter": "Adapter-5",
+                "name": "Öğrenci Gelen Kutusu TF-IDF + LR",
+                "version": "5.0",
+                "type": "TF-IDF (word 1-2 + char_wb 3-5) + LogisticRegression",
+                "description": (
+                    "Üniversite gelen kutusu külliyatı (432 sentetik Türkçe mail, "
+                    "6 kategori) üzerinde eğitildi. Eğitime girmeyen elle yazılmış "
+                    "18 mailde Macro-F1 0.943. Eşik 0.35 altı Sınıflandırılmamış."
+                ),
+                "categories": student_labels,
+            }
+            per_class = {
+                code: (student_metrics.get("samples_per_category") or 72)
+                for code in [
+                    "EXAM_GRADES",
+                    "ASSIGNMENT",
+                    "CAREER_INTERNSHIP",
+                    "CLUB_EVENT",
+                    "ADMIN_NOTICE",
+                    "NOISE_PROMO",
+                ]
+            }
+            response_dataset = {
+                "name": "Sentetik üniversite gelen kutusu külliyatı",
+                "source_url": None,
+                "license": None,
+                "size": student_metrics.get("total_samples", 432),
+                "train_size": student_metrics.get("train_size"),
+                "test_size": student_metrics.get("test_size"),
+                "per_class": per_class,
+                "note": (
+                    "Külliyat sentetiktir; altın set Macro-F1 "
+                    f"{(student_metrics.get('gold_eval') or {}).get('macro_f1', 0)} "
+                    "(eğitime girmeyen elle yazılmış set)."
+                ),
+            }
+
         return Response(
             {
-                "active_adapter": active_name,
+                "active_adapter": response_adapter_name,
                 "active_adapter_key": active,
-                "model": model_cards[card_key],
+                "model": response_model,
                 "adapters": adapters_payload,
                 "system": system_info,
-                "dataset": {
-                    "name": dataset_info.get("name"),
-                    "source_url": dataset_info.get("source_url"),
-                    "license": dataset_info.get("license"),
-                    "size": dataset_info.get("mapped_samples", dataset_info.get("size")),
-                    "train_size": dataset_info.get("train_size"),
-                    "test_size": dataset_info.get("test_size"),
-                    "per_class": dataset_info.get("mapped_counts") or dataset_info.get("per_class"),
-                    "note": dataset_info.get("note"),
-                },
+                "dataset": response_dataset,
                 "live_stats": {
                     "total_applications": total,
                     "classified": classified,

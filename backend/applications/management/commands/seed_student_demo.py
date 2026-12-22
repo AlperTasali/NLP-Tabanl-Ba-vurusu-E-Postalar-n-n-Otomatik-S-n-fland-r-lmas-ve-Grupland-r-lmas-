@@ -12,7 +12,9 @@ from django.core.management.base import BaseCommand
 
 from accounts.models import Role
 from applications.classifier import classify
+from applications.extraction import extract_structured
 from applications.models import EmailApplication, PredictionHistory
+from applications.views import _log_pipeline_events
 from companies.models import Company
 
 DEMO_COMPANY = "Üniversite Demo"
@@ -108,6 +110,18 @@ class Command(BaseCommand):
                 kind=PredictionHistory.Kind.AUTO,
                 new_category=category,
                 confidence_score=confidence if category else None,
+            )
+            _log_pipeline_events(
+                application,
+                source_label="test",
+                received_detail={"channel": "seed-student-demo"},
+                classified_detail={
+                    "adapter": "Adapter-5 (öğrenci TF-IDF)",
+                    "category": category or "Sınıflandırılmamış",
+                    "confidence": confidence if category else 0,
+                    "reasons": reasons,
+                },
+                extracted=extract_structured(f"{subject}\n{body}"),
             )
             created += 1
 

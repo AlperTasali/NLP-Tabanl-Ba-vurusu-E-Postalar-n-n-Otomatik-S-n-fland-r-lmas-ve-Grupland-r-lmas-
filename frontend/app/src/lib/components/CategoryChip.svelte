@@ -1,14 +1,26 @@
 <script>
   import { categoryMeta } from '../categories.js';
+  import { metaFor, taxonomy } from '../taxonomy.js';
   import CategoryIcon from './CategoryIcon.svelte';
 
-  let { categoryValue = '', small = false } = $props();
-  const meta = $derived(categoryMeta(categoryValue));
+  // staticHr: /discover gibi auth'suz, her zaman HR olan ekranlar için
+  let { categoryValue = '', small = false, staticHr = false } = $props();
+
+  const meta = $derived(
+    staticHr ? categoryMeta(categoryValue) : metaFor($taxonomy, categoryValue),
+  );
+  const display = $derived(
+    meta.unknown
+      ? meta.short
+      : meta.key === 'unclassified'
+        ? 'Sınıflandırılmamış'
+        : meta.short,
+  );
 </script>
 
-<span class="chip chip-{meta.key}" class:small>
+<span class="chip chip-{meta.key}" class:small class:chip-unknown={meta.unknown}>
   <CategoryIcon icon={meta.icon} size={small ? 13 : 15} />
-  <span>{meta.key === 'unclassified' ? 'Sınıflandırılmamış' : meta.short}</span>
+  <span>{display}</span>
 </span>
 
 <style>
@@ -32,6 +44,10 @@
     font-size: 10px;
   }
 
+  .chip-unknown {
+    border-style: dashed;
+  }
+
   .chip-frontend {
     color: var(--cat-frontend-text);
     background: var(--cat-frontend-tint);
@@ -40,21 +56,13 @@
     color: var(--cat-backend-text);
     background: var(--cat-backend-tint);
   }
-  .chip-data {
-    color: var(--cat-data-text);
-    background: var(--cat-data-tint);
-  }
-  .chip-network {
-    color: var(--cat-network-text);
-    background: var(--cat-network-tint);
-  }
-  .chip-unclassified {
-    color: var(--cat-unclassified-text);
-    background: var(--cat-unclassified-tint);
-  }
   .chip-mobile {
     color: var(--cat-mobile-text);
     background: var(--cat-mobile-tint);
+  }
+  .chip-data {
+    color: var(--cat-data-text);
+    background: var(--cat-data-tint);
   }
   .chip-devops {
     color: var(--cat-devops-text);
@@ -67,5 +75,37 @@
   .chip-uiux {
     color: var(--cat-uiux-text);
     background: var(--cat-uiux-tint);
+  }
+  .chip-network {
+    color: var(--cat-network-text);
+    background: var(--cat-network-tint);
+  }
+  .chip-exam {
+    color: var(--cat-exam-text);
+    background: var(--cat-exam-tint);
+  }
+  .chip-assignment {
+    color: var(--cat-assignment-text);
+    background: var(--cat-assignment-tint);
+  }
+  .chip-career {
+    color: var(--cat-career-text);
+    background: var(--cat-career-tint);
+  }
+  .chip-club {
+    color: var(--cat-club-text);
+    background: var(--cat-club-tint);
+  }
+  .chip-admin {
+    color: var(--cat-admin-text);
+    background: var(--cat-admin-tint);
+  }
+  .chip-noise {
+    color: var(--cat-noise-text);
+    background: var(--cat-noise-tint);
+  }
+  .chip-unclassified {
+    color: var(--cat-unclassified-text);
+    background: var(--cat-unclassified-tint);
   }
 </style>

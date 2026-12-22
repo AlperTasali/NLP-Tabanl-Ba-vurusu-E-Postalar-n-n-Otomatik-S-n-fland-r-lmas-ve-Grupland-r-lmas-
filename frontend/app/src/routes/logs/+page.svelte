@@ -6,7 +6,8 @@
   import EmptyState from '#lib/components/EmptyState.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { api } from '#lib/api.js';
-  import { COLUMNS, categoryMeta } from '#lib/categories.js';
+  import { COLUMNS } from '#lib/categories.js';
+  import { buildColumns, taxonomy } from '#lib/taxonomy.js';
   import { detailLines, terminalLine, timeOf } from '#lib/processing.js';
   import { formatDateTime, formatPercent } from '#lib/tr.js';
 
@@ -191,7 +192,7 @@
             </div>
           {/each}
         {:else}
-          {#each COLUMNS as col (col.key)}
+          {#each columnDefs as col (col.key)}
             {@const count =
               col.key === 'unclassified'
                 ? (info.dataset.per_class['Sınıflandırılmamış'] ?? 0)

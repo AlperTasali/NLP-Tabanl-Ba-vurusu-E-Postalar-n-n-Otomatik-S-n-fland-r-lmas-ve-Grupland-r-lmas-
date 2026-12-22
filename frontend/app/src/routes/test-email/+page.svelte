@@ -4,6 +4,7 @@
   import CategoryChip from '#lib/components/CategoryChip.svelte';
   import TextInput from '#lib/components/TextInput.svelte';
   import { api } from '#lib/api.js';
+  import { taxonomy } from '#lib/taxonomy.js';
   import { formatPercent } from '#lib/tr.js';
 
   let form = $state({
@@ -18,6 +19,31 @@
   let result = $state(null);
   let sending = $state(false);
   let wipeKey = $state(0);
+  const isStudent = $derived($taxonomy.profile === 'student');
+
+  // Öğrenci profilinde tek tıkla dolduran 6 hazır üniversite maili
+  const STUDENT_SAMPLES = [
+    { label: 'Sınav/Not', name: 'Öğrenci İşleri', email: 'ogrenciisleri@uni.edu.tr', subject: 'BIL 201 Vize Sınavı Programı', body: 'BIL 201 vize sınavı 14 Ocak saat 10.00\'da A-201 salonunda yapılacaktır. Sınav süresi 90 dakikadır, kimlik kartınızı getirin.' },
+    { label: 'Ödev', name: 'Arş. Gör. Ayşe Demir', email: 'ayse.demir@uni.edu.tr', subject: 'COM 210 Ödev 2 Teslim Tarihi Uzatıldı', body: 'İkinci ödevin teslim tarihi 20 Aralık Cuma 23.59\'a uzatılmıştır. GitHub Classroom üzerinden yükleyin, README ve test dosyaları zorunludur.' },
+    { label: 'Staj', name: 'Kariyer Merkezi', email: 'kariyer@uni.edu.tr', subject: 'Yaz Stajı Başvuruları Açıldı', body: 'Yaz stajı başvuruları portal üzerinden 2 Şubat\'a kadar alınacaktır. Sigorta evrakları staj başlangıcından önce tamamlanmalıdır.' },
+    { label: 'Kulüp', name: 'Bilişim Kulübü', email: 'bilisim@uni.edu.tr', subject: 'Hackathon Kayıtları Açıldı', body: '36 saatlik hackathon 21-22 Aralık\'ta Teknokent A Blok\'ta yapılacak. Takımlar 2-4 kişi olabilir; kayıt formu bio.link/uni-hack adresindedir.' },
+    { label: 'İdari Duyuru', name: 'Öğrenci İşleri', email: 'ogrenciisleri@uni.edu.tr', subject: 'Ders Kayıt Yenileme Tarihleri', body: 'Kayıt yenileme 13-17 Ocak tarihleri arasında OBS üzerinden yapılacaktır. Mali yükümlülükler tamamlanmadan ders seçimi aktif olmayacaktır.' },
+    { label: 'Bülten/Reklam', name: 'Kampanya', email: 'kampanya@magaza.com', subject: 'Bu Hafta Sonu %40 İndirim', body: 'Tüm ürünlerde %40 indirim bu hafta sonu sadece! Kod: HAFTA40. Abonelikten çıkmak için alt bağlantıyı kullanabilirsiniz.' },
+  ];
+
+  function fillSample(sample) {
+    form = {
+      name: sample.name,
+      email: sample.email,
+      position: '',
+      subject: sample.subject,
+      body: sample.body,
+    };
+    fieldErrors = {};
+    error = '';
+    result = null;
+  }
+
   let attachment = $state(null);
   let dragOver = $state(false);
 
@@ -78,9 +104,23 @@
 
 <h1 class="display page-title">Test e-postası</h1>
 <p class="page-sub">
-  Sentetik bir başvuruyu sisteme sokar: kaydedilir, sınıflandırılır ve başvurular ekranında
-  gerçek bir karta dönüşür.
+  {isStudent
+    ? 'Sentetik bir üniversite e-postası sisteme sokar: kaydedilir, sınıflandırılır ve panoda gerçek bir karta dönüşür.'
+    : 'Sentetik bir başvuruyu sisteme sokar: kaydedilir, sınıflandırılır ve başvurular ekranında gerçek bir karta dönüşür.'}
 </p>
+
+{#if isStudent}
+  <div class="samples" aria-label="Hazır üniversite maili örnekleri">
+    <span class="mono-label">Hazır örnekler</span>
+    <div class="sample-row">
+      {#each STUDENT_SAMPLES as sample}
+        <button type="button" class="sample-chip" onclick={() => fillSample(sample)}>
+          {sample.label}
+        </button>
+      {/each}
+    </div>
+  </div>
+{/if}
 
 {#if error}
   <Banner kind="error" title="Hata">{error}</Banner>
@@ -151,8 +191,14 @@
         ×
       </button>
     {:else}
-      <span class="mono-label">CV ekle (PDF) — sürükle bırak veya tıkla</span>
-      <span class="mono-meta dropzone-hint">PDF metni çıkarılır ve sınıflandırmaya katılır (azami 5 MB)</span>
+      <span class="mono-label">
+        {isStudent ? 'PDF ekle (opsiyonel) — sürükle bırak veya tıkla' : 'CV ekle (PDF) — sürükle bırak veya tıkla'}
+      </span>
+      <span class="mono-meta dropzone-hint">
+        {isStudent
+          ? 'Metin yeterlidir; PDF eklenirse metni çıkarılıp sınıflandırmaya katılır (azami 5 MB)'
+          : 'PDF metni çıkarılır ve sınıflandırmaya katılır (azami 5 MB)'}
+      </span>
     {/if}
   </div>
 
@@ -221,6 +267,34 @@
     .grid-2 {
       grid-template-columns: 1fr;
     }
+  }
+
+  .samples {
+    max-width: 680px;
+    margin: 0 auto var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .sample-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .sample-chip {
+    border: 2px solid var(--ink);
+    background: var(--card);
+    color: var(--ink);
+    border-radius: 0;
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
 
   .dropzone {

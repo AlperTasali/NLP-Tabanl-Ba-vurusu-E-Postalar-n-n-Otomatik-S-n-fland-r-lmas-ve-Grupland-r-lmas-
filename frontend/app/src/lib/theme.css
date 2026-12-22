@@ -45,6 +45,26 @@
   --cat-uiux-tint: #ffedd5;
   --cat-uiux-solid: #ea580c;
 
+  /* Üniversite gelen kutusu (student) kategorileri */
+  --cat-exam-text: #6b21a8;
+  --cat-exam-tint: #f3e8ff;
+  --cat-exam-solid: #7e22ce;
+  --cat-assignment-text: #155e75;
+  --cat-assignment-tint: #cffafe;
+  --cat-assignment-solid: #0e7490;
+  --cat-career-text: #166534;
+  --cat-career-tint: #dcfce7;
+  --cat-career-solid: #15803d;
+  --cat-club-text: #9a3412;
+  --cat-club-tint: #ffedd5;
+  --cat-club-solid: #ea580c;
+  --cat-admin-text: #1e3a8a;
+  --cat-admin-tint: #dbeafe;
+  --cat-admin-solid: #1d4ed8;
+  --cat-noise-text: #57534e;
+  --cat-noise-tint: #e7e5e4;
+  --cat-noise-solid: #78716c;
+
   --font-body: 'Archivo', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
   --font-vitrin: 'Cinzel', serif;
@@ -103,6 +123,25 @@
   --cat-uiux-text: #fdba74;
   --cat-uiux-tint: #381c07;
   --cat-uiux-solid: #fb923c;
+
+  --cat-exam-text: #d8b4fe;
+  --cat-exam-tint: #2a1540;
+  --cat-exam-solid: #a78bfa;
+  --cat-assignment-text: #67e8f9;
+  --cat-assignment-tint: #083344;
+  --cat-assignment-solid: #22d3ee;
+  --cat-career-text: #86efac;
+  --cat-career-tint: #0b2e1f;
+  --cat-career-solid: #34d399;
+  --cat-club-text: #fdba74;
+  --cat-club-tint: #381c07;
+  --cat-club-solid: #fb923c;
+  --cat-admin-text: #93c5fd;
+  --cat-admin-tint: #0c2340;
+  --cat-admin-solid: #60a5fa;
+  --cat-noise-text: #d6d3d1;
+  --cat-noise-tint: #292524;
+  --cat-noise-solid: #a8a29e;
 }
 
 :root {

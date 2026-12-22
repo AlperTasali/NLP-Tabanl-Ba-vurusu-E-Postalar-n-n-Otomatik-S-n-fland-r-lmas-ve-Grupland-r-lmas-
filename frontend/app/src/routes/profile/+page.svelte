@@ -7,6 +7,7 @@
   import TextInput from '#lib/components/TextInput.svelte';
   import { api } from '#lib/api.js';
   import { refreshUser, session } from '#lib/store.js';
+  import { loadTaxonomy } from '#lib/taxonomy.js';
 
   let form = $state({
     name: '',
@@ -15,6 +16,7 @@
     phone: '',
     address: '',
     is_active: true,
+    workspace_profile: 'hr',
   });
   let loading = $state(true);
   let saving = $state(false);
@@ -36,6 +38,7 @@
         phone: data.phone ?? '',
         address: data.address ?? '',
         is_active: data.is_active ?? true,
+        workspace_profile: data.workspace_profile ?? 'hr',
       };
     } catch (err) {
       error = err.message || 'Şirket bilgileri yüklenemedi.';
@@ -106,6 +109,14 @@
     }
   }
 
+  const isAdmin = $derived($session.user?.role_code === 'admin');
+  let profileChanged = $state(false);
+
+  function handleProfileSelect(event) {
+    form.workspace_profile = event.target.value;
+    profileChanged = true;
+  }
+
   async function save(event) {
     event.preventDefault();
     const companyId = $session.user?.company;
@@ -114,8 +125,15 @@
     error = '';
     success = '';
     try {
-      const data = await api.company.update(companyId, form);
+      const payload = { ...form };
+      if (!isAdmin) delete payload.workspace_profile;
+      const data = await api.company.update(companyId, payload);
       form.name = data.name;
+      form.workspace_profile = data.workspace_profile ?? form.workspace_profile;
+      if (profileChanged) {
+        await loadTaxonomy(); // üst rozet, Kanban ve filtreler anında yeni profile geçer
+        profileChanged = false;
+      }
       success = 'Şirket profili kaydedildi.';
     } catch (err) {
       error = err.message || 'Kaydedilemedi.';
@@ -151,6 +169,30 @@
         <input type="checkbox" bind:checked={form.is_active} />
         <span class="mono-label">Şirket aktif</span>
       </label>
+
+      <div class="workspace-block">
+        <span class="mono-label">Çalışma alanı profili</span>
+        {#if isAdmin}
+          <select
+            value={form.workspace_profile}
+            onchange={handleProfileSelect}
+            aria-label="Çalışma alanı profili"
+          >
+            <option value="hr">Yazılım İK — başvuru yönetimi (8 kategori)</option>
+            <option value="student">Üniversite Gelen Kutusu (6 kategori)</option>
+          </select>
+          <p class="workspace-hint mono-meta">
+            Değiştirip Kaydet'e basınca üst rozet, Kanban şeritleri ve filtreler anında yenilenir.
+          </p>
+        {:else}
+          <p class="workspace-readonly">
+            {form.workspace_profile === 'student'
+              ? 'Üniversite Gelen Kutusu'
+              : 'Yazılım İK'}
+            <span class="mono-meta">(yalnızca şirket yöneticisi değiştirebilir)</span>
+          </p>
+        {/if}
+      </div>
 
       <Button type="submit" variant="primary" loading={saving}>Kaydet</Button>
     {/if}
@@ -257,6 +299,32 @@
     width: 22px;
     height: 22px;
     accent-color: var(--signal);
+  }
+
+  .workspace-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    border: var(--border);
+    background: var(--paper);
+    padding: var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+
+  .workspace-block select {
+    border: var(--border);
+    background: var(--card);
+    color: var(--ink);
+    border-radius: 0;
+    min-height: 48px;
+    padding: 0 var(--space-3);
+    font-size: 15px;
+  }
+
+  .workspace-hint,
+  .workspace-readonly {
+    margin: 0;
+    color: var(--muted);
   }
 
   .account-section {
