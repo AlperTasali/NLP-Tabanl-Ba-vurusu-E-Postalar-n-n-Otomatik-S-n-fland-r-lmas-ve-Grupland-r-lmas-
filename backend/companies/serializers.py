@@ -14,6 +14,7 @@ class CompanySerializer(serializers.ModelSerializer):
             "phone",
             "address",
             "is_active",
+            "workspace_profile",
             "created_at",
             "updated_at",
         ]

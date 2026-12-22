@@ -27,7 +27,7 @@ from .archetypes import archetype_for, recommended_skills_for
 from .classifier import (
     ADAPTER_DISPLAY_NAMES,
     MODEL_INFO,
-    adapter_name_for,
+    adapter_label,
     classify,
     routing_adapter_for,
     top_matches,
@@ -41,6 +41,7 @@ from .models import (
     PredictionHistory,
     ProcessingEvent,
 )
+from .taxonomy import is_valid_category, taxonomy_payload
 from .serializers import (
     ApplicationNoteSerializer,
     BulkUpdateSerializer,
@@ -203,10 +204,17 @@ def _record_history(instance, old_status, old_manual, actor):
     )
 
 
-def _classify_and_extract(subject, clean, body_text):
+def _classify_and_extract(subject, clean, body_text, profile="hr"):
     classification_text = f"{subject}\n{clean or body_text}"
-    category, confidence, reasons = classify(classification_text)
+    category, confidence, reasons = classify(classification_text, profile=profile)
+    if not is_valid_category(profile, category):
+        category, confidence, reasons = "", 0.0, []
     return category, confidence, reasons, extract_structured(classification_text)
+
+
+def _profile_of(request):
+    company = getattr(request.user, "company", None)
+    return getattr(company, "workspace_profile", "hr")
 
 
 class EmailApplicationListCreateView(generics.ListCreateAPIView):
@@ -226,8 +234,9 @@ class EmailApplicationListCreateView(generics.ListCreateAPIView):
         subject = serializer.validated_data.get("subject", "")
         body_text = serializer.validated_data.get("body_text", "")
         clean = serializer.validated_data.get("clean_text", "") or clean_text(body_text)
+        profile = _profile_of(self.request)
         category, confidence, reasons, extracted = _classify_and_extract(
-            subject, clean, body_text
+            subject, clean, body_text, profile=profile
         )
 
         application = serializer.save(
@@ -244,7 +253,7 @@ class EmailApplicationListCreateView(generics.ListCreateAPIView):
             source_label="manual",
             received_detail={"channel": "api"},
             classified_detail={
-                "adapter": adapter_name_for(f"{subject}\n{clean or body_text}"),
+                "adapter": adapter_label(f"{subject}\n{clean or body_text}", profile),
                 "category": category or "Sınıflandırılmamış",
                 "confidence": confidence if category else 0,
                 "reasons": reasons,
@@ -358,6 +367,14 @@ class ApplicationsBulkView(APIView):
         serializer = BulkUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+
+        if "manual_category" in data:
+            profile = _profile_of(request)
+            if not is_valid_category(profile, data["manual_category"]):
+                return Response(
+                    {"manual_category": ["Bu kategori aktif çalışma alanı profiline ait değil."]},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
         qs = _company_queryset(request).filter(id__in=data["ids"])
         updated = 0
@@ -499,7 +516,10 @@ class TestEmailView(APIView):
             attachment_text = clean_text(attachment_text)
 
         classification_text = f"{subject}\n{clean or body_text}\n{attachment_text}"
-        category, confidence, reasons = classify(classification_text)
+        profile = _profile_of(request)
+        category, confidence, reasons = classify(classification_text, profile=profile)
+        if not is_valid_category(profile, category):
+            category, confidence, reasons = "", 0.0, []
         extracted = extract_structured(classification_text)
 
         application = EmailApplication.objects.create(
@@ -544,7 +564,7 @@ class TestEmailView(APIView):
             source_label="test",
             received_detail={"channel": "test-email"},
             classified_detail={
-                "adapter": adapter_name_for(classification_text),
+                "adapter": adapter_label(classification_text, profile),
                 "category": category or "Sınıflandırılmamış",
                 "confidence": confidence if category else 0,
                 "reasons": reasons,
@@ -712,6 +732,16 @@ class ActivityFeedView(APIView):
                 "latest_applications": latest_applications,
             }
         )
+
+
+class TaxonomyView(APIView):
+    """GET: aktif çalışma alanı profilinin kategori listesi."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        profile = getattr(request.user.company, "workspace_profile", "hr")
+        return Response(taxonomy_payload(profile))
 
 
 class DiscoverView(APIView):

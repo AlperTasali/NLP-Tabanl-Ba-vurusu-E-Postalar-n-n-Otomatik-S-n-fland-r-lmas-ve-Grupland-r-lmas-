@@ -420,7 +420,12 @@ def save_email(
     classification_text = (
         f"{parsed.subject}\n{parsed.clean_text or parsed.body_text}\n{parsed.attachment_text}"
     )
-    category, confidence, reasons = classify(classification_text)
+    profile = getattr(company, "workspace_profile", "hr")
+    category, confidence, reasons = classify(classification_text, profile=profile)
+    from applications.taxonomy import is_valid_category
+
+    if not is_valid_category(profile, category):
+        category, confidence, reasons = "", 0.0, []
     try:
         with transaction.atomic():  # IntegrityError sonrası bağlantı bozulmasın
             extracted = extract_structured(classification_text)
@@ -630,6 +635,17 @@ def _looks_like_job_application(parsed: ParsedEmail) -> bool:
 
 
 # ---------------------------------------------------------------- Ana akış
+def _should_skip_message(company: Company, parsed: ParsedEmail) -> bool:
+    """İş başvurusu filtresi yalnızca hr profilinde uygulanır.
+
+    Öğrenci profilinde genel postalar (bülten/reklam dahil) sınıflandırılmak
+    üzere geçer; böylece "Bülten & Gürültü" şeridi de canlı görünür.
+    """
+    if getattr(company, "workspace_profile", "hr") == "student":
+        return False
+    return not _looks_like_job_application(parsed)
+
+
 def fetch_new_emails(company: Company, config: ImapConfig, limit: int = 100) -> dict:
     """En yeni ``limit`` işlenmemiş e-postayı çeker; başvuru filtresi uygular.
 
@@ -674,7 +690,7 @@ def fetch_new_emails(company: Company, config: ImapConfig, limit: int = 100) -> 
                     continue
                 summary["fetched"] += 1
                 parsed = parse_email(uid, raw)
-                if not _looks_like_job_application(parsed):
+                if _should_skip_message(company, parsed):
                     summary["filtered"] += 1
                     continue
                 if save_email(company, config, uid_validity, parsed):

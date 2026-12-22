@@ -132,13 +132,29 @@ def adapter_name_for(text: str) -> str:
     return ADAPTER_DISPLAY_NAMES[routing_adapter_for(text)]
 
 
-def classify(text: str):
+def adapter_label(text: str, profile: str = "hr") -> str:
+    """Günlükte gösterilecek adapter adı (profile duyarlı)."""
+    if profile == "student":
+        from .classifier_student import STUDENT_ADAPTER_NAME
+
+        return STUDENT_ADAPTER_NAME
+    return adapter_name_for(text)
+
+
+def classify(text: str, profile: str = "hr"):
     """Metni kategoriye sınıflandırır. (kategori, güven, gerekçe) döner.
 
-    Yönlendirme: env açıksa o adapter; değilse dil bazlı otomatik
+    ``profile="student"`` ise üniversite gelen kutusu modeli kullanılır
+    (classifier_student); ``profile="hr"`` mevcut davranışı korur:
+    yönlendirme env'e göre ya da dil bazlı otomatiktir
     (EN→finetuned (varsa), TR→trained, yoksa rules). Her adapter
     hatasında bir sonrakine, en sonda kurallara düşülür.
     """
+    if profile == "student":
+        from .classifier_student import classify_student_with_fallback
+
+        return classify_student_with_fallback(text)
+
     adapter = routing_adapter_for(text)
     if adapter == "hf":
         try:

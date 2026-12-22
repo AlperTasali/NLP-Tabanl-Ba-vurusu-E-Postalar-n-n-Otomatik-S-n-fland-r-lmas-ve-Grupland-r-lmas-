@@ -126,6 +126,18 @@ class EmailApplicationUpdateSerializer(serializers.ModelSerializer):
         model = EmailApplication
         fields = ["status", "manual_category"]
 
+    def validate_manual_category(self, value):
+        request = self.context.get("request")
+        company = getattr(getattr(request, "user", None), "company", None)
+        if company is not None:
+            from .taxonomy import is_valid_category
+
+            if not is_valid_category(company.workspace_profile, value):
+                raise serializers.ValidationError(
+                    "Bu kategori aktif çalışma alanı profiline ait değil."
+                )
+        return value
+
 
 class DiscoverSerializer(serializers.Serializer):
     """Girişsiz alan analizi girdisi: serbest metin ve/veya PDF CV."""

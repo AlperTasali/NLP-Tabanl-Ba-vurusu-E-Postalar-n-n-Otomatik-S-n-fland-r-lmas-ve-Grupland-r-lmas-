@@ -27,6 +27,13 @@ class EmailApplication(models.Model):
         QA = "QA Engineer", "QA Engineer"
         UIUX = "UI/UX Designer", "UI/UX Designer"
         NETWORK = "Network Engineer", "Network Engineer"
+        # Üniversite gelen kutusu profili (student) kategorileri
+        EXAM_GRADES = "EXAM_GRADES", "Sınav & Notlar"
+        ASSIGNMENT = "ASSIGNMENT", "Ödev & Proje"
+        CAREER_INTERNSHIP = "CAREER_INTERNSHIP", "Staj & Kariyer"
+        CLUB_EVENT = "CLUB_EVENT", "Kulüp & Etkinlik"
+        ADMIN_NOTICE = "ADMIN_NOTICE", "İdari Duyuru"
+        NOISE_PROMO = "NOISE_PROMO", "Bülten & Gürültü"
 
     company = models.ForeignKey(
         "companies.Company",

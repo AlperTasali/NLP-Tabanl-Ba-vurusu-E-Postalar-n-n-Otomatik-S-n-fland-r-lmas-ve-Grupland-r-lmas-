@@ -1,0 +1,35 @@
+{
+  "dataset": "sentetik üniversite gelen kutusu külliyatı (ml/train_student_inbox.py)",
+  "categories": [
+    "EXAM_GRADES",
+    "ASSIGNMENT",
+    "CAREER_INTERNSHIP",
+    "CLUB_EVENT",
+    "ADMIN_NOTICE",
+    "NOISE_PROMO"
+  ],
+  "total_samples": 432,
+  "samples_per_category": 72,
+  "train_size": 345,
+  "test_size": 87,
+  "split": "80/20 stratified, random_state=42",
+  "accuracy": 1.0,
+  "macro_f1": 1.0,
+  "per_class_f1": {
+    "EXAM_GRADES": 1.0,
+    "ASSIGNMENT": 1.0,
+    "CAREER_INTERNSHIP": 1.0,
+    "CLUB_EVENT": 1.0,
+    "ADMIN_NOTICE": 1.0,
+    "NOISE_PROMO": 1.0
+  },
+  "gold_eval": {
+    "description": "Eğitime girmeyen, elle yazılmış 18 e-posta (kategori başına 3)",
+    "size": 18,
+    "accuracy": 0.9444,
+    "macro_f1": 0.9429
+  },
+  "artifact": "backend/ml_artifacts/student_inbox.joblib",
+  "artifact_bytes": 733781,
+  "note": "Külliyat sentetiktir; test bölmesi aynı dağılımdan geldiği için skor iyimserdir. Gerçek üniversite postalarıyla yeniden değerlendirilmelidir."
+}

@@ -3,6 +3,7 @@ from django.urls import path
 from .views import (
     ActivityFeedView,
     DiscoverView,
+    TaxonomyView,
     ApplicationAttachmentDownloadView,
     ApplicationHistoryView,
     ApplicationNotesView,
@@ -19,6 +20,11 @@ urlpatterns = [
         "summary/",
         ApplicationsSummaryView.as_view(),
         name="application-summary",
+    ),
+    path(
+        "taxonomy/",
+        TaxonomyView.as_view(),
+        name="application-taxonomy",
     ),
     path(
         "discover/",

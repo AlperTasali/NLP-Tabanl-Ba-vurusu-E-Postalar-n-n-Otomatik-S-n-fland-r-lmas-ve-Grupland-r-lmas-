@@ -622,6 +622,202 @@ class DiscoverTests(TestCase):
         self.assertEqual(res.status_code, 200, res.content)
 
 
+class WorkspaceProfileTests(TestCase):
+    def setUp(self):
+        self.company = Company.objects.create(name="Profil Şirketi", email="p@test.com")
+        self.admin_role = Role.objects.create(code="admin", name="Admin")
+        self.user_role = Role.objects.create(code="user", name="User")
+        self.admin = User.objects.create_user(
+            email="admin@test.com", password="GucluParola123!",
+            company=self.company, role=self.admin_role,
+        )
+        self.user = User.objects.create_user(
+            email="user@test.com", password="GucluParola123!",
+            company=self.company, role=self.user_role,
+        )
+        self.client = APIClient()
+
+    def test_default_profile_is_hr(self):
+        self.assertEqual(self.company.workspace_profile, "hr")
+
+    def test_admin_can_change_profile(self):
+        self.client.force_authenticate(self.admin)
+        res = self.client.patch(
+            f"/api/companies/{self.company.id}/",
+            {"workspace_profile": "student"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.workspace_profile, "student")
+
+    def test_non_admin_cannot_change_profile(self):
+        self.client.force_authenticate(self.user)
+        res = self.client.patch(
+            f"/api/companies/{self.company.id}/",
+            {"workspace_profile": "student"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 403)
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.workspace_profile, "hr")
+
+    def test_taxonomy_endpoint_hr_and_student(self):
+        self.client.force_authenticate(self.user)
+        res = self.client.get("/api/applications/taxonomy/")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.data["profile"], "hr")
+        self.assertEqual(len(res.data["categories"]), 8)
+        self.assertEqual(res.data["categories"][0]["code"], "Frontend Developer")
+        self.assertIn("unclassified", res.data["unclassified"]["code"])
+
+        self.company.workspace_profile = "student"
+        self.company.save()
+        res = self.client.get("/api/applications/taxonomy/")
+        self.assertEqual(res.data["profile"], "student")
+        codes = [c["code"] for c in res.data["categories"]]
+        self.assertEqual(len(codes), 6)
+        self.assertIn("EXAM_GRADES", codes)
+        self.assertIn("NOISE_PROMO", codes)
+        self.assertNotIn("Frontend Developer", codes)
+
+    def test_manual_category_must_belong_to_profile(self):
+        application = EmailApplication.objects.create(
+            company=self.company, subject="Test", message_id="<pf1@local>"
+        )
+        self.client.force_authenticate(self.user)
+
+        # hr profili: öğrenci kodu geçersiz
+        res = self.client.patch(
+            f"/api/applications/{application.id}/",
+            {"manual_category": "EXAM_GRADES"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 400, res.content)
+
+        self.company.workspace_profile = "student"
+        self.company.save()
+        res = self.client.patch(
+            f"/api/applications/{application.id}/",
+            {"manual_category": "EXAM_GRADES"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        application.refresh_from_db()
+        self.assertEqual(application.manual_category, "EXAM_GRADES")
+
+        # student profili: hr kodu geçersiz
+        res = self.client.patch(
+            f"/api/applications/{application.id}/",
+            {"manual_category": "Frontend Developer"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 400, res.content)
+
+    def test_bulk_category_validated_by_profile(self):
+        application = EmailApplication.objects.create(
+            company=self.company, subject="Toplu", message_id="<pf2@local>"
+        )
+        self.client.force_authenticate(self.user)
+        res = self.client.post(
+            "/api/applications/bulk/",
+            {"ids": [application.id], "manual_category": "EXAM_GRADES"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 400)  # şirket hâlâ hr
+
+
+class StudentInboxTests(TestCase):
+    def setUp(self):
+        self.student_company = Company.objects.create(
+            name="Öğrenci Şirketi",
+            email="o@test.com",
+            workspace_profile="student",
+        )
+        self.hr_company = Company.objects.create(name="İK Şirketi", email="i@test.com")
+
+    def _parsed(self):
+        from mailbox.imap_service import ParsedEmail
+
+        return ParsedEmail(
+            uid=1,
+            message_id="<genel@local>",
+            sender_name="Bülten",
+            sender_email="bulten@magaza.com",
+            subject="Bu hafta kampanya",
+            sent_at=None,
+            body_text="İndirim var",
+            body_html="",
+            clean_text="İndirim var",
+        )
+
+    def test_imap_filter_differs_by_profile(self):
+        from mailbox.imap_service import _should_skip_message
+
+        parsed = self._parsed()
+        self.assertTrue(_should_skip_message(self.hr_company, parsed))
+        self.assertFalse(_should_skip_message(self.student_company, parsed))
+
+    def test_student_classification_uses_student_taxonomy(self):
+        from .classifier import classify
+        from .taxonomy import is_valid_category
+
+        category, confidence, reasons = classify(
+            "BIL 201 vize sınavı 14 Ocak saat 10.00'da A-201 salonunda yapılacaktır.",
+            profile="student",
+        )
+        self.assertTrue(is_valid_category("student", category), category)
+        self.assertGreater(confidence, 0)
+        self.assertTrue(reasons)
+
+    def test_student_classifier_falls_back_to_rules(self):
+        from unittest.mock import patch
+
+        from .classifier_student import classify_student_with_fallback
+
+        with patch(
+            "applications.classifier_student._load_pipeline",
+            side_effect=FileNotFoundError("yok"),
+        ):
+            category, _confidence, _reasons = classify_student_with_fallback(
+                "Ödevin teslim tarihi uzatıldı, raporu GitHub'a yükleyin."
+            )
+        self.assertEqual(category, "ASSIGNMENT")
+
+    def test_student_model_metrics_meet_threshold(self):
+        import json
+        from pathlib import Path
+
+        from django.conf import settings
+
+        metrics_path = (
+            Path(settings.BASE_DIR) / "ml_artifacts" / "student_inbox_metrics.json"
+        )
+        self.assertTrue(metrics_path.exists(), "Öğrenci model metrikleri bulunamadı")
+        metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(metrics["macro_f1"], 0.85)
+        self.assertGreaterEqual(metrics["gold_eval"]["macro_f1"], 0.85)
+
+    def test_seed_student_demo_idempotent(self):
+        from django.core.management import call_command
+
+        call_command("seed_student_demo", verbosity=0)
+        company = Company.objects.get(name="Üniversite Demo")
+        first_count = EmailApplication.objects.filter(company=company).count()
+        self.assertGreaterEqual(first_count, 12)
+
+        call_command("seed_student_demo", verbosity=0)
+        second_count = EmailApplication.objects.filter(company=company).count()
+        self.assertEqual(first_count, second_count)
+
+        valid = {
+            "EXAM_GRADES", "ASSIGNMENT", "CAREER_INTERNSHIP",
+            "CLUB_EVENT", "ADMIN_NOTICE", "NOISE_PROMO", "",
+        }
+        for app in EmailApplication.objects.filter(company=company):
+            self.assertIn(app.predicted_category, valid)
+
+
 class ExtractionTests(TestCase):
     def test_extract_phone_skills_experience(self):
         from .extraction import extract_structured

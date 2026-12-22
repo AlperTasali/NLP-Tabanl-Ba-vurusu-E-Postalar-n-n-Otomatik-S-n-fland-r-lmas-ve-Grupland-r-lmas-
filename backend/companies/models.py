@@ -2,6 +2,17 @@ from django.db import models
 
 
 class Company(models.Model):
+    class WorkspaceProfile(models.TextChoices):
+        HR = "hr", "Yazılım İK"
+        STUDENT = "student", "Üniversite Gelen Kutusu"
+
+    workspace_profile = models.CharField(
+        "çalışma alanı profili",
+        max_length=16,
+        choices=WorkspaceProfile.choices,
+        default=WorkspaceProfile.HR,
+    )
+
     name = models.CharField(
         "şirket adı",
         max_length=255,
