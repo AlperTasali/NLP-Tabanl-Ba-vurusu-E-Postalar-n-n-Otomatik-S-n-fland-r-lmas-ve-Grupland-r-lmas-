@@ -1,6 +1,6 @@
 {
   "appId": "com.recruitflow.basvuru",
-  "appName": "Başvuru",
+  "appName": "Prizma",
   "webDir": "build",
   "server": {
     "androidScheme": "https"
