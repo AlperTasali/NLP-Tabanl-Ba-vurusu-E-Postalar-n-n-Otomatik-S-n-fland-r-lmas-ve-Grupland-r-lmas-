@@ -172,10 +172,15 @@ REST_FRAMEWORK = {
     ),
     "PAGE_SIZE": 20,
 
-    # Yalnızca DiscoverView kullanır (ScopedRateThrottle)
+    # Caddy tek ters proxy'dir: istemci IP'si X-Forwarded-For'un SON girişidir.
+    # NUM_PROXIES=1 olmadan istemcinin uydurabileceği XFF öneki ayrı kota açardı.
+    "NUM_PROXIES": 1,
+
+    # Kampüs NAT'ı (eduroam vb.) onlarca öğrenciyi aynı dış IP'de toplar;
+    # sergide 429 yememek için anonim limitler cömert tutulur.
     "DEFAULT_THROTTLE_RATES": {
-        "discover": "30/min",
-        "stand": "30/min",
+        "discover": "120/min",
+        "stand": "60/min",
     },
 }
 

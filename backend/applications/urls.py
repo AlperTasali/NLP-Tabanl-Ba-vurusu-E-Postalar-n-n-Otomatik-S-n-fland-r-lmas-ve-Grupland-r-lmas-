@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .stand import (
+    StandCardDeleteView,
     StandClearView,
     StandInfoView,
     StandStatusView,
@@ -27,6 +28,11 @@ urlpatterns = [
     path("stand/status/", StandStatusView.as_view(), name="stand-status"),
     path("stand/toggle/", StandToggleView.as_view(), name="stand-toggle"),
     path("stand/clear/", StandClearView.as_view(), name="stand-clear"),
+    path(
+        "stand/<int:pk>/",
+        StandCardDeleteView.as_view(),
+        name="stand-card-delete",
+    ),
     path("stand/<str:token>/", StandInfoView.as_view(), name="stand-info"),
     path(
         "stand/<str:token>/submit/",

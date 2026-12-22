@@ -95,6 +95,144 @@
       .join('\n');
   }
 
+  function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+    const words = String(text).split(/\s+/);
+    let line = '';
+    let cursorY = y;
+    for (const word of words) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (ctx.measureText(candidate).width > maxWidth && line) {
+        ctx.fillText(line, x, cursorY);
+        line = word;
+        cursorY += lineHeight;
+      } else {
+        line = candidate;
+      }
+    }
+    if (line) ctx.fillText(line, x, cursorY);
+    return cursorY;
+  }
+
+  // 1080x1350 paylaşılabilir karne: saf HTML5 Canvas, harici kütüphane yok
+  async function downloadReport() {
+    if (!result) return;
+    await document.fonts.ready;
+
+    const W = 1080;
+    const H = 1350;
+    const canvas = document.createElement('canvas');
+    canvas.id = 'report-canvas';
+    canvas.style.display = 'none';
+    canvas.width = W;
+    canvas.height = H;
+    document.getElementById('report-canvas')?.remove();
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+
+    const css = getComputedStyle(document.documentElement);
+    const v = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+    const paper = v('--paper', '#F4F0E6');
+    const ink = v('--ink', '#171410');
+    const signal = v('--signal', '#D92B1F');
+    const muted = v('--muted', '#5C5546');
+
+    // Zemin + çerçeve
+    ctx.fillStyle = paper;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 16;
+    ctx.strokeRect(8, 8, W - 16, H - 16);
+
+    // Üst bant
+    ctx.fillStyle = ink;
+    ctx.fillRect(24, 24, W - 48, 160);
+    ctx.fillStyle = paper;
+    ctx.font = '600 42px "IBM Plex Mono"';
+    ctx.fillText('BAŞVURU // ALANINI BUL', 64, 118);
+
+    // Etiket
+    ctx.fillStyle = signal;
+    ctx.font = '600 30px "IBM Plex Mono"';
+    ctx.fillText('ALAN ANALİZİ KARNESİ', 64, 260);
+
+    // Arketip unvanı
+    ctx.fillStyle = ink;
+    ctx.font = '900 92px Archivo';
+    let y = wrapText(ctx, result.archetype?.title ?? '', 64, 380, W - 128, 104);
+
+    // Ana kategori + güven
+    y += 80;
+    ctx.font = '600 40px "IBM Plex Mono"';
+    ctx.fillStyle = muted;
+    ctx.fillText(
+      `${result.predicted_category || 'Sınıflandırılmamış'} · GÜVEN ${formatPercent(result.confidence_score)}`,
+      64,
+      y,
+    );
+
+    // İlk 3 yatkınlık çubuğu
+    y += 80;
+    ctx.fillStyle = ink;
+    ctx.font = '600 26px "IBM Plex Mono"';
+    ctx.fillText('İLK 3 YATKINLIK', 64, y);
+    y += 34;
+    for (const [index, match] of (result.top_matches ?? []).entries()) {
+      const meta = categoryMeta(match.category);
+      const color = v(`--cat-${meta.key}-solid`, ink);
+      ctx.fillStyle = ink;
+      ctx.font = '500 28px "IBM Plex Mono"';
+      ctx.fillText(`${index + 1}. ${match.category}`, 64, y + 26);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(64, y + 40, W - 260, 34);
+      ctx.fillStyle = color;
+      ctx.fillRect(66, y + 42, Math.max(6, (W - 264) * match.score), 30);
+      ctx.fillStyle = ink;
+      ctx.font = '500 26px "IBM Plex Mono"';
+      ctx.fillText(formatPercent(match.score), W - 180, y + 66);
+      y += 96;
+    }
+
+    // Sıradaki 3 beceri
+    y += 40;
+    ctx.fillStyle = ink;
+    ctx.font = '600 26px "IBM Plex Mono"';
+    ctx.fillText('SIRADAKİ 3 BECERİ', 64, y);
+    y += 30;
+    let chipX = 64;
+    for (const skill of result.recommended_skills ?? []) {
+      const label = skill.toLocaleUpperCase('tr-TR');
+      ctx.font = '600 30px "IBM Plex Mono"';
+      const width = ctx.measureText(label).width + 44;
+      ctx.fillStyle = '#FCFAF4';
+      ctx.fillRect(chipX, y, width, 58);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(chipX, y, width, 58);
+      ctx.fillStyle = ink;
+      ctx.fillText(label, chipX + 22, y + 40);
+      chipX += width + 18;
+    }
+
+    // Alt bilgi şeridi
+    ctx.fillStyle = ink;
+    ctx.fillRect(24, H - 150, W - 48, 126);
+    ctx.fillStyle = paper;
+    ctx.font = '500 32px "IBM Plex Mono"';
+    ctx.fillText('basvuru.yilmazcs.xyz/discover', 64, H - 92);
+    ctx.font = '500 24px "IBM Plex Mono"';
+    ctx.fillText(`Model: ${result.adapter_used ?? '-'}`, 64, H - 52);
+
+    canvas.toBlob((blob) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'alanini-bul.png';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }, 'image/png');
+  }
+
   async function copyResult() {
     const summary = summaryText();
     try {
@@ -240,6 +378,9 @@
           <Button type="button" variant="outline" onclick={retry}>Tekrar Dene</Button>
           <Button type="button" variant="ink" onclick={copyResult}>
             {copied ? 'Kopyalandı' : 'Sonucu Kopyala'}
+          </Button>
+          <Button type="button" variant="outline" onclick={downloadReport}>
+            Karneyi İndir (PNG)
           </Button>
           <a class="apk-link mono-label" href="/downloads/basvuru.apk" download>
             Android APK İndir

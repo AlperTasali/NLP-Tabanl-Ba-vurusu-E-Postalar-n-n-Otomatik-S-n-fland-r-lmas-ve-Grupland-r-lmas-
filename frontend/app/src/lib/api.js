@@ -235,6 +235,8 @@ export const api = {
       request('/applications/stand/toggle/', { method: 'POST', body: payload }),
     clear: () =>
       request('/applications/stand/clear/', { method: 'POST', body: {} }),
+    remove: (id) =>
+      request(`/applications/stand/${id}/`, { method: 'DELETE' }),
   },
 
   // Girişsiz alan analizi: metin ve/veya PDF CV

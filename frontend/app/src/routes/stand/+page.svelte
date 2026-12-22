@@ -1,6 +1,6 @@
 <script>
   import { page } from '$app/state';
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
 
   import Banner from '#lib/components/Banner.svelte';
   import Button from '#lib/components/Button.svelte';
@@ -31,6 +31,8 @@
   let error = $state('');
   let sending = $state(false);
   let result = $state(null);
+  let cooldown = $state(0);
+  let cooldownTimer = null;
 
   const presets = $derived(PRESETS[info?.profile === 'student' ? 'student' : 'hr']);
 
@@ -53,8 +55,20 @@
     error = '';
   }
 
+  function startCooldown() {
+    cooldown = 5;
+    clearInterval(cooldownTimer);
+    cooldownTimer = setInterval(() => {
+      cooldown -= 1;
+      if (cooldown <= 0) clearInterval(cooldownTimer);
+    }, 1000);
+  }
+
+  onDestroy(() => clearInterval(cooldownTimer));
+
   async function send(event) {
     event.preventDefault();
+    if (cooldown > 0) return; // spam koruması: 5 sn bekleme
     error = '';
     sending = true;
     try {
@@ -64,6 +78,7 @@
         body: form.body.trim(),
       });
       state = 'result';
+      startCooldown();
     } catch (err) {
       error = err.message || 'Mesaj gönderilemedi.';
     } finally {
@@ -137,7 +152,9 @@
       </div>
       <p class="mono-meta adapter">{result.adapter_used}</p>
       <p class="headline result-cta">Şimdi büyük ekrana bak!</p>
-      <Button variant="ink" onclick={again}>Bir Tane Daha Gönder</Button>
+      <Button variant="ink" disabled={cooldown > 0} onclick={again}>
+        {cooldown > 0 ? `Bir Tane Daha Gönder (${cooldown})` : 'Bir Tane Daha Gönder'}
+      </Button>
     </section>
   {/if}
 </div>

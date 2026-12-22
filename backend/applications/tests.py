@@ -932,6 +932,54 @@ class StandBridgeTests(TestCase):
         )
         self.assertEqual(res.status_code, 400)
 
+    def test_ident_uses_last_forwarded_ip(self):
+        # NUM_PROXIES=1: istemcinin uydurabileceği XFF öneki değil, Caddy'nin
+        # gördüğü gerçek istemci IP'si (son giriş) kota anahtarıdır.
+        from django.test import RequestFactory
+        from rest_framework.throttling import SimpleRateThrottle
+
+        class DummyThrottle(SimpleRateThrottle):
+            scope = "discover"
+
+        request = RequestFactory().get(
+            "/", HTTP_X_FORWARDED_FOR="9.9.9.9, 88.77.66.55"
+        )
+        self.assertEqual(DummyThrottle().get_ident(request), "88.77.66.55")
+
+    def test_stand_card_delete_rejects_non_stand(self):
+        seed = EmailApplication.objects.create(
+            company=self.company, subject="Seed",
+            source=EmailApplication.Source.TEST, message_id="<sd2@local>",
+        )
+        self.client.force_authenticate(self.admin)
+        res = self.client.delete(f"/api/applications/stand/{seed.id}/")
+        self.assertEqual(res.status_code, 403)
+        self.assertTrue(EmailApplication.objects.filter(id=seed.id).exists())
+
+    def test_stand_card_delete_requires_admin(self):
+        stand = EmailApplication.objects.create(
+            company=self.company, subject="Stant",
+            source=EmailApplication.Source.STAND, message_id="<sd3@local>",
+        )
+        self.client.force_authenticate(self.plain_user)
+        res = self.client.delete(f"/api/applications/stand/{stand.id}/")
+        self.assertEqual(res.status_code, 403)
+
+    def test_stand_card_delete_removes_only_that_stand(self):
+        stand = EmailApplication.objects.create(
+            company=self.company, subject="Stant tek",
+            source=EmailApplication.Source.STAND, message_id="<sd4@local>",
+        )
+        other = EmailApplication.objects.create(
+            company=self.company, subject="Stant iki",
+            source=EmailApplication.Source.STAND, message_id="<sd5@local>",
+        )
+        self.client.force_authenticate(self.admin)
+        res = self.client.delete(f"/api/applications/stand/{stand.id}/")
+        self.assertEqual(res.status_code, 204)
+        self.assertFalse(EmailApplication.objects.filter(id=stand.id).exists())
+        self.assertTrue(EmailApplication.objects.filter(id=other.id).exists())
+
     def test_clear_only_stand_records(self):
         token = self._enable().data["token"]
         self.client.force_authenticate(None)

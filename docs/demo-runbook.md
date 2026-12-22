@@ -182,18 +182,24 @@ curl -sI https://basvuru.yilmazcs.xyz/downloads/basvuru.apk | grep -iE "^HTTP|co
 
 ### Güncel APK üretimi (sergi öncesi)
 
+Tek komut (özyineleme koruması dahildir: sync öncesi `build/downloads` temizlenir):
+
 ```bash
 cd frontend/app
-VITE_PUBLIC_API_BASE_URL=https://basvuru.yilmazcs.xyz/api npm run build
-rm -rf build/downloads   # indirilebilir APK'nın kendisi yeni APK'ya girmesin (özyineleme)
-npx cap sync android
-npx cap build android \
-  --keystorepath "$ANDROID_RELEASE_STORE_FILE" --keystorepass "$ANDROID_RELEASE_STORE_PASSWORD" \
-  --keystorealias "$ANDROID_RELEASE_KEY_ALIAS" --keystorealiaspass "$ANDROID_RELEASE_KEY_PASSWORD" \
-  --androidreleasetype APK --signing-type apksigner
-cp android/app/build/outputs/apk/release/app-release-signed.apk static/downloads/basvuru.apk
-npm run build   # APK'yı build/downloads/basvuru.apk olarak paketler
+export JAVA_HOME=/usr/lib/jvm/java-25-openjdk
+export PATH=$ANDROID_HOME/build-tools/36.0.0:$PATH   # apksigner
+set -a; source /var/tmp/opencode/release-credentials.env; set +a
+
+npm run apk:build
+# eşdeğeri: npm run apk:prepare && cap build ... && cp ... && VITE_PUBLIC_API_BASE_URL=/api vite build
 ```
+
+Yalnız hazırlık (imzasız, sync'e kadar): `npm run apk:prepare`
+(production API URL'i ile build alır, `build/downloads`'ı temizler, `cap sync android`).
+
+Notlar: `apk:prepare` API adresini `APK_API_BASE` ortam değişkeninden okur
+(varsayılan `https://basvuru.yilmazcs.xyz/api`). Script sonunda web build'i
+göreli `/api` ile yeniden üretir, çünkü VDS'e giden frontend göreli adres kullanır.
 
 ## 5. Sorun çıkarsa
 

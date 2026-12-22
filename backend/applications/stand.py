@@ -117,6 +117,29 @@ class StandClearView(APIView):
         return Response({"deleted": deleted})
 
 
+class StandCardDeleteView(APIView):
+    """DELETE: sergi kartını kaldırır. Yalnızca source="stand" kayıtları silinir."""
+
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, pk):
+        denied = _require_admin(request)
+        if denied:
+            return denied
+        application = EmailApplication.objects.filter(
+            id=pk, company=request.user.company
+        ).first()
+        if application is None:
+            return Response({"detail": "Başvuru bulunamadı."}, status=404)
+        if application.source != EmailApplication.Source.STAND:
+            return Response(
+                {"detail": "Yalnızca sergi ziyaretçisi kartları kaldırılabilir."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        application.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 def _company_for_token(token):
     return (
         Company.objects.filter(stand_token=token, stand_enabled=True).first()

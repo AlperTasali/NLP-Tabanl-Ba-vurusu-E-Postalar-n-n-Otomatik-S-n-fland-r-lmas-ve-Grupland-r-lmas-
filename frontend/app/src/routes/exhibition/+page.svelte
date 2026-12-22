@@ -117,6 +117,15 @@
     }
   }
 
+  async function removeSpot(id) {
+    try {
+      await api.stand.remove(id);
+      await tick(true);
+    } catch (err) {
+      pollError = err.message || 'Kart kaldırılamadı.';
+    }
+  }
+
   async function launchSample() {
     const profile = $taxonomy.profile === 'student' ? 'student' : 'hr';
     const samples = STAND_SAMPLES[profile];
@@ -385,6 +394,11 @@
           <div class="spot-head">
             <span class="mono-label">Son sınıflandırılan</span>
             {#if isNew(spot)}<span class="new-badge">YENİ</span>{/if}
+            {#if spot.source === 'stand'}
+              <button type="button" class="ctrl-btn spot-remove" onclick={() => removeSpot(spot.id)}>
+                Bu Kartı Kaldır
+              </button>
+            {/if}
             <span class="mono-meta spot-time">{formatDateTime(spot.created_at)}</span>
           </div>
           <h2 class="spot-subject">{spot.subject || '(konusuz)'}</h2>
@@ -664,6 +678,7 @@
   }
 
   .term-line {
+    overflow-wrap: anywhere;
     margin: 0 0 4px;
     font-family: var(--font-mono);
     font-size: 12px;
@@ -735,7 +750,15 @@
     padding: 2px 6px;
   }
 
+  .spot-remove {
+    min-height: 32px;
+    padding: 0 var(--space-2);
+    font-size: 10px;
+  }
+
   .spot-subject {
+    overflow-wrap: anywhere;
+    word-break: break-word;
     font-size: 22px;
     font-weight: 800;
     font-stretch: 112%;
@@ -746,6 +769,7 @@
   .spot-sender {
     margin: 0;
     color: var(--muted);
+    overflow-wrap: anywhere;
   }
 
   .spot-row {
@@ -899,6 +923,8 @@
   }
 
   .feed-subject {
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-weight: 600;
     font-size: 13px;
     white-space: nowrap;
