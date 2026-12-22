@@ -89,6 +89,7 @@
     </span>
     <nav class="landing-nav">
       <a class="nav-link" href="/discover">Alanını Bul</a>
+      <a class="nav-link" href="/downloads/basvuru.apk" download>Android APK</a>
       <a class="nav-link" href="/login">Giriş yap</a>
       <a class="nav-link" href="/register">Kayıt ol</a>
     </nav>

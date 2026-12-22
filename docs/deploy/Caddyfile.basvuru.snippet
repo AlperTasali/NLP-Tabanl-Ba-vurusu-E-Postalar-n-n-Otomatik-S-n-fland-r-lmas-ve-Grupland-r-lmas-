@@ -25,6 +25,14 @@ basvuru.yilmazcs.xyz {
 	handle /api/* {
 		reverse_proxy 127.0.0.1:8000
 	}
+	# APK indirmesi SPA fallback'e DÜŞMEMELİ: dosya yoksa 404 dönsün
+	# (aksi halde tarayıcı index.html'i APK sanıp sessizce bozuk indirir).
+	handle /downloads/* {
+		try_files {path} =404
+		header Content-Type "application/vnd.android.package-archive"
+		header Content-Disposition "attachment; filename=basvuru.apk"
+		file_server
+	}
 	handle {
 		try_files {path} /index.html
 		file_server {

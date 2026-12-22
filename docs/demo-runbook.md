@@ -124,6 +124,76 @@ npm run dev        # http://localhost:5173
 | Oturum | JWT 60 dk access / 7 gün refresh | Refresh rotasyonu açık |
 | Mobil | İmzalı release APK üretildi (1.4 MB) | `frontend/app/android/.../app-release-signed.apk`; Play Store öncesi üretim keystore'u ayrıca saklanmalı |
 
+## 4b. Sergi Güncelleme & 60 Saniyelik Stant Akışı
+
+### VDS güncelleme sırası (sergi öncesi tek sefer)
+
+```bash
+# 1) Sunucuda kodu güncelle
+cd ~/basvuru && git pull
+
+# 2) Backend imajını yeniden kur (ml_artifacts dahil; student_inbox.joblib imajdadır)
+podman build -t localhost/database_backend:latest backend/
+
+# 3) Backend'i yeniden başlat (CMD otomatik migrate eder)
+podman restart nlp-backend
+
+# 4) Öğrenci demo verisini oluştur (idempotent; ikinci kez atlar)
+podman exec nlp-backend python manage.py seed_student_demo
+
+# 5) Frontend (yerelde, API göreli):
+cd frontend/app
+VITE_PUBLIC_API_BASE_URL=/api npm run build
+rsync -az --delete frontend/app/build/ vds:basvuru-frontend/   # build/ içinde downloads/basvuru.apk da gider
+
+# 6) Yalnız Caddyfile değiştiyse:
+sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+tmux attach -t basvuru   # günlükler
+```
+
+### Yayına alındıktan sonra 3 hızlı smoke testi
+
+```bash
+# a) Herkese açık analiz ucu (200 beklenir)
+curl -s -o /dev/null -w "discover %{http_code}\n" -X POST \
+  https://basvuru.yilmazcs.xyz/api/applications/discover/ \
+  -H 'Content-Type: application/json' -d '{"text":"React ile arayüz geliştirdim"}'
+
+# b) Taksonomi ucu (token'sız 401 = uç ayakta ve auth zorunlu; token'la 200)
+TOKEN=$(curl -s -X POST https://basvuru.yilmazcs.xyz/api/auth/login/ \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"demo@basvuru.test","password":"GucluParola123!"}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["access"])')
+curl -s -o /dev/null -w "taxonomy %{http_code}\n" \
+  -H "Authorization: Bearer $TOKEN" https://basvuru.yilmazcs.xyz/api/applications/taxonomy/
+
+# c) APK indirmesi (200 + Content-Length + apk içerik tipi beklenir)
+curl -sI https://basvuru.yilmazcs.xyz/downloads/basvuru.apk | grep -iE "^HTTP|content-length|content-type"
+```
+
+### 60 saniyelik stant akışı
+
+| Sn | Ne yapılır | Ekran |
+|---|---|---|
+| 0-10 | Ziyaretçi masa kartındaki QR ile `/discover`'ı telefonunda açar, 2 cümle yazar (veya hazır çipe dokunur) | Telefon |
+| 10-25 | Sonuç karnesi: ana alan + arketip + ilk 3 yatkınlık + sıradaki 3 beceri; "Android APK İndir" bağlantısı gösterilir | Telefon |
+| 25-40 | Monitörde `/exhibition`: canlı terminal akışı + son sınıflandırılan kart; Test E-postası'ndan yeni örnek gönderilir, 6 sn içinde akışa düşer | Monitör |
+| 40-52 | Profil geçişi: Öğrenci demo (7 şerit) ↔ İK demo (9 şerit) tek tıkla; iki hesabın farkı anlatılır | Monitör |
+| 52-60 | Android telefonda APK'yı göster, bir kartı sürükle: "aynı kod tabanı web + mobil" | Telefon |
+
+### Güncel APK üretimi (sergi öncesi)
+
+```bash
+cd frontend/app
+VITE_PUBLIC_API_BASE_URL=https://basvuru.yilmazcs.xyz/api npm run build
+npx cap sync android
+npx cap build android \
+  --keystorepath "$ANDROID_RELEASE_STORE_FILE" --keystorepass "$ANDROID_RELEASE_STORE_PASSWORD" \
+  --keystorealias "$ANDROID_RELEASE_KEY_ALIAS" --keystorealiaspass "$ANDROID_RELEASE_KEY_PASSWORD" \
+  --androidreleasetype APK --signing-type apksigner
+cp android/app/build/outputs/apk/release/app-release-signed.apk static/downloads/basvuru.apk
+npm run build   # APK'yı build/downloads/basvuru.apk olarak paketler
+```
+
 ## 5. Sorun çıkarsa
 
 | Belirti | Çözüm |

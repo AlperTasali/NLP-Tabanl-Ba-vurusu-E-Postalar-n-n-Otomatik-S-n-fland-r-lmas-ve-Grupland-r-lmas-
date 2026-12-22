@@ -241,6 +241,9 @@
           <Button type="button" variant="ink" onclick={copyResult}>
             {copied ? 'Kopyalandı' : 'Sonucu Kopyala'}
           </Button>
+          <a class="apk-link mono-label" href="/downloads/basvuru.apk" download>
+            Android APK İndir
+          </a>
         </div>
       </footer>
     </article>
@@ -543,6 +546,17 @@
     display: flex;
     gap: var(--space-2);
     flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .apk-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 var(--space-2);
+    color: var(--signal-text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   @media (max-width: 430px) {

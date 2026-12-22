@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Başvuru · Stant Masa Kartı (A4)</title>
+<style>
+  @font-face {
+    font-family: "Archivo";
+    src: url("../frontend/app/static/fonts/Archivo-100-900-latin.woff2") format("woff2"),
+         url("../frontend/app/static/fonts/Archivo-100-900-latin-ext.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "IBM Plex Mono";
+    src: url("../frontend/app/static/fonts/IBMPlexMono-500-latin.woff2") format("woff2");
+    font-weight: 500;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "Cinzel";
+    src: url("../frontend/app/static/fonts/Cinzel-700-latin.woff2") format("woff2"),
+         url("../frontend/app/static/fonts/Cinzel-700-latin-ext.woff2") format("woff2");
+    font-weight: 700;
+    font-display: block;
+  }
+
+  :root {
+    --paper: #f4f0e6;
+    --card: #fcfaf4;
+    --ink: #171410;
+    --muted: #5c5546;
+    --signal: #d92b1f;
+    --navy: #16233f;
+    --brass: #c9a227;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { margin: 0; padding: 0; background: #d9d3c6; }
+
+  body {
+    font-family: "Archivo", system-ui, sans-serif;
+    color: var(--ink);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .sheet {
+    width: 210mm;
+    height: 297mm;
+    margin: 8mm auto;
+    background: var(--paper);
+    border: 3px solid var(--ink);
+    padding: 11mm 12mm;
+    display: flex;
+    flex-direction: column;
+    gap: 5mm;
+    overflow: hidden;
+  }
+
+  .hero {
+    background: var(--navy);
+    color: var(--paper);
+    border: 3px solid var(--ink);
+    padding: 7mm 6mm 6mm;
+    text-align: center;
+    position: relative;
+  }
+
+  .hero .sunburst { color: var(--brass); display: block; margin: 0 auto 3mm; }
+
+  .hero h1 {
+    font-family: "Cinzel", serif;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    font-size: 40px;
+    margin: 0;
+    color: var(--paper);
+  }
+
+  .hero .sub {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--brass);
+    margin-top: 2mm;
+  }
+
+  .bullets { display: flex; flex-direction: column; gap: 2mm; }
+
+  .bullet {
+    display: flex;
+    align-items: center;
+    gap: 3mm;
+    border: 2px solid var(--ink);
+    background: var(--card);
+    padding: 2.5mm 3mm;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .bullet .num {
+    flex: 0 0 auto;
+    width: 7mm; height: 7mm;
+    background: var(--signal);
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 12px; font-weight: 600;
+  }
+
+  .qr-grid { display: flex; flex-direction: column; gap: 4mm; flex: 1; }
+
+  .qr-block {
+    display: flex;
+    align-items: center;
+    gap: 5mm;
+    border: 3px solid var(--ink);
+    background: var(--card);
+    padding: 4mm;
+    flex: 1;
+  }
+
+  .qr-block.primary { border-top: 9px solid var(--signal); }
+
+  .qr-box {
+    flex: 0 0 auto;
+    width: 34mm; height: 34mm;
+    background: #fff;
+    border: 2px solid var(--ink);
+    padding: 1.5mm;
+  }
+
+  .qr-box svg { width: 100%; height: 100%; display: block; }
+
+  .qr-info { min-width: 0; }
+
+  .qr-kicker {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--signal);
+  }
+
+  .qr-title {
+    font-weight: 900;
+    font-stretch: 118%;
+    font-size: 20px;
+    line-height: 1.15;
+    margin: 1mm 0 1.5mm;
+    text-transform: uppercase;
+  }
+
+  .qr-desc { font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+  .qr-url {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 9.5px;
+    word-break: break-all;
+    margin-top: 1.5mm;
+  }
+
+  .footer {
+    border-top: 3px solid var(--ink);
+    padding-top: 3mm;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 4mm;
+  }
+
+  .footer .demo { font-family: "IBM Plex Mono", monospace; font-size: 9.5px; line-height: 1.6; }
+  .footer .brand { font-weight: 900; font-stretch: 125%; font-size: 18px; letter-spacing: 0.06em; }
+  .footer .site { font-family: "IBM Plex Mono", monospace; font-size: 10px; }
+
+  @page { size: A4 portrait; margin: 0; }
+
+  @media print {
+    html, body { background: #fff; }
+    .sheet { margin: 0; border-width: 0; width: 210mm; height: 296mm; }
+  }
+</style>
+</head>
+<body>
+  <main class="sheet">
+    <header class="hero">
+      <svg class="sunburst" width="150" height="72" viewBox="0 0 220 110" aria-hidden="true">
+        <g stroke="currentColor" stroke-width="2">
+          <line x1="110" y1="110" x2="6" y2="110"/><line x1="110" y1="110" x2="16" y2="74"/>
+          <line x1="110" y1="110" x2="30" y2="44"/><line x1="110" y1="110" x2="48" y2="20"/>
+          <line x1="110" y1="110" x2="70" y2="6"/><line x1="110" y1="110" x2="95" y2="3"/>
+          <line x1="110" y1="110" x2="117" y2="3"/><line x1="110" y1="110" x2="140" y2="7"/>
+          <line x1="110" y1="110" x2="161" y2="16"/><line x1="110" y1="110" x2="179" y2="29"/>
+          <line x1="110" y1="110" x2="193" y2="47"/><line x1="110" y1="110" x2="204" y2="69"/>
+          <line x1="110" y1="110" x2="214" y2="110"/>
+        </g>
+        <circle cx="110" cy="110" r="10" fill="currentColor"/>
+      </svg>
+      <h1>BAŞVURU</h1>
+      <p class="sub">E-posta mesajlarını konularına göre otomatik gruplama</p>
+    </header>
+
+    <section class="bullets">
+      <div class="bullet"><span class="num">1</span> Okul mailini tek panoda konularına göre gruplar (sınav, ödev, staj, kulüp, idari, reklam).</div>
+      <div class="bullet"><span class="num">2</span> CV'ni veya ilgi alanlarını yaz: hangi yazılım alanının sana yakın olduğunu söyler.</div>
+      <div class="bullet"><span class="num">3</span> Tarayıcıda ve Android telefonda çalışır; kurulum için hesap gerekmez.</div>
+    </section>
+
+    <section class="qr-grid">
+      <article class="qr-block primary">
+        <div class="qr-box"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h29v29H0z"/><path stroke="#171410" d="M0 0.5h7m1 0h1m2 0h1m2 0h1m1 0h1m1 0h3m1 0h7M0 1.5h1m5 0h1m1 0h1m2 0h1m1 0h2m1 0h1m3 0h1m1 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m3 0h1m1 0h2m4 0h1m3 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h1m2 0h1m3 0h1m1 0h1m1 0h2m1 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m2 0h1m3 0h7m2 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m2 0h1m1 0h1m2 0h1m1 0h2m1 0h2m1 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h1m1 0h9m1 0h1M0 8.5h1m1 0h2m1 0h3m1 0h2m2 0h2m2 0h1m1 0h1m2 0h1m2 0h1m1 0h2M3 9.5h1m1 0h1m10 0h5m1 0h3m3 0h1M0 10.5h2m1 0h2m1 0h1m1 0h2m1 0h2m1 0h1m1 0h1m1 0h1m2 0h1m1 0h2m1 0h2M3 11.5h1m5 0h1m3 0h3m3 0h5m4 0h1M1 12.5h2m1 0h1m1 0h1m2 0h1m2 0h1m4 0h1m1 0h1m3 0h1m1 0h2M1 13.5h1m1 0h3m2 0h2m3 0h1m1 0h2m1 0h2m1 0h2m3 0h3M0 14.5h1m1 0h2m2 0h1m1 0h5m1 0h1m4 0h1m2 0h3m1 0h3M1 15.5h2m1 0h1m2 0h1m2 0h1m2 0h1m4 0h1m1 0h3m1 0h1m2 0h1M3 16.5h1m2 0h1m2 0h1m1 0h2m5 0h4m2 0h2m1 0h1M1 17.5h1m2 0h2m1 0h4m1 0h2m1 0h1m1 0h2m1 0h2m1 0h1m1 0h3M0 18.5h1m1 0h1m3 0h2m3 0h1m3 0h2m1 0h1m1 0h1m2 0h2m1 0h1M2 19.5h2m5 0h1m1 0h1m3 0h1m1 0h2m1 0h2m1 0h1m2 0h1M1 20.5h2m2 0h4m2 0h1m1 0h1m3 0h2m1 0h7M8 21.5h1m4 0h2m1 0h2m2 0h1m3 0h5M0 22.5h7m1 0h1m1 0h2m1 0h1m2 0h1m2 0h2m1 0h1m1 0h2m1 0h1M0 23.5h1m5 0h1m1 0h2m2 0h1m3 0h1m3 0h1m3 0h2m1 0h2M0 24.5h1m1 0h3m1 0h1m2 0h1m1 0h2m1 0h1m2 0h2m1 0h5m1 0h1M0 25.5h1m1 0h3m1 0h1m1 0h2m4 0h3m2 0h2m2 0h3m2 0h1M0 26.5h1m1 0h3m1 0h1m1 0h5m3 0h5m2 0h1m2 0h1m1 0h1M0 27.5h1m5 0h1m2 0h1m2 0h2m1 0h2m2 0h2m1 0h1m2 0h1m1 0h1M0 28.5h7m1 0h1m1 0h1m2 0h1m4 0h3m1 0h2m3 0h1"/></svg>
+</div>
+        <div class="qr-info">
+          <div class="qr-kicker">Giriş yok · Hemen dene</div>
+          <div class="qr-title">20 saniyede alanını bul</div>
+          <div class="qr-desc">İlgi alanlarını yaz ya da CV'ni bırak; en yakın 3 alanı ve sıradaki becerilerini gör.</div>
+          <div class="qr-url">basvuru.yilmazcs.xyz/discover</div>
+        </div>
+      </article>
+
+      <article class="qr-block">
+        <div class="qr-box"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h29v29H0z"/><path stroke="#171410" d="M0 0.5h7m1 0h1m1 0h1m2 0h3m2 0h3m1 0h7M0 1.5h1m5 0h1m1 0h2m3 0h1m2 0h1m3 0h1m1 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m2 0h1m6 0h1m1 0h1m3 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h1m1 0h3m1 0h2m1 0h1m1 0h2m1 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m2 0h1m1 0h1m2 0h1m1 0h4m2 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m2 0h1m3 0h1m1 0h3m1 0h2m1 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h3m4 0h4m1 0h1M0 8.5h1m1 0h2m1 0h3m2 0h2m1 0h1m1 0h1m1 0h1m1 0h1m2 0h1m2 0h1m1 0h2M2 9.5h3m3 0h1m1 0h2m1 0h3m1 0h4m1 0h3m3 0h1M0 10.5h5m1 0h3m1 0h4m2 0h1m1 0h1m2 0h1m1 0h2m1 0h2M0 11.5h1m1 0h1m2 0h1m2 0h1m7 0h1m2 0h5m4 0h1M0 12.5h3m1 0h3m2 0h1m1 0h1m2 0h2m1 0h1m1 0h1m3 0h1m1 0h2M0 13.5h5m3 0h2m4 0h1m1 0h1m1 0h2m1 0h2m3 0h3M0 14.5h1m2 0h1m1 0h4m1 0h2m1 0h1m1 0h2m2 0h1m2 0h3m1 0h3M0 15.5h1m3 0h2m1 0h1m2 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1m2 0h1M2 16.5h1m2 0h3m3 0h1m2 0h3m1 0h4m2 0h2m1 0h1M4 17.5h1m5 0h1m3 0h1m1 0h3m1 0h2m1 0h1m1 0h3M0 18.5h1m2 0h4m6 0h4m1 0h1m1 0h1m2 0h2m1 0h1M2 19.5h2m3 0h1m5 0h2m2 0h2m1 0h2m1 0h1m2 0h1M1 20.5h1m2 0h1m1 0h3m1 0h5m1 0h3m1 0h7M8 21.5h1m1 0h2m3 0h3m2 0h1m3 0h5M0 22.5h7m1 0h2m2 0h1m1 0h2m3 0h2m1 0h1m1 0h2m1 0h1M0 23.5h1m5 0h1m1 0h1m1 0h1m2 0h3m4 0h1m3 0h2m2 0h1M0 24.5h1m1 0h3m1 0h1m2 0h1m1 0h2m3 0h1m1 0h1m1 0h5m1 0h1m1 0h1M0 25.5h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h1m5 0h2m2 0h3m1 0h1M0 26.5h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h1m3 0h4m2 0h1m2 0h1m1 0h1M0 27.5h1m5 0h1m2 0h2m2 0h1m1 0h1m1 0h4m1 0h1m2 0h1m1 0h1M0 28.5h7m1 0h2m3 0h2m2 0h4m1 0h2m3 0h1"/></svg>
+</div>
+        <div class="qr-info">
+          <div class="qr-kicker">Canlı demo</div>
+          <div class="qr-title">Öğrenci & İK modu</div>
+          <div class="qr-desc">Üniversite gelen kutusu ya da İK başvuru panosu: iki profil tek ekranda geçer.</div>
+          <div class="qr-url">basvuru.yilmazcs.xyz</div>
+        </div>
+      </article>
+
+      <article class="qr-block">
+        <div class="qr-box"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h33v33H0z"/><path stroke="#171410" d="M0 0.5h7m1 0h1m3 0h1m1 0h4m4 0h2m2 0h7M0 1.5h1m5 0h1m3 0h2m4 0h2m1 0h1m1 0h1m4 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m4 0h1m1 0h1m7 0h4m1 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h1m2 0h1m2 0h1m2 0h2m1 0h1m2 0h2m1 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h1m1 0h5m2 0h4m1 0h2m2 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m1 0h1m2 0h1m1 0h1m2 0h4m1 0h1m4 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h2m1 0h1m3 0h3m3 0h4M0 8.5h1m3 0h1m1 0h3m1 0h1m1 0h1m4 0h1m1 0h4m2 0h5m2 0h1M0 9.5h1m8 0h1m1 0h1m1 0h3m2 0h1m3 0h2m1 0h1m3 0h3M0 10.5h2m1 0h1m2 0h2m1 0h2m4 0h3m2 0h2m1 0h1m1 0h2m2 0h1m1 0h1M4 11.5h2m2 0h1m1 0h1m1 0h1m1 0h1m1 0h3m1 0h2m2 0h3m5 0h1M1 12.5h1m1 0h1m2 0h6m1 0h3m2 0h1m1 0h2m4 0h1m1 0h2M1 13.5h1m6 0h1m1 0h4m2 0h1m2 0h1m3 0h1m1 0h1m3 0h1M0 14.5h3m1 0h1m1 0h3m7 0h1m2 0h1m1 0h1m1 0h1m1 0h2m2 0h1m1 0h1M0 15.5h1m1 0h4m1 0h5m1 0h1m3 0h5m2 0h5M2 16.5h3m1 0h1m2 0h3m1 0h1m1 0h3m2 0h2m4 0h1m1 0h1m2 0h1M7 17.5h2m1 0h1m1 0h6m3 0h1m1 0h1m1 0h1m3 0h3M0 18.5h1m1 0h1m1 0h1m1 0h5m2 0h1m1 0h1m2 0h1m4 0h2m2 0h1m1 0h1m1 0h1M2 19.5h1m1 0h2m2 0h1m1 0h7m3 0h3m3 0h2m3 0h2M0 20.5h2m1 0h1m2 0h1m1 0h1m1 0h3m2 0h2m3 0h3m3 0h4m2 0h1M0 21.5h2m1 0h2m2 0h4m1 0h2m4 0h4m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1M2 22.5h3m1 0h2m5 0h3m4 0h1m2 0h2m2 0h2m1 0h2M2 23.5h4m2 0h2m2 0h2m1 0h5m1 0h2m3 0h1m1 0h1m3 0h1M0 24.5h4m2 0h5m1 0h3m1 0h3m1 0h3m1 0h5m2 0h2M8 25.5h1m1 0h7m1 0h1m3 0h3m3 0h1m1 0h1M0 26.5h7m1 0h2m1 0h2m2 0h3m2 0h3m1 0h1m1 0h1m1 0h2m1 0h1M0 27.5h1m5 0h1m2 0h2m2 0h1m1 0h4m2 0h1m2 0h1m3 0h1m2 0h2M0 28.5h1m1 0h3m1 0h1m1 0h2m1 0h1m1 0h1m1 0h1m2 0h1m1 0h3m1 0h6M0 29.5h1m1 0h3m1 0h1m2 0h3m4 0h2m3 0h4m1 0h3m1 0h1M0 30.5h1m1 0h3m1 0h1m2 0h1m1 0h4m1 0h1m1 0h1m2 0h3m2 0h3M0 31.5h1m5 0h1m2 0h1m1 0h3m3 0h1m3 0h1m2 0h1M0 32.5h7m1 0h1m1 0h2m3 0h3m1 0h6m1 0h1m5 0h1"/></svg>
+</div>
+        <div class="qr-info">
+          <div class="qr-kicker">Android</div>
+          <div class="qr-title">Uygulamayı indir (APK)</div>
+          <div class="qr-desc">Telefonda açmak için QR'ı okut; kurulum için "bilinmeyen kaynak" iznini onayla.</div>
+          <div class="qr-url">basvuru.yilmazcs.xyz/downloads/basvuru.apk</div>
+        </div>
+      </article>
+    </section>
+
+    <footer class="footer">
+      <div>
+        <div class="brand">BAŞVURU</div>
+        <div class="demo">
+          Demo İK: demo@basvuru.test / GucluParola123!<br />
+          Demo Öğrenci: ogrenci@demo.test / OgrenciDemo123!
+        </div>
+      </div>
+      <div class="site">basvuru.yilmazcs.xyz</div>
+    </footer>
+  </main>
+</body>
+</html>
