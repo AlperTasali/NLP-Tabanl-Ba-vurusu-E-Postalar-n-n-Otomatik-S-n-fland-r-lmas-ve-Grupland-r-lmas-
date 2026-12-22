@@ -24,184 +24,173 @@
     font-weight: 600;
     font-display: block;
   }
-
   :root {
-    --paper: #F3EFE6;
-    --ink: #111111;
-    --red: #D62828;
+    --paper: #F4F0E6;
+    --card: #FCFAF4;
+    --ink: #171410;
+    --red: #D92B1F;
     --yellow: #E0A800;
-    --indigo: #1B2A4A;
+    --indigo: #16233F;
     --mono: "IBM Plex Mono", ui-monospace, monospace;
   }
-
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: #cfc8b8; }
-  body { font-family: "Archivo", sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body {
+    font-family: "Archivo", sans-serif;
+    color: var(--ink);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 
   /* A2 (420x594 mm) + 3 mm taşma payı = 426x600 mm */
   .sheet {
+    position: relative;
     width: 426mm;
     height: 600mm;
     background: var(--paper);
     margin: 10mm auto;
-    padding: 17mm 15mm 12mm;
-    display: flex;
-    flex-direction: column;
-    gap: 6mm;
     overflow: hidden;
   }
-
-  .top-strip {
-    display: flex;
-    justify-content: space-between;
-    gap: 4mm;
-    font-family: var(--mono);
-    font-size: 3.4mm;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    border-top: 1.2mm solid var(--ink);
-    border-bottom: 1.2mm solid var(--ink);
-    padding: 2mm 0;
-  }
-
-  .masthead { display: flex; flex-direction: column; gap: 2mm; align-items: center; text-align: center; }
-  .brand {
-    font-family: "Syne", sans-serif;
-    font-weight: 800;
-    font-size: 58mm;
-    line-height: 0.86;
-    letter-spacing: 0.01em;
-    text-transform: uppercase;
-    color: var(--ink);
-    text-shadow: 3.4mm 3.4mm 0 var(--red);
-    margin: 2mm 0 0;
-    text-align: center;
-  }
-  .action-headline {
-    font-weight: 900;
-    font-stretch: 125%;
-    font-size: 17mm;
-    line-height: 1.02;
-    text-transform: uppercase;
-    margin: 1mm 0 3mm;
-    text-align: center;
-  }
-
-  .badge-row {
-    display: flex;
-    gap: 4mm;
-    justify-content: center;
-    flex-wrap: wrap;
-    margin-top: 3mm;
-  }
-
-  .micro-badge {
-    border: 1.2mm solid var(--ink);
-    background: var(--card);
-    box-shadow: 1.6mm 1.6mm 0 var(--ink);
-    font-family: var(--mono);
-    font-size: 3.1mm;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    padding: 1.2mm 2.4mm;
-  }
-
-  .tagline {
-    font-weight: 900;
-    font-stretch: 120%;
-    font-size: 9.4mm;
-    line-height: 1.08;
-    text-transform: uppercase;
-    max-width: 330mm;
-    margin: 0 auto;
-    text-align: center;
-  }
-  .tagline .accent { color: var(--red); }
-  .lead {
-    font-size: 4.6mm;
-    line-height: 1.45;
-    max-width: 300mm;
-    margin: 1mm auto 0;
-    text-align: center;
-  }
-
-  .artwork-band {
-    position: relative;
-    border: 1.2mm solid var(--ink);
-    height: 286mm;
-    overflow: hidden;
-  }
-  .artwork { width: 100%; height: 100%; display: block; }
-  .artwork-caption {
+  .bleed {
     position: absolute;
-    left: 4mm; bottom: 4mm;
-    font-family: var(--mono);
-    font-size: 3.1mm;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    background: var(--paper);
-    border: 0.8mm solid var(--ink);
-    padding: 1.4mm 2.2mm;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
   }
 
-  .qr-section { display: flex; flex-direction: column; gap: 3mm; }
-  .qr-section h2 {
-    margin: 0;
-    font-weight: 900;
-    font-stretch: 122%;
-    font-size: 7mm;
-    text-transform: uppercase;
-    text-align: center;
-    border-bottom: 1.2mm solid var(--ink);
-    padding-bottom: 2mm;
-  }
-  .qr-layout { display: grid; grid-template-columns: 3fr 2fr; gap: 5mm; align-items: stretch; }
-  .qr-side { display: flex; flex-direction: column; gap: 4mm; }
-  .qr-info { min-width: 0; }
-  .qr-code.qr-large { width: 80mm; height: 80mm; }
-  .qr-card {
-    border: 1.2mm solid var(--ink);
-    background: #fff;
-    box-shadow: 3mm 3mm 0 var(--ink);
-    padding: 4mm;
+  .masthead {
+    position: absolute;
+    top: 17mm;
+    right: 15mm;
+    width: 190mm;
+    text-align: right;
     display: flex;
     flex-direction: column;
-    gap: 3mm;
-    min-height: 86mm;
+    align-items: flex-end;
+    z-index: 2;
   }
-  .qr-card.main { border-top: 4mm solid var(--red); }
-  .qr-card.main .qr-body { gap: 6mm; }
-  .qr-side .qr-card { flex: 1; min-height: 0; padding: 3mm; }
-  .qr-side .qr-code { width: 46mm; height: 46mm; }
-  .qr-head { display: flex; flex-direction: column; gap: 1mm; }
-  .qr-kicker {
+  .eyebrow {
     font-family: var(--mono);
     font-size: 2.9mm;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: var(--red);
+    display: inline-flex;
+    align-items: center;
+    gap: 2mm;
   }
-  .qr-title { font-weight: 900; font-stretch: 118%; font-size: 5.6mm; line-height: 1.05; text-transform: uppercase; }
-  .qr-body { display: flex; align-items: center; gap: 4mm; margin-top: auto; }
-  .qr-code { width: 46mm; height: 46mm; flex: 0 0 auto; border: 0.8mm solid var(--ink); padding: 1.5mm; background: #fff; }
-  .qr-code svg { width: 100%; height: 100%; display: block; }
-  .qr-url { font-family: var(--mono); font-size: 2.55mm; line-height: 1.5; word-break: break-all; }
-  .qr-note { font-size: 2.9mm; color: var(--muted, #555); line-height: 1.4; }
-
-  .footer {
-    margin-top: auto;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 4mm;
-    border-top: 1.2mm solid var(--ink);
-    padding-top: 2.5mm;
+  .eyebrow::before {
+    content: "";
+    width: 3.2mm;
+    height: 3.2mm;
+    background: var(--red);
+    border: 0.6mm solid var(--ink);
+    display: inline-block;
+  }
+  .brand {
+    font-family: "Syne", sans-serif;
+    font-weight: 800;
+    font-size: 34mm;
+    line-height: 0.86;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    margin: 4mm 0 2.5mm;
+    color: var(--ink);
+    text-shadow: 2.4mm 2.4mm 0 var(--red);
+  }
+  .action-headline {
+    font-weight: 900;
+    font-stretch: 125%;
+    font-size: 7.4mm;
+    line-height: 1.03;
+    letter-spacing: 0.015em;
+    text-transform: uppercase;
+    margin: 0 0 2mm;
+    white-space: nowrap;
+  }
+  .tagline {
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 3.15mm;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    margin: 0 0 2.2mm;
+  }
+  .tagline .accent { color: var(--red); }
+  .site-line {
     font-family: var(--mono);
     font-size: 2.9mm;
-    line-height: 1.55;
+    letter-spacing: 0.04em;
+    border-top: 0.6mm solid var(--ink);
+    padding-top: 1.5mm;
   }
-  .footer .site { font-weight: 600; font-size: 3.6mm; }
+
+  .qr-strip {
+    position: absolute;
+    left: 14mm;
+    bottom: 15mm;
+    width: 196mm;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3mm;
+    z-index: 2;
+  }
+  .qr-card {
+    border: 1.2mm solid var(--ink);
+    background: var(--card);
+    box-shadow: 2.2mm 2.2mm 0 var(--ink);
+    padding: 3.4mm;
+    display: flex;
+    flex-direction: column;
+    gap: 1.7mm;
+  }
+  .card-discover { border-top: 3.2mm solid var(--red); }
+  .card-demo { border-top: 3.2mm solid var(--ink); }
+  .card-apk { border-top: 3.2mm solid var(--yellow); }
+  .qr-kicker {
+    font-family: var(--mono);
+    font-size: 2.3mm;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--red);
+  }
+  .qr-title {
+    font-weight: 900;
+    font-stretch: 118%;
+    font-size: 4.3mm;
+    line-height: 1.05;
+    text-transform: uppercase;
+    min-height: 9mm;
+  }
+  .qr-code {
+    width: 44mm;
+    height: 44mm;
+    margin: 0.5mm auto;
+    border: 0.8mm solid var(--ink);
+    padding: 1.6mm;
+    background: #fff;
+    flex: 0 0 auto;
+  }
+  .qr-code svg { width: 100%; height: 100%; display: block; }
+  .qr-note {
+    font-size: 2.65mm;
+    line-height: 1.32;
+    margin: 0;
+    text-align: center;
+  }
+  .qr-url {
+    margin-top: auto;
+    padding-top: 1.2mm;
+    border-top: 0.5mm solid var(--ink);
+    font-family: var(--mono);
+    font-size: 2.08mm;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    text-align: center;
+  }
 
   @page { size: 426mm 600mm; margin: 0; }
   @media print {
@@ -212,140 +201,41 @@
 </head>
 <body>
   <main class="sheet">
-    <div class="top-strip">
-      <span>TASNİF // ÖZELLEŞTİRİLEBİLİR YAPAY ZEKÂ E-POSTA MOTORU // WEB + ANDROID</span>
-    </div>
+    <img class="bleed" src="afis/afis-artwork-full.jpg" alt="TASNİF afiş illüstrasyonu: zarflarla gelen posta merkezdeki gözde sınıflandırılır ve renkli şeritlere dönüşür" />
 
     <header class="masthead">
+      <span class="eyebrow">Çok profilli e-posta motoru · Web + Android</span>
       <h1 class="brand">TASNİF</h1>
       <p class="action-headline">KAOSU SINIFLA. ALANINI BUL.</p>
-      <p class="tagline">
-        Kuralını koy. Akışı ayır. <span class="accent">Sürükledikçe öğrensin.</span>
-      </p>
-      <p class="lead">
-        Gelen kutusu, iş başvuruları, üniversite postası ya da kendi kategorileriniz:
-        mailler otomatik okunur, konusuna göre gruplanır ve Kanban üzerinde yönetilir.
-        Aynı motor, üç mod, tek kod tabanı.
-      </p>
-      <div class="badge-row">
-        <span class="micro-badge">İK · ÖĞRENCİ · ATÖLYE</span>
-        <span class="micro-badge">20 SN YAZILIMCI PUSULASI</span>
-        <span class="micro-badge">1.5 MB ANDROID APK</span>
-      </div>
+      <p class="tagline">KURALINI KOY · AKIŞI AYIR · <span class="accent">SÜRÜKLEDİKÇE ÖĞRENSİN</span></p>
+      <div class="site-line">tasnif.yilmazcs.xyz // İK · Öğrenci · Atölye</div>
     </header>
 
-    <figure class="artwork-band">
-      
-<svg class="artwork" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid slice" role="img"
-     aria-label="Konstrüktivist diyagonal akıştan prizmaya giren kaotik postal ve prizmadan renkli düzenli kanallara çıkan soyut kompozisyon">
-  <defs>
-    <pattern id="halftone" width="11" height="11" patternUnits="userSpaceOnUse">
-      <circle cx="3.2" cy="3.2" r="2.2" fill="#111111" opacity="0.16"/>
-    </pattern>
-    <pattern id="halftoneRed" width="9" height="9" patternUnits="userSpaceOnUse">
-      <circle cx="2.4" cy="2.4" r="1.6" fill="#D62828" opacity="0.30"/>
-    </pattern>
-  </defs>
+    <section class="qr-strip" aria-label="QR bağlantıları">
+      <article class="qr-card card-discover">
+        <span class="qr-kicker">01 // Giriş yok · 20 sn</span>
+        <span class="qr-title">20 saniyede alanını bul</span>
+        <div class="qr-code"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h29v29H0z"/><path stroke="#111111" d="M0 0.5h7m4 0h1m1 0h1m1 0h1m3 0h2m1 0h7M0 1.5h1m5 0h1m2 0h2m1 0h4m1 0h2m1 0h1m1 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m1 0h4m1 0h1m5 0h1m2 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h3m3 0h5m3 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h1m1 0h3m3 0h5m1 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m1 0h1m1 0h1m1 0h1m2 0h3m4 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h5m1 0h3m1 0h2M0 8.5h1m1 0h5m2 0h1m1 0h2m2 0h1m1 0h1m1 0h2m1 0h5M0 9.5h2m2 0h2m5 0h4m1 0h2m1 0h6m3 0h1M0 10.5h1m1 0h3m1 0h1m4 0h1m1 0h3m2 0h1m1 0h3M0 11.5h1m1 0h1m8 0h1m1 0h1m2 0h1m1 0h1m4 0h1m1 0h1m1 0h1M4 12.5h1m1 0h2m3 0h1m2 0h4m7 0h2M2 13.5h1m2 0h1m2 0h1m2 0h2m3 0h2m1 0h6m3 0h1M0 14.5h3m3 0h2m7 0h2m1 0h1m1 0h1m2 0h1m1 0h2M0 15.5h1m1 0h4m4 0h1m1 0h1m1 0h1m1 0h1m3 0h3m1 0h1m2 0h1M1 16.5h1m1 0h4m1 0h2m1 0h1m5 0h1m1 0h1m1 0h1m1 0h1m1 0h2M0 17.5h2m2 0h2m1 0h1m1 0h1m3 0h2m1 0h2m1 0h6m1 0h1m1 0h1M0 18.5h1m1 0h2m1 0h2m2 0h3m1 0h6m3 0h3m1 0h1M0 19.5h1m6 0h2m1 0h2m1 0h1m4 0h1m1 0h3m1 0h1m2 0h1M0 20.5h1m1 0h1m3 0h3m1 0h1m1 0h1m1 0h2m1 0h8m1 0h3M8 21.5h2m6 0h3m1 0h1m3 0h5M0 22.5h7m3 0h2m3 0h3m1 0h2m1 0h1m1 0h3M0 23.5h1m5 0h1m1 0h2m1 0h1m2 0h1m4 0h2m3 0h1m2 0h1M0 24.5h1m1 0h3m1 0h1m1 0h1m2 0h2m2 0h3m2 0h5m1 0h1M0 25.5h1m1 0h3m1 0h1m1 0h4m2 0h1m1 0h1m1 0h2m5 0h4M0 26.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h2m1 0h2m3 0h1m1 0h6M0 27.5h1m5 0h1m2 0h3m2 0h2m2 0h1m1 0h3m1 0h2m1 0h1M0 28.5h7m1 0h2m3 0h2m2 0h1m1 0h1m3 0h4"/></svg></div>
+        <p class="qr-note">2 cümle yaz ya da CV bırak: en yakın 3 alanı gör, PNG karneni indir.</p>
+        <div class="qr-url">tasnif.yilmazcs.xyz/discover</div>
+      </article>
 
-  <rect width="1200" height="900" fill="#F3EFE6"/>
+      <article class="qr-card card-demo">
+        <span class="qr-kicker">02 // Canlı demo</span>
+        <span class="qr-title">Öğrenci · İK · Atölye</span>
+        <div class="qr-code"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h29v29H0z"/><path stroke="#111111" d="M0 0.5h7m4 0h1m3 0h2m2 0h2m1 0h7M0 1.5h1m5 0h1m4 0h1m5 0h2m1 0h1m1 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m1 0h1m1 0h3m1 0h1m1 0h1m2 0h1m2 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h2m6 0h3m3 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h1m2 0h5m1 0h4m1 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m1 0h1m1 0h8m4 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h2m1 0h1m1 0h1m1 0h1m2 0h2M0 8.5h1m1 0h5m3 0h2m2 0h2m1 0h1m1 0h2m1 0h5M1 9.5h1m1 0h1m3 0h2m1 0h2m3 0h3m1 0h6m3 0h1M0 10.5h2m4 0h4m1 0h1m6 0h1m1 0h3M0 11.5h1m2 0h2m4 0h2m3 0h1m1 0h1m1 0h1m4 0h1m1 0h1m1 0h1M3 12.5h5m2 0h1m5 0h2m7 0h2M4 13.5h1m5 0h1m1 0h4m1 0h1m1 0h6m3 0h1M0 14.5h1m1 0h1m2 0h4m2 0h6m1 0h1m1 0h1m2 0h1m1 0h2M0 15.5h1m3 0h2m3 0h5m1 0h1m4 0h3m1 0h1m2 0h1M1 16.5h1m1 0h1m2 0h1m1 0h3m1 0h1m1 0h2m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2M0 17.5h6m1 0h1m1 0h1m1 0h1m3 0h3m1 0h6m1 0h1m1 0h1M0 18.5h1m1 0h2m1 0h5m2 0h1m4 0h2m3 0h3m1 0h1M0 19.5h1m1 0h2m6 0h3m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1m2 0h1M0 20.5h1m2 0h2m1 0h1m1 0h1m2 0h2m3 0h1m1 0h7m1 0h3M8 21.5h2m1 0h5m1 0h2m1 0h1m3 0h5M0 22.5h7m2 0h2m2 0h5m1 0h2m1 0h1m1 0h3M0 23.5h1m5 0h1m1 0h1m2 0h3m1 0h1m1 0h4m3 0h1m3 0h1M0 24.5h1m1 0h3m1 0h1m1 0h1m3 0h1m1 0h2m4 0h5m1 0h3M0 25.5h1m1 0h3m1 0h1m1 0h2m3 0h1m1 0h2m1 0h2m5 0h2M0 26.5h1m1 0h3m1 0h1m1 0h1m2 0h1m1 0h1m4 0h1m1 0h1m1 0h6M0 27.5h1m5 0h1m2 0h1m1 0h4m1 0h1m3 0h3m1 0h2m1 0h1M0 28.5h7m1 0h2m1 0h1m1 0h2m1 0h1m1 0h2m3 0h4"/></svg></div>
+        <p class="qr-note">Üç mod, tek tıkla giriş. Panoyu aç, kartı sürükle, modeli öğret.</p>
+        <div class="qr-url">tasnif.yilmazcs.xyz</div>
+      </article>
 
-  <!-- Rodchenko kirişleri -->
-  <polygon points="0,0 1200,0 1200,90 0,560" fill="#111111" opacity="0.08"/>
-  <polygon points="0,0 470,0 0,470" fill="#D62828"/>
-  <polygon points="0,70 340,0 0,0" fill="#111111"/>
-  <polygon points="1200,900 1200,520 640,900" fill="#1B2A4A"/>
-  <polygon points="0,900 300,900 0,600" fill="#111111"/>
-  <polygon points="1200,0 980,0 1200,180" fill="#E0A800"/>
-
-  <rect x="0" y="0" width="1200" height="900" fill="url(#halftoneRed)"/>
-
-  <polyline points="40,300 90,270 130,310 180,270 230,320 280,280 330,330 380,290" fill="none" stroke="#D62828" stroke-width="4" stroke-dasharray="10 8"/><polyline points="60,380 110,360 150,395 200,365 250,400" fill="none" stroke="#111111" stroke-width="3" stroke-dasharray="4 8"/>
-  <g transform="translate(69 32) rotate(-29) scale(1.25)"><rect x="-32" y="-22" width="64" height="44" fill="#F3EFE6" stroke="#111111" stroke-width="3"/><polyline points="-32,-22 0,4 32,-22" fill="none" stroke="#111111" stroke-width="3"/></g><g transform="translate(73 101) rotate(-16) scale(1.21)"><rect x="-32" y="-22" width="64" height="44" fill="#D62828" stroke="#111111" stroke-width="3"/><polyline points="-32,-22 0,4 32,-22" fill="none" stroke="#111111" stroke-width="3"/></g><g transform="translate(149 89) rotate(-24) scale(1.18)"><rect x="-32" y="-22" width="64" height="44" fill="#E0A800" stroke="#111111" stroke-width="3"/><polyline points="-32,-22 0,4 32,-22" fill="none" stroke="#111111" stroke-width="3"/></g><g transform="translate(122 123) rotate(-22) scale(1.14)"><rect x="-32" y="-22" width="64" height="44" fill="#1B2A4A" stroke="#111111" stroke-width="3"/><polyline points="-32,-22 0,4 32,-22" fill="none" stroke="#111111" stroke-width="3"/></g><g transform="translate(153 149) rotate(-17) scale(1.10)"><rect x="-32" y="-22" width="64" height="44" fill="#F3EFE6" stroke="#111111" stroke-width="3"/><polyline points="-32,-22 0,4 32,-22" fill="none" stroke="#111111" stroke-width="3"/></g><g transform="translate(220 177) rotate(-19) scale(1.07)"><rect x="-32" y="-22" width="64" height="44" fill="#D62828" stroke="#111111" stroke-width="3"/><polyline points="-32,-22 0,4 32,-22" fill="none" stroke="#111111" stroke-width="3"/></g><g transform="translate(269 190) rotate(-12) scale(1.03)"><rect x="-32" y="-22" width="64" height="44" fill="#E0A800" stroke="#111111" stroke-width="3"/><polyline points="-32,-22 0,4 32,-22" fill="none" stroke="#111111" stroke-width="3"/></g><g transform="translate(293 237) rotate(-33) scale(0.99)"><rect x="-32" y="-22" width="64" height="44" fill="#1B2A4A" stroke="#111111" stroke-width="3"/><polyline points="-32,-22 0,4 32,-22" fill="none" stroke="#111111" stroke-width="3"/></g><g transform="translate(342 264) rotate(-35) scale(0.96)"><rect x="-32" y="-22" width="64" height="44" fill="#F3EFE6" stroke="#111111" stroke-width="3"/><polyline points="-32,-22 0,4 32,-22" fill="none" stroke="#111111" stroke-width="3"/></g><g transform="translate(315 321) rotate(-19) scale(0.92)"><rect x="-32" y="-22" width="64" height="44" fill="#D62828" stroke="#111111" stroke-width="3"/><polyline points="-32,-22 0,4 32,-22" fill="none" stroke="#111111" stroke-width="3"/></g><g transform="translate(394 340) rotate(-21) scale(0.88)"><rect x="-32" y="-22" width="64" height="44" fill="#E0A800" stroke="#111111" stroke-width="3"/><polyline points="-32,-22 0,4 32,-22" fill="none" stroke="#111111" stroke-width="3"/></g><g transform="translate(437 346) rotate(-20) scale(0.85)"><rect x="-32" y="-22" width="64" height="44" fill="#1B2A4A" stroke="#111111" stroke-width="3"/><polyline points="-32,-22 0,4 32,-22" fill="none" stroke="#111111" stroke-width="3"/></g><g transform="translate(458 387) rotate(-10) scale(0.81)"><rect x="-32" y="-22" width="64" height="44" fill="#F3EFE6" stroke="#111111" stroke-width="3"/><polyline points="-32,-22 0,4 32,-22" fill="none" stroke="#111111" stroke-width="3"/></g><g transform="translate(473 419) rotate(-37) scale(0.77)"><rect x="-32" y="-22" width="64" height="44" fill="#D62828" stroke="#111111" stroke-width="3"/><polyline points="-32,-22 0,4 32,-22" fill="none" stroke="#111111" stroke-width="3"/></g><g transform="translate(480 421) rotate(-35) scale(0.74)"><rect x="-32" y="-22" width="64" height="44" fill="#E0A800" stroke="#111111" stroke-width="3"/><polyline points="-32,-22 0,4 32,-22" fill="none" stroke="#111111" stroke-width="3"/></g><g transform="translate(512 436) rotate(-29) scale(0.70)"><rect x="-32" y="-22" width="64" height="44" fill="#1B2A4A" stroke="#111111" stroke-width="3"/><polyline points="-32,-22 0,4 32,-22" fill="none" stroke="#111111" stroke-width="3"/></g>
-
-  <g opacity="0.5">
-    <circle cx="700" cy="450" r="380" fill="none" stroke="#E0A800" stroke-width="18" stroke-dasharray="2 26"/>
-  </g>
-
-  
-    <g transform="translate(700 450)">
-      <g><polygon points="0,0 91.3,-11.2 91.3,11.2" fill="#D62828" opacity="0.92"/><polygon points="0,0 67.5,18.7 60.9,34.5" fill="#E0A800" opacity="0.92"/><polygon points="0,0 72.5,56.6 56.6,72.5" fill="#1B2A4A" opacity="0.92"/><polygon points="0,0 34.5,60.9 18.7,67.5" fill="#111111" opacity="0.92"/><polygon points="0,0 11.2,91.3 -11.2,91.3" fill="#D62828" opacity="0.92"/><polygon points="0,0 -18.7,67.5 -34.5,60.9" fill="#E0A800" opacity="0.92"/><polygon points="0,0 -56.6,72.5 -72.5,56.6" fill="#1B2A4A" opacity="0.92"/><polygon points="0,0 -60.9,34.5 -67.5,18.7" fill="#111111" opacity="0.92"/><polygon points="0,0 -91.3,11.2 -91.3,-11.2" fill="#D62828" opacity="0.92"/><polygon points="0,0 -67.5,-18.7 -60.9,-34.5" fill="#E0A800" opacity="0.92"/><polygon points="0,0 -72.5,-56.6 -56.6,-72.5" fill="#1B2A4A" opacity="0.92"/><polygon points="0,0 -34.5,-60.9 -18.7,-67.5" fill="#111111" opacity="0.92"/><polygon points="0,0 -11.2,-91.3 11.2,-91.3" fill="#D62828" opacity="0.92"/><polygon points="0,0 18.7,-67.5 34.5,-60.9" fill="#E0A800" opacity="0.92"/><polygon points="0,0 56.6,-72.5 72.5,-56.6" fill="#1B2A4A" opacity="0.92"/><polygon points="0,0 60.9,-34.5 67.5,-18.7" fill="#111111" opacity="0.92"/></g>
-      <g><circle r="46" fill="none" stroke="#111111" stroke-width="10" stroke-dasharray="6 10"/><circle r="59" fill="none" stroke="#D62828" stroke-width="2.5"/><circle r="72" fill="none" stroke="#E0A800" stroke-width="2.5"/><circle r="85" fill="none" stroke="#1B2A4A" stroke-width="5"/><circle r="98" fill="none" stroke="#111111" stroke-width="2.5"/><circle r="111" fill="none" stroke="#D62828" stroke-width="10"/><circle r="124" fill="none" stroke="#E0A800" stroke-width="5"/><circle r="137" fill="none" stroke="#1B2A4A" stroke-width="2.5" stroke-dasharray="6 10"/><circle r="150" fill="none" stroke="#111111" stroke-width="2.5"/><circle r="163" fill="none" stroke="#D62828" stroke-width="5"/><circle r="176" fill="none" stroke="#E0A800" stroke-width="10"/><circle r="189" fill="none" stroke="#1B2A4A" stroke-width="2.5"/><circle r="202" fill="none" stroke="#111111" stroke-width="5"/><circle r="215" fill="none" stroke="#D62828" stroke-width="2.5"/><circle r="228" fill="none" stroke="#E0A800" stroke-width="2.5" stroke-dasharray="6 10"/><circle r="241" fill="none" stroke="#1B2A4A" stroke-width="10"/><circle r="254" fill="none" stroke="#111111" stroke-width="2.5"/><circle r="267" fill="none" stroke="#D62828" stroke-width="2.5"/><circle r="280" fill="none" stroke="#E0A800" stroke-width="5"/><circle r="293" fill="none" stroke="#1B2A4A" stroke-width="2.5"/><circle r="306" fill="none" stroke="#111111" stroke-width="10"/><circle r="319" fill="none" stroke="#D62828" stroke-width="5" stroke-dasharray="6 10"/></g>
-      <circle r="74" fill="#111111"/>
-      <circle r="50" fill="#F3EFE6"/>
-      <circle r="32" fill="#D62828"/>
-      <circle r="14" fill="#111111"/>
-    </g>
-  <g transform="translate(690 470) rotate(27)" opacity="0.97"><rect x="0" y="0" width="760" height="26" fill="#D62828" stroke="#111111" stroke-width="2"/><g transform="translate(170 13)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#F3EFE6" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#F3EFE6" stroke-width="2.4"/></g><g transform="translate(330 13)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#F3EFE6" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#F3EFE6" stroke-width="2.4"/></g><g transform="translate(490 13)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#F3EFE6" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#F3EFE6" stroke-width="2.4"/></g><g transform="translate(650 13)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#F3EFE6" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#F3EFE6" stroke-width="2.4"/></g><rect x="0" y="34" width="760" height="26" fill="#E0A800" stroke="#111111" stroke-width="2"/><g transform="translate(170 47)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#111111" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#111111" stroke-width="2.4"/></g><g transform="translate(330 47)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#111111" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#111111" stroke-width="2.4"/></g><g transform="translate(490 47)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#111111" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#111111" stroke-width="2.4"/></g><g transform="translate(650 47)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#111111" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#111111" stroke-width="2.4"/></g><rect x="0" y="68" width="760" height="26" fill="#F3EFE6" stroke="#111111" stroke-width="2"/><g transform="translate(170 81)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#111111" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#111111" stroke-width="2.4"/></g><g transform="translate(330 81)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#111111" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#111111" stroke-width="2.4"/></g><g transform="translate(490 81)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#111111" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#111111" stroke-width="2.4"/></g><g transform="translate(650 81)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#111111" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#111111" stroke-width="2.4"/></g><rect x="0" y="102" width="760" height="26" fill="#1B2A4A" stroke="#111111" stroke-width="2"/><g transform="translate(170 115)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#F3EFE6" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#F3EFE6" stroke-width="2.4"/></g><g transform="translate(330 115)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#F3EFE6" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#F3EFE6" stroke-width="2.4"/></g><g transform="translate(490 115)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#F3EFE6" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#F3EFE6" stroke-width="2.4"/></g><g transform="translate(650 115)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#F3EFE6" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#F3EFE6" stroke-width="2.4"/></g><rect x="0" y="136" width="760" height="26" fill="#111111" stroke="#111111" stroke-width="2"/><g transform="translate(170 149)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#F3EFE6" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#F3EFE6" stroke-width="2.4"/></g><g transform="translate(330 149)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#F3EFE6" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#F3EFE6" stroke-width="2.4"/></g><g transform="translate(490 149)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#F3EFE6" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#F3EFE6" stroke-width="2.4"/></g><g transform="translate(650 149)"><rect x="-15" y="-10" width="30" height="20" fill="none" stroke="#F3EFE6" stroke-width="2.4"/><polyline points="-15,-10 0,3 15,-10" fill="none" stroke="#F3EFE6" stroke-width="2.4"/></g></g>
-
-  <rect x="0" y="0" width="1200" height="900" fill="url(#halftone)"/>
-
-  <!-- serigrafi hizalama izleri -->
-  <g stroke="#111111" stroke-width="2" opacity="0.6">
-    <line x1="24" y1="24" x2="64" y2="24"/><line x1="24" y1="24" x2="24" y2="64"/>
-    <line x1="1176" y1="876" x2="1136" y2="876"/><line x1="1176" y1="876" x2="1176" y2="836"/>
-  </g>
-</svg>
-      <figcaption class="artwork-caption">
-        TASNİF // ŞEKİL 01: AKIŞ → KANALLAR
-      </figcaption>
-    </figure>
-
-    <section class="qr-section">
-      <div class="qr-layout">
-        <article class="qr-card main">
-          <div class="qr-head">
-            <span class="qr-kicker">Giriş yok · Hemen dene</span>
-            <span class="qr-title">20 saniyede alanını bul</span>
-          </div>
-          <div class="qr-body">
-            <div class="qr-code qr-large"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h29v29H0z"/><path stroke="#111111" d="M0 0.5h7m4 0h1m1 0h1m1 0h1m3 0h2m1 0h7M0 1.5h1m5 0h1m2 0h2m1 0h4m1 0h2m1 0h1m1 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m1 0h4m1 0h1m5 0h1m2 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h3m3 0h5m3 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h1m1 0h3m3 0h5m1 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m1 0h1m1 0h1m1 0h1m2 0h3m4 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h5m1 0h3m1 0h2M0 8.5h1m1 0h5m2 0h1m1 0h2m2 0h1m1 0h1m1 0h2m1 0h5M0 9.5h2m2 0h2m5 0h4m1 0h2m1 0h6m3 0h1M0 10.5h1m1 0h3m1 0h1m4 0h1m1 0h3m2 0h1m1 0h3M0 11.5h1m1 0h1m8 0h1m1 0h1m2 0h1m1 0h1m4 0h1m1 0h1m1 0h1M4 12.5h1m1 0h2m3 0h1m2 0h4m7 0h2M2 13.5h1m2 0h1m2 0h1m2 0h2m3 0h2m1 0h6m3 0h1M0 14.5h3m3 0h2m7 0h2m1 0h1m1 0h1m2 0h1m1 0h2M0 15.5h1m1 0h4m4 0h1m1 0h1m1 0h1m1 0h1m3 0h3m1 0h1m2 0h1M1 16.5h1m1 0h4m1 0h2m1 0h1m5 0h1m1 0h1m1 0h1m1 0h1m1 0h2M0 17.5h2m2 0h2m1 0h1m1 0h1m3 0h2m1 0h2m1 0h6m1 0h1m1 0h1M0 18.5h1m1 0h2m1 0h2m2 0h3m1 0h6m3 0h3m1 0h1M0 19.5h1m6 0h2m1 0h2m1 0h1m4 0h1m1 0h3m1 0h1m2 0h1M0 20.5h1m1 0h1m3 0h3m1 0h1m1 0h1m1 0h2m1 0h8m1 0h3M8 21.5h2m6 0h3m1 0h1m3 0h5M0 22.5h7m3 0h2m3 0h3m1 0h2m1 0h1m1 0h3M0 23.5h1m5 0h1m1 0h2m1 0h1m2 0h1m4 0h2m3 0h1m2 0h1M0 24.5h1m1 0h3m1 0h1m1 0h1m2 0h2m2 0h3m2 0h5m1 0h1M0 25.5h1m1 0h3m1 0h1m1 0h4m2 0h1m1 0h1m1 0h2m5 0h4M0 26.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h2m1 0h2m3 0h1m1 0h6M0 27.5h1m5 0h1m2 0h3m2 0h2m2 0h1m1 0h3m1 0h2m1 0h1M0 28.5h7m1 0h2m3 0h2m2 0h1m1 0h1m3 0h4"/></svg>
-</div>
-            <div class="qr-info">
-              <div class="qr-note">2 cümle yaz veya CV'ni bırak: en yakın 3 alanı gör, kendi PNG karneni indir.</div>
-              <div class="qr-url">tasnif.yilmazcs.xyz/discover</div>
-            </div>
-          </div>
-        </article>
-
-        <div class="qr-side">
-          <article class="qr-card">
-            <div class="qr-head">
-              <span class="qr-kicker">Canlı demo</span>
-              <span class="qr-title">Öğrenci · İK · Atölye</span>
-            </div>
-            <div class="qr-body">
-              <div class="qr-code"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h29v29H0z"/><path stroke="#111111" d="M0 0.5h7m4 0h1m3 0h2m2 0h2m1 0h7M0 1.5h1m5 0h1m4 0h1m5 0h2m1 0h1m1 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m1 0h1m1 0h3m1 0h1m1 0h1m2 0h1m2 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h2m6 0h3m3 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h1m2 0h5m1 0h4m1 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m1 0h1m1 0h8m4 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h2m1 0h1m1 0h1m1 0h1m2 0h2M0 8.5h1m1 0h5m3 0h2m2 0h2m1 0h1m1 0h2m1 0h5M1 9.5h1m1 0h1m3 0h2m1 0h2m3 0h3m1 0h6m3 0h1M0 10.5h2m4 0h4m1 0h1m6 0h1m1 0h3M0 11.5h1m2 0h2m4 0h2m3 0h1m1 0h1m1 0h1m4 0h1m1 0h1m1 0h1M3 12.5h5m2 0h1m5 0h2m7 0h2M4 13.5h1m5 0h1m1 0h4m1 0h1m1 0h6m3 0h1M0 14.5h1m1 0h1m2 0h4m2 0h6m1 0h1m1 0h1m2 0h1m1 0h2M0 15.5h1m3 0h2m3 0h5m1 0h1m4 0h3m1 0h1m2 0h1M1 16.5h1m1 0h1m2 0h1m1 0h3m1 0h1m1 0h2m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2M0 17.5h6m1 0h1m1 0h1m1 0h1m3 0h3m1 0h6m1 0h1m1 0h1M0 18.5h1m1 0h2m1 0h5m2 0h1m4 0h2m3 0h3m1 0h1M0 19.5h1m1 0h2m6 0h3m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1m2 0h1M0 20.5h1m2 0h2m1 0h1m1 0h1m2 0h2m3 0h1m1 0h7m1 0h3M8 21.5h2m1 0h5m1 0h2m1 0h1m3 0h5M0 22.5h7m2 0h2m2 0h5m1 0h2m1 0h1m1 0h3M0 23.5h1m5 0h1m1 0h1m2 0h3m1 0h1m1 0h4m3 0h1m3 0h1M0 24.5h1m1 0h3m1 0h1m1 0h1m3 0h1m1 0h2m4 0h5m1 0h3M0 25.5h1m1 0h3m1 0h1m1 0h2m3 0h1m1 0h2m1 0h2m5 0h2M0 26.5h1m1 0h3m1 0h1m1 0h1m2 0h1m1 0h1m4 0h1m1 0h1m1 0h6M0 27.5h1m5 0h1m2 0h1m1 0h4m1 0h1m3 0h3m1 0h2m1 0h1M0 28.5h7m1 0h2m1 0h1m1 0h2m1 0h1m1 0h2m3 0h4"/></svg>
-</div>
-              <div class="qr-info">
-                <div class="qr-note">Üç mod, tek tıkla giriş.</div>
-                <div class="qr-url">tasnif.yilmazcs.xyz</div>
-              </div>
-            </div>
-          </article>
-          <article class="qr-card">
-            <div class="qr-head">
-              <span class="qr-kicker">Android</span>
-              <span class="qr-title">APK İndir</span>
-            </div>
-            <div class="qr-body">
-              <div class="qr-code"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h33v33H0z"/><path stroke="#111111" d="M0 0.5h7m4 0h1m1 0h1m2 0h5m2 0h1m2 0h7M0 1.5h1m5 0h1m3 0h1m1 0h4m1 0h1m4 0h1m3 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m1 0h6m1 0h5m1 0h1m2 0h1m1 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h1m2 0h1m2 0h3m2 0h2m1 0h3m1 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h2m1 0h1m2 0h1m2 0h1m1 0h2m1 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m1 0h2m1 0h8m1 0h1m1 0h1m1 0h1m1 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h2m1 0h2m1 0h2m5 0h1m1 0h1M0 8.5h1m1 0h5m5 0h4m1 0h1m2 0h1m3 0h1m1 0h5M0 9.5h1m2 0h1m4 0h3m1 0h1m1 0h1m1 0h1m2 0h3m1 0h1m2 0h2m1 0h2m1 0h1M6 10.5h2m2 0h1m1 0h1m2 0h2m1 0h1m1 0h2m2 0h2m2 0h1m1 0h2M3 11.5h1m1 0h1m1 0h1m3 0h2m1 0h1m1 0h1m4 0h3m4 0h3M0 12.5h1m4 0h2m4 0h1m6 0h1m3 0h4m2 0h2m1 0h2M0 13.5h1m1 0h1m4 0h2m2 0h6m3 0h1m1 0h2m2 0h1m2 0h1m1 0h2M1 14.5h1m3 0h2m1 0h1m3 0h1m4 0h3m2 0h1m2 0h2m1 0h2m1 0h1M1 15.5h1m9 0h1m2 0h1m1 0h1m2 0h3m2 0h3m1 0h3M0 16.5h1m1 0h1m1 0h1m1 0h4m1 0h3m3 0h3m2 0h4m1 0h2m3 0h1M0 17.5h1m2 0h1m1 0h1m1 0h4m3 0h1m2 0h7m1 0h3m1 0h2m1 0h1M0 18.5h3m2 0h3m2 0h2m2 0h2m1 0h1m2 0h2m5 0h2m1 0h2M1 19.5h1m3 0h1m1 0h1m9 0h2m1 0h2m1 0h3m1 0h4m1 0h1M1 20.5h2m1 0h6m1 0h4m1 0h1m2 0h2m1 0h1m1 0h2m1 0h3m1 0h2M0 21.5h1m3 0h1m2 0h1m1 0h1m1 0h1m1 0h3m1 0h2m4 0h1m1 0h3m2 0h1m1 0h1M0 22.5h1m4 0h2m3 0h3m2 0h3m2 0h2m2 0h2m2 0h4M0 23.5h1m4 0h1m5 0h2m1 0h2m2 0h1m2 0h3m3 0h1m1 0h2M0 24.5h1m1 0h1m1 0h3m1 0h6m1 0h3m4 0h7M8 25.5h1m1 0h2m2 0h1m1 0h1m2 0h2m2 0h2m3 0h1m1 0h1m1 0h1M0 26.5h7m2 0h4m1 0h3m1 0h1m4 0h2m1 0h1m1 0h1m1 0h2M0 27.5h1m5 0h1m1 0h1m1 0h2m2 0h2m4 0h5m3 0h5M0 28.5h1m1 0h3m1 0h1m1 0h4m6 0h2m1 0h1m2 0h6m1 0h1M0 29.5h1m1 0h3m1 0h1m1 0h4m1 0h1m1 0h3m2 0h1m2 0h3m2 0h5M0 30.5h1m1 0h3m1 0h1m1 0h3m1 0h3m3 0h2m1 0h1m2 0h1m1 0h2m2 0h1M0 31.5h1m5 0h1m2 0h1m2 0h1m3 0h1m1 0h5m5 0h3M0 32.5h7m1 0h1m1 0h1m2 0h2m1 0h2m1 0h1m2 0h6m1 0h1m1 0h1"/></svg>
-</div>
-              <div class="qr-info">
-                <div class="qr-note">Telefonunda dene; "bilinmeyen kaynak" iznini onayla.</div>
-                <div class="qr-url">tasnif.yilmazcs.xyz/downloads/tasnif.apk</div>
-              </div>
-            </div>
-          </article>
-        </div>
-      </div>
+      <article class="qr-card card-apk">
+        <span class="qr-kicker">03 // Android</span>
+        <span class="qr-title">APK indir</span>
+        <div class="qr-code"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h33v33H0z"/><path stroke="#111111" d="M0 0.5h7m4 0h1m1 0h1m2 0h5m2 0h1m2 0h7M0 1.5h1m5 0h1m3 0h1m1 0h4m1 0h1m4 0h1m3 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m1 0h6m1 0h5m1 0h1m2 0h1m1 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h1m2 0h1m2 0h3m2 0h2m1 0h3m1 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h2m1 0h1m2 0h1m2 0h1m1 0h2m1 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m1 0h2m1 0h8m1 0h1m1 0h1m1 0h1m1 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h2m1 0h2m1 0h2m5 0h1m1 0h1M0 8.5h1m1 0h5m5 0h4m1 0h1m2 0h1m3 0h1m1 0h5M0 9.5h1m2 0h1m4 0h3m1 0h1m1 0h1m1 0h1m2 0h3m1 0h1m2 0h2m1 0h2m1 0h1M6 10.5h2m2 0h1m1 0h1m2 0h2m1 0h1m1 0h2m2 0h2m2 0h1m1 0h2M3 11.5h1m1 0h1m1 0h1m3 0h2m1 0h1m1 0h1m4 0h3m4 0h3M0 12.5h1m4 0h2m4 0h1m6 0h1m3 0h4m2 0h2m1 0h2M0 13.5h1m1 0h1m4 0h2m2 0h6m3 0h1m1 0h2m2 0h1m2 0h1m1 0h2M1 14.5h1m3 0h2m1 0h1m3 0h1m4 0h3m2 0h1m2 0h2m1 0h2m1 0h1M1 15.5h1m9 0h1m2 0h1m1 0h1m2 0h3m2 0h3m1 0h3M0 16.5h1m1 0h1m1 0h1m1 0h4m1 0h3m3 0h3m2 0h4m1 0h2m3 0h1M0 17.5h1m2 0h1m1 0h1m1 0h4m3 0h1m2 0h7m1 0h3m1 0h2m1 0h1M0 18.5h3m2 0h3m2 0h2m2 0h2m1 0h1m2 0h2m5 0h2m1 0h2M1 19.5h1m3 0h1m1 0h1m9 0h2m1 0h2m1 0h3m1 0h4m1 0h1M1 20.5h2m1 0h6m1 0h4m1 0h1m2 0h2m1 0h1m1 0h2m1 0h3m1 0h2M0 21.5h1m3 0h1m2 0h1m1 0h1m1 0h1m1 0h3m1 0h2m4 0h1m1 0h3m2 0h1m1 0h1M0 22.5h1m4 0h2m3 0h3m2 0h3m2 0h2m2 0h2m2 0h4M0 23.5h1m4 0h1m5 0h2m1 0h2m2 0h1m2 0h3m3 0h1m1 0h2M0 24.5h1m1 0h1m1 0h3m1 0h6m1 0h3m4 0h7M8 25.5h1m1 0h2m2 0h1m1 0h1m2 0h2m2 0h2m3 0h1m1 0h1m1 0h1M0 26.5h7m2 0h4m1 0h3m1 0h1m4 0h2m1 0h1m1 0h1m1 0h2M0 27.5h1m5 0h1m1 0h1m1 0h2m2 0h2m4 0h5m3 0h5M0 28.5h1m1 0h3m1 0h1m1 0h4m6 0h2m1 0h1m2 0h6m1 0h1M0 29.5h1m1 0h3m1 0h1m1 0h4m1 0h1m1 0h3m2 0h1m2 0h3m2 0h5M0 30.5h1m1 0h3m1 0h1m1 0h3m1 0h3m3 0h2m1 0h1m2 0h1m1 0h2m2 0h1M0 31.5h1m5 0h1m2 0h1m2 0h1m3 0h1m1 0h5m5 0h3M0 32.5h7m1 0h1m1 0h1m2 0h2m1 0h2m1 0h1m2 0h6m1 0h1m1 0h1"/></svg></div>
+        <p class="qr-note">Telefonunda dene; bilinmeyen kaynak iznini onayla. 1.5 MB.</p>
+        <div class="qr-url">tasnif.yilmazcs.xyz/downloads/tasnif.apk</div>
+      </article>
     </section>
-
-    <footer class="footer">
-      <div class="site">
-        tasnif.yilmazcs.xyz // Canlı Sistem · ONNX DistilBERT + TF-IDF + Sürükle-Öğren
-      </div>
-      <div>A2 · 420 × 594 mm · 3 mm taşma payı</div>
-    </footer>
   </main>
 </body>
 </html>
