@@ -27,12 +27,7 @@ def demo_guard(request):
     """Demo hesabıysa 403 cevabı, değilse None döner."""
     if is_demo_user(getattr(request, "user", None)):
         return Response(
-            {
-                "detail": (
-                    "Demo modunda korumalı: bu işlem sunum hesabında kapalıdır. "
-                    "Kendi hesabınızla deneyebilirsiniz."
-                )
-            },
+            {"detail": "Demo hesabında bu işlem korumalıdır."},
             status=status.HTTP_403_FORBIDDEN,
         )
     return None

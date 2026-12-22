@@ -885,6 +885,34 @@ class DemoProtectionTests(TestCase):
         self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(res.data["deleted"], 1)
 
+    def test_demo_user_cannot_overwrite_imap_credentials(self):
+        self.client.force_authenticate(self.demo_user)
+        res = self.client.put(
+            "/api/mailbox/settings/",
+            {"host": "imap.x", "username": "x@y", "password": "z"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 403)
+
+    def test_demo_user_cannot_drop_below_two_categories(self):
+        first = WorkspaceCategory.objects.create(
+            company=self.company, code="CUSTOM_1", label="A"
+        )
+        WorkspaceCategory.objects.create(company=self.company, code="CUSTOM_2", label="B")
+        self.client.force_authenticate(self.demo_user)
+        res = self.client.delete(f"/api/workspace/categories/{first.id}/")
+        self.assertEqual(res.status_code, 403)
+        self.assertTrue(WorkspaceCategory.objects.filter(id=first.id).exists())
+
+    def test_demo_user_can_update_manual_category(self):
+        self.client.force_authenticate(self.demo_user)
+        res = self.client.patch(
+            f"/api/applications/{self.application.id}/",
+            {"manual_category": "Backend Developer"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+
     def test_normal_user_can_delete(self):
         self.client.force_authenticate(self.normal_user)
         res = self.client.delete(f"/api/applications/{self.application.id}/")

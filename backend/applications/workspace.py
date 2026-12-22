@@ -107,6 +107,20 @@ class WorkspaceCategoryDetailView(generics.RetrieveUpdateDestroyAPIView):
     def get_queryset(self):
         return WorkspaceCategory.objects.filter(company=_company(self.request))
 
+    def destroy(self, request, *args, **kwargs):
+        from .demo import is_demo_user
+
+        category = self.get_object()
+        remaining = WorkspaceCategory.objects.filter(
+            company=_company(request)
+        ).exclude(id=category.id).count()
+        if is_demo_user(request.user) and remaining < 2:
+            return Response(
+                {"detail": "Demo hesabında en az 2 şerit kalmalıdır."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return super().destroy(request, *args, **kwargs)
+
 
 class WorkspaceSettingsView(APIView):
     permission_classes = [IsAuthenticated]

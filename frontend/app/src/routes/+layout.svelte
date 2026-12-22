@@ -41,6 +41,20 @@
     }
   });
 
+  // Demo hesabı koruması: API 403 "korumalı" döndürdüğünde temiz uyarı
+  let protectedToast = $state('');
+  let protectedTimer = null;
+  $effect(() => {
+    if (typeof window === 'undefined') return;
+    const handler = (event) => {
+      protectedToast = event.detail || 'Demo hesabında bu işlem korumalıdır.';
+      clearTimeout(protectedTimer);
+      protectedTimer = setTimeout(() => (protectedToast = ''), 4000);
+    };
+    window.addEventListener('demo-protected', handler);
+    return () => window.removeEventListener('demo-protected', handler);
+  });
+
   const path = $derived(page.url.pathname);
   const isActive = (href) => path === href || path.startsWith(`${href}/`);
 
@@ -144,6 +158,10 @@
     </button>
   {/if}
 
+  {#if protectedToast}
+    <div class="protected-toast" role="status">{protectedToast}</div>
+  {/if}
+
   <main class="page" class:page-wide={$session.user} class:page-landing={path === '/'}>
     {@render children()}
   </main>
@@ -155,6 +173,24 @@
 {/if}
 
 <style>
+  .protected-toast {
+    position: fixed;
+    right: var(--space-4);
+    bottom: var(--space-4);
+    z-index: 90;
+    background: var(--warning-bg);
+    color: var(--warning-text);
+    border: var(--border);
+    box-shadow: 6px 6px 0 var(--ink);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    padding: var(--space-3) var(--space-4);
+    max-width: min(420px, calc(100vw - 32px));
+    animation: rise 0.25s ease-out;
+  }
+
   .boot {
     min-height: 100dvh;
     display: flex;

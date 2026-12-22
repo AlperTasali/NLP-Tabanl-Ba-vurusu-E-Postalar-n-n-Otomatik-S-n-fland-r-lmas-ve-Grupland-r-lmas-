@@ -85,7 +85,12 @@ async function request(path, { method = 'GET', body, auth = true, retry = true }
 
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    throw new ApiError(res.status, errorDetail(res.status, data), data);
+    const detail = errorDetail(res.status, data);
+    // Demo hesabı koruması: arayüz kırık hata yerine temiz uyarı gösterir
+    if (res.status === 403 && typeof window !== 'undefined' && String(detail).includes('korumalı')) {
+      window.dispatchEvent(new CustomEvent('demo-protected', { detail }));
+    }
+    throw new ApiError(res.status, detail, data);
   }
   return data;
 }

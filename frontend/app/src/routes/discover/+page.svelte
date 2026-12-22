@@ -149,7 +149,7 @@
     ctx.fillRect(24, 24, W - 48, 160);
     ctx.fillStyle = paper;
     ctx.font = '600 42px "IBM Plex Mono"';
-    ctx.fillText('BAŞVURU // ALANINI BUL', 64, 118);
+    ctx.fillText('TASNİF // ALANINI BUL', 64, 118);
     if (displayName.trim()) {
       ctx.fillStyle = signal;
       ctx.font = '600 34px "IBM Plex Mono"';
@@ -221,12 +221,29 @@
       chipX += width + 18;
     }
 
+    // Mini proje satırı (alt banttan önce)
+    if (result.archetype?.mini_project) {
+      ctx.fillStyle = ink;
+      ctx.font = '600 24px "IBM Plex Mono"';
+      ctx.fillText('BU HAFTA YAPABİLECEĞİN MİNİ PROJE', 64, H - 268);
+      ctx.font = '500 25px Archivo';
+      const miniText = result.archetype.mini_project;
+      wrapText(
+        ctx,
+        miniText.length > 118 ? `${miniText.slice(0, 117)}…` : miniText,
+        64,
+        H - 234,
+        W - 128,
+        32,
+      );
+    }
+
     // Alt bilgi şeridi
     ctx.fillStyle = ink;
     ctx.fillRect(24, H - 150, W - 48, 126);
     ctx.fillStyle = paper;
     ctx.font = '500 32px "IBM Plex Mono"';
-    ctx.fillText('basvuru.yilmazcs.xyz/discover', 64, H - 92);
+    ctx.fillText('tasnif.yilmazcs.xyz/discover', 64, H - 92);
     ctx.font = '500 24px "IBM Plex Mono"';
     ctx.fillText(`Model: ${result.adapter_used ?? '-'}`, 64, H - 52);
 

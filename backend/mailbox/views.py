@@ -101,6 +101,11 @@ class ImapSettingsView(APIView):
         return Response(ImapSettingsSerializer(config).data)
 
     def put(self, request):
+        from applications.demo import demo_guard
+
+        denied = demo_guard(request)
+        if denied:
+            return denied
         company = getattr(request.user, "company", None)
         if company is None:
             return Response(

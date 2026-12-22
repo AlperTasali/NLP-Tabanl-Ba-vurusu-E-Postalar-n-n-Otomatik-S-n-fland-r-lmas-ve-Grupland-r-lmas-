@@ -64,6 +64,8 @@
   let attractMode = $state(false);
   let attractTimer = null;
   let lastStandSeen = null;
+  let attractNotice = $state('');
+  let attractNoticeTimer = null;
 
   function startAttract() {
     attractMode = true;
@@ -242,7 +244,12 @@
       const newest = latestApps[0];
       if (newest?.source === 'stand' && newest.id !== lastStandSeen) {
         lastStandSeen = newest.id;
-        if (attractMode) stopAttract();
+        if (attractMode) {
+          stopAttract();
+          attractNotice = 'ZİYARETÇİ GELDİ — OTO VİTRİN DURAKLATILDI';
+          clearTimeout(attractNoticeTimer);
+          attractNoticeTimer = setTimeout(() => (attractNotice = ''), 8000);
+        }
       }
       lastUpdate = new Date();
       pollError = '';
@@ -321,6 +328,7 @@
     if (countdownTimer) clearInterval(countdownTimer);
     window.removeEventListener('keydown', handleGlobalKey);
     clearInterval(attractTimer);
+    clearTimeout(attractNoticeTimer);
   });
 
   $effect(() => {
@@ -357,6 +365,9 @@
     </div>
 
     <div class="strip-controls">
+      {#if attractNotice}
+        <span class="attract-notice mono-label">{attractNotice}</span>
+      {/if}
       {#if isAdmin}
         <div class="stand-controls" aria-label="Stant kontrolleri">
           <button
@@ -665,6 +676,14 @@
   .ctrl-red {
     background: var(--signal);
     color: #fff;
+  }
+
+  .attract-notice {
+    background: var(--signal);
+    color: #fff;
+    border: var(--border);
+    padding: 2px 8px;
+    animation: rise 0.3s ease-out;
   }
 
   .ctrl-on {
