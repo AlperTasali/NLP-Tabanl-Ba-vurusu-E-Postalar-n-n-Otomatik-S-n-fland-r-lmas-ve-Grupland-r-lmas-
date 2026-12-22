@@ -75,6 +75,9 @@ class EmailApplication(models.Model):
     prediction_reason = models.JSONField(
         "tahmin gerekçesi", blank=True, default=list
     )
+    # Karar Röntgeni: adapter, süre, dil, ilk 3 aday, sinyal kırılımı (Faz B)
+    decision_trace = models.JSONField("karar izi", null=True, blank=True)
+
     # Yapılandırılmış aday çıkarma v1: telefon/beceriler/deneyim (G7)
     extracted_data = models.JSONField(
         "çıkarılan aday alanları", blank=True, default=dict

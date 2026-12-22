@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .analytics import AnalyticsView
 from .stand import (
     StandCardDeleteView,
     StandClearView,
@@ -38,6 +39,11 @@ urlpatterns = [
         "stand/<str:token>/submit/",
         StandSubmitView.as_view(),
         name="stand-submit",
+    ),
+    path(
+        "analytics/",
+        AnalyticsView.as_view(),
+        name="application-analytics",
     ),
     path(
         "summary/",

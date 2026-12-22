@@ -172,6 +172,7 @@ export const api = {
     patch: (id, payload) =>
       request(`/applications/${id}/`, { method: 'PATCH', body: payload }),
     summary: () => request('/applications/summary/'),
+    analytics: () => request('/applications/analytics/'),
     processingLog: (id) => request(`/applications/${id}/processing-log/`),
     activity: (after, limit = 100) =>
       request(

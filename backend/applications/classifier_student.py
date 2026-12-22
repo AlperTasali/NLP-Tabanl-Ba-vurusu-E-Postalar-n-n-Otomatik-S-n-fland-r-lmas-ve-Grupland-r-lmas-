@@ -125,6 +125,23 @@ def classify_student(text: str):
     return str(label), confidence, reasons
 
 
+def top_matches_student(text: str, count: int = 3):
+    """En yüksek olasılıklı ilk ``count`` aday: [{category, score}]."""
+    if not (text or "").strip():
+        return []
+    try:
+        pipeline = _load_pipeline()
+        proba = pipeline.predict_proba([text])[0]
+        classes = list(pipeline.classes_)
+        pairs = sorted(zip(classes, proba), key=lambda pair: pair[1], reverse=True)
+        return [
+            {"category": str(label), "score": round(float(score), 3)}
+            for label, score in pairs[:count]
+        ]
+    except Exception:
+        return []
+
+
 def classify_student_with_fallback(text: str):
     """Model varsa onu, yoksa kural tabanlı öğrenci sınıflandırmasını dener."""
     try:

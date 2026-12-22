@@ -138,6 +138,8 @@ def adapter_label(text: str, profile: str = "hr") -> str:
         from .classifier_student import STUDENT_ADAPTER_NAME
 
         return STUDENT_ADAPTER_NAME
+    if profile == "custom":
+        return "Adapter-6 (özel hibrit)"
     return adapter_name_for(text)
 
 

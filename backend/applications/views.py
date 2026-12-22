@@ -207,8 +207,10 @@ def _record_history(instance, old_status, old_manual, actor):
 
 
 def _classify_and_extract(subject, clean, body_text, profile="hr", company=None):
+    from .decision import build_decision
+
     classification_text = f"{subject}\n{clean or body_text}"
-    category, confidence, reasons = classify(
+    category, confidence, reasons, decision_trace = build_decision(
         classification_text, profile=profile, company=company
     )
     valid = (
@@ -218,7 +220,13 @@ def _classify_and_extract(subject, clean, body_text, profile="hr", company=None)
     )
     if not valid:
         category, confidence, reasons = "", 0.0, []
-    return category, confidence, reasons, extract_structured(classification_text)
+    return (
+        category,
+        confidence,
+        reasons,
+        extract_structured(classification_text),
+        decision_trace,
+    )
 
 
 def _profile_of(request):
@@ -244,7 +252,7 @@ class EmailApplicationListCreateView(generics.ListCreateAPIView):
         body_text = serializer.validated_data.get("body_text", "")
         clean = serializer.validated_data.get("clean_text", "") or clean_text(body_text)
         profile = _profile_of(self.request)
-        category, confidence, reasons, extracted = _classify_and_extract(
+        category, confidence, reasons, extracted, decision_trace = _classify_and_extract(
             subject, clean, body_text, profile=profile, company=self.request.user.company
         )
 
@@ -256,6 +264,7 @@ class EmailApplicationListCreateView(generics.ListCreateAPIView):
             prediction_reason=reasons,
             extracted_data=extracted,
             source=EmailApplication.Source.MANUAL,
+            decision_trace=decision_trace,
         )
         _log_pipeline_events(
             application,
@@ -572,10 +581,12 @@ class TestEmailView(APIView):
                 attachment_text = attachment_bytes.decode("utf-8", errors="replace")
             attachment_text = clean_text(attachment_text)
 
+        from .decision import build_decision
+
         classification_text = f"{subject}\n{clean or body_text}\n{attachment_text}"
         profile = _profile_of(request)
         company = request.user.company
-        category, confidence, reasons = classify(
+        category, confidence, reasons, decision_trace = build_decision(
             classification_text, profile=profile, company=company
         )
         valid = (
@@ -601,6 +612,7 @@ class TestEmailView(APIView):
             prediction_reason=reasons,
             extracted_data=extracted,
             source=EmailApplication.Source.TEST,
+            decision_trace=decision_trace,
             message_id=f"<test-{uuid.uuid4().hex}@local>",
             sent_at=timezone.now(),
         )
@@ -778,6 +790,7 @@ class ActivityFeedView(APIView):
                 "manual_category": app.manual_category,
                 "confidence_score": app.confidence_score,
                 "prediction_reason": app.prediction_reason or [],
+                "decision_trace": app.decision_trace,
                 "extracted_data": app.extracted_data or {},
                 "status": app.status,
                 "source": app.source,

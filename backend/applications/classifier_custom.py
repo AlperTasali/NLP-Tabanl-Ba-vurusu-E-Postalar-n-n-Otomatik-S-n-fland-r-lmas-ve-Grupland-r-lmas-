@@ -172,6 +172,33 @@ def classify_custom(company, text: str):
     return best, confidence, reasons
 
 
+def top_matches_custom(company, text: str, count: int = 3):
+    """Kural skorları + TF-IDF benzerliğini birleştirip ilk ``count`` adayı döner."""
+    categories = _categories(company)
+    if not categories or not (text or "").strip():
+        return []
+    normalized = _normalize(text)
+    combined = {}
+    rule_scores, _reasons = _rule_scores(categories, normalized)
+    if rule_scores:
+        total = sum(rule_scores.values()) or 1
+        for code, score in rule_scores.items():
+            combined[code] = 0.6 + 0.4 * (score / total)
+    model = _get_model(company, categories, _feedback_rows(company))
+    if model is not None:
+        from sklearn.metrics.pairwise import cosine_similarity
+
+        vector = model["vectorizer"].transform([text])
+        for code, centroid in model["centroids"].items():
+            similarity = float(cosine_similarity(vector, centroid).ravel()[0])
+            combined[code] = max(combined.get(code, 0.0), round(similarity, 3))
+    pairs = sorted(combined.items(), key=lambda pair: pair[1], reverse=True)[:count]
+    return [
+        {"category": code, "score": round(float(score), 3)}
+        for code, score in pairs
+    ]
+
+
 def classify_custom_with_fallback(company, text: str):
     """Özel model hata verirse kural tabanlı sınıflandırmaya düşer."""
     from .classifier import _classify_rules

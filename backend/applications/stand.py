@@ -207,7 +207,9 @@ class StandSubmitView(APIView):
         classification_text = f"{subject}\n{clean}"
         profile = company.workspace_profile
 
-        category, confidence, reasons = classify(
+        from .decision import build_decision
+
+        category, confidence, reasons, decision_trace = build_decision(
             classification_text, profile=profile, company=company
         )
         if not is_valid_company_category(company, category):
@@ -227,6 +229,7 @@ class StandSubmitView(APIView):
             prediction_reason=reasons,
             extracted_data=extracted,
             source=EmailApplication.Source.STAND,
+            decision_trace=decision_trace,
             message_id=f"<stand-{uuid.uuid4().hex}@sergi.local>",
             sent_at=timezone.now(),
         )

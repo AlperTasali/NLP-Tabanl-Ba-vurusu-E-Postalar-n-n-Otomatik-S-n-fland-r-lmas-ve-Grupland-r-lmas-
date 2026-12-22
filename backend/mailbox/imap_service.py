@@ -421,12 +421,18 @@ def save_email(
         f"{parsed.subject}\n{parsed.clean_text or parsed.body_text}\n{parsed.attachment_text}"
     )
     profile = getattr(company, "workspace_profile", "hr")
-    category, confidence, reasons = classify(
+    from applications.decision import build_decision
+    from applications.taxonomy import is_valid_category, is_valid_company_category
+
+    category, confidence, reasons, decision_trace = build_decision(
         classification_text, profile=profile, company=company
     )
-    from applications.taxonomy import is_valid_category
-
-    if not is_valid_category(profile, category):
+    valid = (
+        is_valid_company_category(company, category)
+        if profile == "custom"
+        else is_valid_category(profile, category)
+    )
+    if not valid:
         category, confidence, reasons = "", 0.0, []
     try:
         with transaction.atomic():  # IntegrityError sonrası bağlantı bozulmasın
@@ -451,6 +457,7 @@ def save_email(
                 extracted_data=extracted,
                 attachment_count=len(parsed.attachments or []),
                 source=EmailApplication.Source.IMAP,
+                decision_trace=decision_trace,
             )
             ProcessingEvent.objects.bulk_create(
                 [

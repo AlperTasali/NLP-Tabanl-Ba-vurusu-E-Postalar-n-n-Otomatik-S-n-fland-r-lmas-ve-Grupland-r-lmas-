@@ -14,7 +14,7 @@
   import SegmentedControl from '#lib/components/SegmentedControl.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { STATUS_LABELS } from '#lib/categories.js';
-  import { buildColumns, effectiveKeyFor, groupKeyFor, taxonomy } from '#lib/taxonomy.js';
+  import { buildColumns, effectiveKeyFor, groupKeyFor, metaFor, taxonomy } from '#lib/taxonomy.js';
   import { api } from '#lib/api.js';
   import { formatDateTime, formatPercent } from '#lib/tr.js';
 
@@ -101,6 +101,23 @@
   let deleteConfirm = $state(false);
   let detailLoading = $state(false);
   let actionBusy = $state(false);
+  let analytics = $state(null);
+  let analyticsBusy = $state(false);
+
+  async function loadAnalytics() {
+    analyticsBusy = true;
+    try {
+      analytics = await api.applications.analytics();
+    } catch (err) {
+      error = err.message || 'Analitik yüklenemedi.';
+    } finally {
+      analyticsBusy = false;
+    }
+  }
+
+  $effect(() => {
+    if (view === 'analitik') loadAnalytics();
+  });
 
   function groupColumns(list) {
     const grouped = Object.fromEntries(columnDefs.map((c) => [c.groupKey, []]));
@@ -319,6 +336,7 @@
     options={[
       { value: 'kanban', label: 'Kanban' },
       { value: 'liste', label: 'Liste' },
+      { value: 'analitik', label: 'Analitik' },
     ]}
   />
 </div>
@@ -507,7 +525,76 @@
 {/if}
 
 <div class="content">
-  {#if loading}
+  {#if view === 'analitik'}
+    <section class="analytics" aria-label="Canlı analitik">
+      {#if analyticsBusy}
+        <Skeleton rows={3} />
+      {:else if analytics}
+        <div class="kpi-grid">
+          <div class="kpi"><span class="kpi-num display">{analytics.summary.total_count}</span><span class="mono-label">Toplam E-posta</span></div>
+          <div class="kpi"><span class="kpi-num display">{formatPercent(analytics.summary.avg_confidence)}</span><span class="mono-label">Ort. Güven</span></div>
+          <div class="kpi"><span class="kpi-num display">{formatPercent(analytics.agreement.agreement_rate)}</span><span class="mono-label">Model-İnsan Uyumu</span></div>
+          <div class="kpi"><span class="kpi-num display">{analytics.summary.avg_latency_ms ?? '-'}<small> ms</small></span><span class="mono-label">Ort. Hız</span></div>
+        </div>
+
+        <div class="analytics-cols">
+          <div class="analytics-panel">
+            <h3 class="mono-label panel-title">Kategori dağılımı</h3>
+            {#each analytics.category_distribution as row (row.code)}
+              <div class="dist-row">
+                <span class="dist-label mono-meta">{row.label}</span>
+                <span class="dist-bar">
+                  <span class="dist-fill" style="width: {Math.round(row.share * 100)}%; background: var(--cat-{row.color_key}-solid)"></span>
+                </span>
+                <span class="mono-meta dist-count">{row.count} · {formatPercent(row.share)}</span>
+              </div>
+            {/each}
+          </div>
+
+          <div class="analytics-panel">
+            <h3 class="mono-label panel-title">Adapter kırılımı</h3>
+            <table class="an-table">
+              <thead><tr><th>Adapter</th><th>Karar</th><th>Pay</th><th>Ort. güven</th></tr></thead>
+              <tbody>
+                {#each analytics.adapter_breakdown as row}
+                  <tr>
+                    <td>{row.adapter}</td>
+                    <td>{row.count}</td>
+                    <td>{formatPercent(row.share)}</td>
+                    <td>{formatPercent(row.avg_confidence)}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+            <h3 class="mono-label panel-title">Kaynak kırılımı</h3>
+            <div class="chip-row">
+              {#each analytics.source_breakdown as row}
+                <span class="source-chip mono-meta">{row.source}: {row.count}</span>
+              {/each}
+            </div>
+          </div>
+
+          <div class="analytics-panel learning-panel">
+            <h3 class="mono-label panel-title">Sürükle, Öğrensin</h3>
+            <p class="learning-big display">{analytics.learning.learned_examples_count}</p>
+            <p class="mono-label">öğrenilen örnek</p>
+            <p class="mono-meta">{analytics.learning.feedback_predicted_count} kart geri bildirimle sınıflandırıldı.</p>
+            {#each analytics.learning.by_category as row (row.code)}
+              <div class="learning-row mono-meta">
+                <span>{row.label}</span><span>{row.count}</span>
+              </div>
+            {:else}
+              <p class="mono-meta muted-text">
+                {analytics.profile === 'custom'
+                  ? "Henüz örnek yok: Kanban'da bir kartı doğru şeride sürükle."
+                  : 'Öğrenme yalnızca Atölye (özel) profilinde sayılır.'}
+              </p>
+            {/each}
+          </div>
+        </div>
+      {/if}
+    </section>
+  {:else if loading}
     <Skeleton rows={4} />
   {:else if items.length === 0}
     <EmptyState
@@ -622,6 +709,56 @@
         <span>{detail.extracted_data.experience_years} yıl</span>
       {/if}
     </div>
+
+    <h4 class="mono-label section-label">Karar Röntgeni</h4>
+    {#if detail.decision_trace}
+      <div class="xray">
+        <div class="xray-meta mono-meta">
+          <span>ADAPTER <strong>{detail.decision_trace.adapter}</strong></span>
+          <span>SÜRE <strong>{detail.decision_trace.latency_ms} ms</strong></span>
+          <span>DİL <strong>{detail.decision_trace.language}</strong></span>
+        </div>
+        <div class="xray-bars">
+          {#each detail.decision_trace.top_matches as match, index (match.code)}
+            <div class="xray-row">
+              <span class="xray-rank mono">{index + 1}</span>
+              <span class="xray-name">{match.label}</span>
+              <span class="xray-bar">
+                <span
+                  class="xray-fill"
+                  style="width: {Math.max(2, Math.round((match.score ?? 0) * 100))}%; background: var(--cat-{metaFor($taxonomy, match.code).key}-solid)"
+                ></span>
+              </span>
+              <span class="xray-score mono-meta">{formatPercent(match.score)}</span>
+            </div>
+          {/each}
+        </div>
+        <div class="xray-signals mono-meta">
+          {#if detail.decision_trace.signals?.rule_hits?.length}
+            <span>Kural: {detail.decision_trace.signals.rule_hits.join(', ')}</span>
+          {/if}
+          <span>Model: {formatPercent(detail.decision_trace.signals?.ml_score)}</span>
+          {#if detail.decision_trace.signals?.feedback_used}
+            <span class="feedback-flag">
+              DÜZELTMENDEN ÖĞRENİLDİ ({detail.decision_trace.signals.learned_examples} örnek)
+            </span>
+          {/if}
+        </div>
+      </div>
+    {:else}
+      <div class="xray xray-fallback">
+        <p class="mono-meta">
+          Karar izi yok (eski kayıt) · güven {formatPercent(detail.confidence_score)}
+        </p>
+        {#if detail.prediction_reason?.length}
+          <div class="reason-chips">
+            {#each detail.prediction_reason as reason}
+              <span class="reason-chip">{reason}</span>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    {/if}
 
     {#if detail.category_feedback_count > 0}
       <Banner kind="success" title="Geri bildiriminden öğrenildi">
@@ -956,6 +1093,194 @@
     letter-spacing: 0.05em;
     padding: var(--space-3) var(--space-4);
     animation: rise 0.25s ease-out;
+  }
+
+  .analytics {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: var(--space-3);
+  }
+
+  .kpi {
+    border: var(--border);
+    background: var(--card);
+    padding: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .kpi-num {
+    font-size: 30px;
+    line-height: 1;
+  }
+
+  .kpi-num small {
+    font-size: 14px;
+  }
+
+  .analytics-cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: var(--space-3);
+    align-items: start;
+  }
+
+  .analytics-panel {
+    border: var(--border);
+    background: var(--card);
+    padding: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .panel-title {
+    color: var(--muted);
+    margin: 0;
+  }
+
+  .an-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  .an-table th {
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-align: left;
+    padding: 4px 6px;
+  }
+
+  .an-table td {
+    border-bottom: 1px solid var(--hairline);
+    padding: 4px 6px;
+    font-family: var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .source-chip {
+    border: 2px solid var(--ink);
+    background: var(--paper);
+    padding: 0 6px;
+    font-weight: 600;
+  }
+
+  .learning-big {
+    font-size: 44px;
+    line-height: 1;
+    margin: 0;
+  }
+
+  .learning-row {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--hairline);
+    padding: 2px 0;
+  }
+
+  .muted-text {
+    color: var(--muted);
+  }
+
+  .xray {
+    border: var(--border);
+    background: var(--card);
+    padding: var(--space-3);
+    margin-bottom: var(--space-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .xray-fallback {
+    border-style: dashed;
+  }
+
+  .xray-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    color: var(--muted);
+  }
+
+  .xray-meta strong {
+    color: var(--ink);
+  }
+
+  .xray-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .xray-row {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1.1fr) minmax(0, 2fr) 44px;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .xray-rank {
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .xray-name {
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .xray-bar {
+    display: block;
+    height: 12px;
+    border: 2px solid var(--ink);
+    background: var(--paper);
+  }
+
+  .xray-fill {
+    display: block;
+    height: 100%;
+  }
+
+  .xray-score {
+    text-align: right;
+  }
+
+  .xray-signals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    color: var(--muted);
+    border-top: 1px solid var(--hairline);
+    padding-top: var(--space-2);
+  }
+
+  .feedback-flag {
+    color: var(--ink);
+    background: var(--brass);
+    border: 2px solid var(--ink);
+    padding: 0 6px;
+    font-weight: 600;
   }
 
   .drag-hint {

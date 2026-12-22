@@ -195,8 +195,19 @@
     const classified = [...events]
       .reverse()
       .find((e) => e.step === 'classified' && e.application?.id === spot.id);
-    return classified?.detail?.adapter ?? ($taxonomy.profile === 'student' ? 'Adapter-5 (öğrenci TF-IDF)' : '-');
+    return (
+      spot?.decision_trace?.adapter ??
+      classified?.detail?.adapter ??
+      ($taxonomy.profile === 'student'
+        ? 'Adapter-5 (öğrenci TF-IDF)'
+        : $taxonomy.profile === 'custom'
+          ? 'Adapter-6 (özel hibrit)'
+          : '-')
+    );
   });
+  const spotTrace = $derived(spot?.decision_trace ?? null);
+  const secondMatch = $derived(spotTrace?.top_matches?.[1] ?? null);
+
   const isNew = (app) =>
     app?.created_at && Date.now() - new Date(app.created_at).getTime() < 15 * 60 * 1000;
 
@@ -454,6 +465,15 @@
               <span class="mono-meta">· {spot.attachment_count} ek</span>
             {/if}
           </div>
+          {#if spotTrace}
+            <p class="spot-xray mono-meta">
+              {spotTrace.latency_ms} ms
+              {#if secondMatch}
+                · 2. aday: {secondMatch.label} {formatPercent(secondMatch.score)}
+              {/if}
+              {#if spotTrace.signals?.feedback_used}· öğrenildi{/if}
+            </p>
+          {/if}
           {#if spot.prediction_reason?.length}
             <div class="reason-row">
               {#each spot.prediction_reason as reason}
@@ -826,6 +846,13 @@
     padding: 2px var(--space-2);
     font-size: 11px;
     font-weight: 600;
+  }
+
+  .spot-xray {
+    margin: 0;
+    color: var(--muted);
+    border-top: 1px solid var(--hairline);
+    padding-top: 4px;
   }
 
   .reason-row,

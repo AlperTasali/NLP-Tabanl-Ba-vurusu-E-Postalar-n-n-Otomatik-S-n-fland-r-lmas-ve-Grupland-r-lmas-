@@ -1254,6 +1254,135 @@ class WorkspaceCustomProfileTests(TestCase):
         self.assertEqual(res.status_code, 201, res.content)
 
 
+class DecisionTraceTests(TestCase):
+    """Karar Röntgeni + Analitik (Faz B)."""
+
+    def setUp(self):
+        self.hr_company = Company.objects.create(name="HR Trace", email="h@t.com")
+        self.st_company = Company.objects.create(
+            name="ST Trace", email="s@t.com", workspace_profile="student"
+        )
+        self.cu_company = Company.objects.create(
+            name="CU Trace", email="c@t.com", workspace_profile="custom"
+        )
+        self.role = Role.objects.create(code="admin", name="Admin")
+        self.hr_user = User.objects.create_user(
+            email="h@t.com", password="GucluParola123!", company=self.hr_company, role=self.role
+        )
+        self.st_user = User.objects.create_user(
+            email="s@t.com", password="GucluParola123!", company=self.st_company, role=self.role
+        )
+        self.cu_user = User.objects.create_user(
+            email="c@t.com", password="GucluParola123!", company=self.cu_company, role=self.role
+        )
+        WorkspaceCategory.objects.create(
+            company=self.cu_company, code="CUSTOM_1", label="Müşteri",
+            description="müşteri talepleri", color_key="frontend", keywords=["müşteri"],
+        )
+        self.client = APIClient()
+
+    def _send(self, user, body):
+        self.client.force_authenticate(user)
+        return self.client.post(
+            "/api/test-emails/",
+            {"name": "Aday", "email": "aday@t.com", "body": body},
+            format="json",
+        )
+
+    def test_decision_trace_filled_in_three_profiles(self):
+        cases = [
+            (self.hr_user, "React ve CSS ile frontend geliştirdim."),
+            (self.st_user, "BIL 201 vize sınavı 14 Ocak'ta yapılacaktır."),
+            (self.cu_user, "Müşteri talebim var, faturam hatalı."),
+        ]
+        for user, body in cases:
+            res = self._send(user, body)
+            self.assertEqual(res.status_code, 201, res.content)
+            trace = res.data["decision_trace"]
+            self.assertIsNotNone(trace, user.email)
+            self.assertTrue(trace.get("adapter"))
+            self.assertIsInstance(trace.get("latency_ms"), (int, float))
+            self.assertIn(trace.get("language"), ("tr", "en"))
+            self.assertIsInstance(trace.get("top_matches"), list)
+            self.assertIn("signals", trace)
+            self.assertIn("ml_score", trace["signals"])
+
+    def test_old_record_without_trace_still_opens(self):
+        old = EmailApplication.objects.create(
+            company=self.hr_company, subject="Eski kayıt", message_id="<old-trace@local>"
+        )
+        self.client.force_authenticate(self.hr_user)
+        res = self.client.get(f"/api/applications/{old.id}/")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertIsNone(res.data["decision_trace"])
+
+    def test_analytics_tenant_isolation(self):
+        EmailApplication.objects.create(
+            company=self.hr_company, subject="A1", message_id="<an-a1@local>"
+        )
+        for index in range(3):
+            EmailApplication.objects.create(
+                company=self.st_company,
+                subject=f"B{index}",
+                message_id=f"<an-b{index}@local>",
+            )
+        self.client.force_authenticate(self.hr_user)
+        res = self.client.get("/api/applications/analytics/")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.data["summary"]["total_count"], 1)
+        self.client.force_authenticate(self.st_user)
+        res = self.client.get("/api/applications/analytics/")
+        self.assertEqual(res.data["summary"]["total_count"], 3)
+        self.assertEqual(res.data["profile"], "student")
+
+    def test_analytics_agreement_rate(self):
+        for index in range(3):
+            EmailApplication.objects.create(
+                company=self.hr_company,
+                subject=f"Uyum {index}",
+                predicted_category="Frontend Developer",
+                confidence_score=0.8,
+                decision_trace={"adapter": "Adapter-3", "latency_ms": 10.0},
+                message_id=f"<agr-{index}@local>",
+            )
+        EmailApplication.objects.create(
+            company=self.hr_company,
+            subject="Düzeltilen",
+            predicted_category="Frontend Developer",
+            manual_category="Backend Developer",
+            confidence_score=0.6,
+            decision_trace={"adapter": "Adapter-3", "latency_ms": 12.0},
+            message_id="<agr-x@local>",
+        )
+        self.client.force_authenticate(self.hr_user)
+        res = self.client.get("/api/applications/analytics/")
+        agreement = res.data["agreement"]
+        self.assertEqual(agreement["total_classified"], 4)
+        self.assertEqual(agreement["overridden_count"], 1)
+        self.assertEqual(agreement["agreement_rate"], 0.75)
+        self.assertEqual(res.data["summary"]["avg_latency_ms"], 10.5)
+        adapters = {row["adapter"]: row for row in res.data["adapter_breakdown"]}
+        self.assertEqual(adapters["Adapter-3"]["count"], 4)
+
+    def test_analytics_custom_learning_metrics(self):
+        CategoryFeedback.objects.create(
+            company=self.cu_company, text="ornek 1", category_code="CUSTOM_1"
+        )
+        CategoryFeedback.objects.create(
+            company=self.cu_company, text="ornek 2", category_code="CUSTOM_1"
+        )
+        self.client.force_authenticate(self.cu_user)
+        res = self.client.get("/api/applications/analytics/")
+        learning = res.data["learning"]
+        self.assertEqual(learning["learned_examples_count"], 2)
+        self.assertEqual(learning["by_category"][0]["code"], "CUSTOM_1")
+        self.assertEqual(learning["by_category"][0]["count"], 2)
+
+    def test_analytics_unauthenticated(self):
+        res = APIClient().get("/api/applications/analytics/")
+        self.assertEqual(res.status_code, 401)
+
+
 class ExtractionTests(TestCase):
     def test_extract_phone_skills_experience(self):
         from .extraction import extract_structured
