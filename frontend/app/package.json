@@ -13,7 +13,7 @@
     "cap:sync": "vite build && cap sync",
     "cap:android": "vite build && cap sync android && cap build android",
     "apk:prepare": "VITE_PUBLIC_API_BASE_URL=${APK_API_BASE:-https://tasnif.yilmazcs.xyz/api} vite build && rm -rf build/downloads && cap sync android",
-    "apk:build": "npm run apk:prepare && cap build android --keystorepath \"$ANDROID_RELEASE_STORE_FILE\" --keystorepass \"$ANDROID_RELEASE_STORE_PASSWORD\" --keystorealias \"$ANDROID_RELEASE_KEY_ALIAS\" --keystorealiaspass \"$ANDROID_RELEASE_KEY_PASSWORD\" --androidreleasetype APK --signing-type apksigner && cp android/app/build/outputs/apk/release/app-release-signed.apk static/downloads/basvuru.apk && VITE_PUBLIC_API_BASE_URL=/api vite build"
+    "apk:build": "npm run apk:prepare && cap build android --keystorepath \"$ANDROID_RELEASE_STORE_FILE\" --keystorepass \"$ANDROID_RELEASE_STORE_PASSWORD\" --keystorealias \"$ANDROID_RELEASE_KEY_ALIAS\" --keystorealiaspass \"$ANDROID_RELEASE_KEY_PASSWORD\" --androidreleasetype APK --signing-type apksigner && cp android/app/build/outputs/apk/release/app-release-signed.apk static/downloads/tasnif.apk && VITE_PUBLIC_API_BASE_URL=/api vite build"
   },
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "^8.0.1",

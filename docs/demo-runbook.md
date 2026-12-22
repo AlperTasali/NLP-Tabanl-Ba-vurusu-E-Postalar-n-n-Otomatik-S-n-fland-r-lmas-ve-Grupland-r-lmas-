@@ -277,7 +277,7 @@ podman run -d --name nlp-backend --restart unless-stopped --network host \
   -v ~/basvuru/backend/media:/app/media:Z \
   -v ~/basvuru/backend/ml_artifacts:/app/ml_artifacts:ro \
   localhost/database_backend:latest \
-  sh -c "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 2 --threads 4 --timeout 60"
+  sh -c "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 1 --threads 8 --timeout 60"
 
 # 3) Öğrenci demo verisi (idempotent; CMD zaten migrate etti)
 podman exec nlp-backend python manage.py seed_student_demo

@@ -421,7 +421,7 @@
           <Button type="button" variant="outline" onclick={downloadReport}>
             Karneyi İndir (PNG)
           </Button>
-          <a class="apk-link mono-label" href="/downloads/basvuru.apk" download>
+          <a class="apk-link mono-label" href="/downloads/tasnif.apk" download>
             Android APK İndir
           </a>
         </div>
