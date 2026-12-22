@@ -663,9 +663,18 @@ def _should_skip_message(company: Company, parsed: ParsedEmail) -> bool:
             pat = (pattern or "").lower()
             if pat and (pat in sender or pat in subject):
                 return True
-        allowed = [d.lower() for d in (settings_obj.allowed_domains or []) if d]
-        if allowed and not any(sender.endswith(domain) for domain in allowed):
-            return True
+        allowed = [
+            d.strip().lower().lstrip("@")
+            for d in (settings_obj.allowed_domains or [])
+            if d and d.strip()
+        ]
+        if allowed:
+            sender_domain = sender.rsplit("@", 1)[1] if "@" in sender else ""
+            if not any(
+                sender_domain == domain or sender_domain.endswith("." + domain)
+                for domain in allowed
+            ):
+                return True
         if settings_obj.require_attachment and not parsed.attachments:
             return True
         return False

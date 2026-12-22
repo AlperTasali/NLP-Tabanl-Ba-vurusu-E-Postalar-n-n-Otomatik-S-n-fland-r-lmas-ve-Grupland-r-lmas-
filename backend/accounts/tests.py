@@ -10,7 +10,7 @@ User = get_user_model()
 
 class AuthFlowTests(APITestCase):
     def setUp(self):
-        self.company = Company.objects.create(name='Test A.S.', email='info@test.com')
+        self.company = Company.objects.create(name='Mevcut A.S.', email='info@test.com')
         self.admin_role = Role.objects.create(code='admin', name='Admin')
         self.user_role = Role.objects.create(code='user', name='User')
         self.register_url = '/api/auth/register/'
@@ -22,8 +22,7 @@ class AuthFlowTests(APITestCase):
             'password': 'GucluParola123!',
             'first_name': 'Ayşe',
             'last_name': 'Yılmaz',
-            'company': self.company.id,
-            'role': self.user_role.id,
+            'company_name': 'Test A.S.',
         }
 
     def test_register_creates_user_and_returns_tokens(self):
@@ -32,6 +31,8 @@ class AuthFlowTests(APITestCase):
         self.assertIn('access', res.data)
         self.assertIn('refresh', res.data)
         self.assertEqual(res.data['user']['email'], 'ik@test.com')
+        self.assertEqual(res.data['user']['company_name'], 'Test A.S.')
+        self.assertEqual(res.data['user']['role_code'], 'user')
         self.assertTrue(User.objects.filter(email='ik@test.com').exists())
 
     def test_register_duplicate_email_case_insensitive_fails(self):
@@ -50,7 +51,8 @@ class AuthFlowTests(APITestCase):
         self.assertEqual(res.status_code, 200, res.content)
         self.assertIn('access', res.data)
         self.assertIn('refresh', res.data)
-        self.assertEqual(res.data['user']['company'], self.company.id)
+        user = User.objects.get(email='ik@test.com')
+        self.assertEqual(res.data['user']['company'], user.company_id)
         self.assertEqual(res.data['user']['role_code'], 'user')
 
     def test_login_wrong_password_fails(self):
@@ -90,6 +92,47 @@ class AuthFlowTests(APITestCase):
         user = User.objects.get(email='yeni@test.com')
         self.assertEqual(user.company.name, 'Yeni Şirket A.Ş.')
         self.assertEqual(user.role.code, 'user')
+
+    def test_register_ignores_injected_role_and_existing_company(self):
+        res = self.client.post(
+            self.register_url,
+            {
+                'email': 'saldirgan@test.com',
+                'password': 'GucluParola123!',
+                'company_name': 'Saldirgan A.S.',
+                'company': self.company.id,
+                'role': self.admin_role.id,
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, 201, res.content)
+        user = User.objects.get(email='saldirgan@test.com')
+        self.assertNotEqual(user.company_id, self.company.id)
+        self.assertEqual(user.company.name, 'Saldirgan A.S.')
+        self.assertEqual(user.role.code, 'user')
+
+    def test_register_duplicate_company_name_fails(self):
+        res = self.client.post(
+            self.register_url,
+            {
+                'email': 'ikinci@test.com',
+                'password': 'GucluParola123!',
+                'company_name': 'Mevcut A.S.',
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('company_name', res.data)
+
+    def test_login_email_case_insensitive(self):
+        self.client.post(self.register_url, self.user_payload, format='json')
+        res = self.client.post(
+            self.login_url,
+            {'email': 'IK@TEST.COM', 'password': 'GucluParola123!'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.data['user']['email'], 'ik@test.com')
 
     def _register_and_authenticate(self):
         self.client.post(self.register_url, self.user_payload, format='json')

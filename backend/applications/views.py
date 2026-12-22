@@ -8,8 +8,9 @@ from pathlib import Path
 from django.db.models import Count, Max, OuterRef, Subquery, Q, Sum
 from django.http import FileResponse, Http404, HttpResponse
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from rest_framework import generics, status
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -75,6 +76,7 @@ def _company_queryset(request):
             sender_email=OuterRef("sender_email"),
             sender_email__gt="",
         )
+        .exclude(source=EmailApplication.Source.STAND)
         .values("sender_email")
         .annotate(c=Count("id"))
         .values("c")
@@ -172,10 +174,16 @@ def _filtered_queryset(request):
 
     date_from = params.get("date_from")
     if date_from:
-        qs = qs.filter(sent_at__date__gte=date_from)
+        parsed_from = parse_date(date_from)
+        if parsed_from is None:
+            raise ValidationError({"date_from": ["Geçersiz tarih. Biçim: YYYY-MM-DD."]})
+        qs = qs.filter(sent_at__date__gte=parsed_from)
     date_to = params.get("date_to")
     if date_to:
-        qs = qs.filter(sent_at__date__lte=date_to)
+        parsed_to = parse_date(date_to)
+        if parsed_to is None:
+            raise ValidationError({"date_to": ["Geçersiz tarih. Biçim: YYYY-MM-DD."]})
+        qs = qs.filter(sent_at__date__lte=parsed_to)
 
     ordering = params.get("ordering")
     if ordering in ORDERING_WHITELIST:
@@ -439,7 +447,7 @@ class ApplicationsBulkView(APIView):
 
         qs = _company_queryset(request).filter(id__in=data["ids"])
         updated = 0
-        skipped = len(data["ids"]) - qs.count()
+        skipped = len(set(data["ids"])) - qs.count()
         for application in qs:
             old_status = application.status
             old_manual = application.manual_category
@@ -481,21 +489,26 @@ class ApplicationsExportView(APIView):
                 "confidence_score", "skills",
             ]
         )
+        def csv_safe(value):
+            if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+                return "'" + value
+            return value
+
         for app in qs.iterator(chunk_size=100):
             extracted = app.extracted_data or {}
             writer.writerow(
                 [
                     app.id,
-                    app.subject,
-                    app.sender_name,
-                    app.sender_email,
-                    extracted.get("phone") or "",
+                    csv_safe(app.subject),
+                    csv_safe(app.sender_name),
+                    csv_safe(app.sender_email),
+                    csv_safe(extracted.get("phone") or ""),
                     app.sent_at.isoformat() if app.sent_at else "",
                     app.status,
                     app.predicted_category,
                     app.manual_category,
                     app.confidence_score if app.confidence_score is not None else "",
-                    ";".join(extracted.get("skills") or []),
+                    csv_safe(";".join(extracted.get("skills") or [])),
                 ]
             )
         return response
@@ -903,6 +916,7 @@ class MlInfoView(APIView):
         config = getattr(request.user.company, "imap_config", None)
         if config is not None:
             last_sync_at = config.last_sync_at
+        profile = getattr(request.user.company, "workspace_profile", "hr")
 
         # Gerçek veri seti ölçümleri (ml/evaluate_real.py üretir)
         evaluation = {}
@@ -932,6 +946,11 @@ class MlInfoView(APIView):
             "auto": "Otomatik (EN→Adapter-4, TR→Adapter-3)",
         }[active]
         card_key = active if active in ("rules", "hf", "trained", "finetuned") else "trained"
+        from .taxonomy import categories_for, categories_for_company
+
+        active_categories = [
+            c["code"] for c in categories_for_company(request.user.company)
+        ] or [c["code"] for c in categories_for("hr")]
         model_cards = {
             "rules": MODEL_INFO,
             "trained": {
@@ -945,7 +964,7 @@ class MlInfoView(APIView):
                     "makro-F1 ile ölçüldü. Gerekçe, karara en çok katkı veren "
                     "TF-IDF terimleridir."
                 ),
-                "categories": list(EmailApplication.Category.values),
+                "categories": active_categories,
             },
             "finetuned": {
                 "adapter": "Adapter-4",
@@ -958,7 +977,7 @@ class MlInfoView(APIView):
                     "Transformer gerekçe üretmez; eşleşen anahtar kelimeler "
                     "kural katmanından ayrıca gösterilebilir."
                 ),
-                "categories": list(EmailApplication.Category.values),
+                "categories": active_categories,
             },
             "hf": {
                 "adapter": "Adapter-2",
@@ -970,7 +989,7 @@ class MlInfoView(APIView):
                     "şablonuyla sorulur. Sentetik sette ölçüldü, üretimde "
                     "varsayılan değildir."
                 ),
-                "categories": list(EmailApplication.Category.values),
+                "categories": active_categories,
             },
         }
         adapters_payload = [
@@ -985,7 +1004,9 @@ class MlInfoView(APIView):
             {
                 "name": "Adapter-3",
                 "type": "TF-IDF + Logistic Regression (gerçek veriyle eğitildi)",
-                "status": "production" if active == "trained" else "evaluated-not-in-production",
+                "status": "production"
+                if active in ("trained", "auto")
+                else "evaluated-not-in-production",
                 "macro_f1": trained_metrics.get("macro_f1"),
                 "accuracy": trained_metrics.get("accuracy"),
                 "report": "ml/EVALUATION.json",
@@ -1109,7 +1130,7 @@ class MlInfoView(APIView):
                 "counts": {
                     "applications": total,
                     "users": User.objects.filter(company_id=request.user.company_id).count(),
-                    "companies": Company.objects.count(),
+                    "companies": 1,
                     "attachments": ApplicationAttachment.objects.filter(
                         application__company_id=request.user.company_id
                     ).count(),
@@ -1143,9 +1164,18 @@ class MlInfoView(APIView):
             ],
         }
 
-        profile = getattr(request.user.company, "workspace_profile", "hr")
         response_model = model_cards[card_key]
         response_adapter_name = active_name
+        mapped_counts = dataset_info.get("mapped_counts") or {}
+        hr_categories = categories_for("hr")
+        default_distribution = [
+            {
+                "key": category["color_key"],
+                "label": category["label"],
+                "count": int(mapped_counts.get(category["code"], 0) or 0),
+            }
+            for category in hr_categories
+        ]
         response_dataset = {
             "name": dataset_info.get("name"),
             "source_url": dataset_info.get("source_url"),
@@ -1154,12 +1184,14 @@ class MlInfoView(APIView):
             "train_size": dataset_info.get("train_size"),
             "test_size": dataset_info.get("test_size"),
             "per_class": dataset_info.get("mapped_counts") or dataset_info.get("per_class"),
+            "label_distribution": default_distribution if mapped_counts else None,
             "note": dataset_info.get("note"),
         }
         if profile == "student":
-            from .taxonomy import categories_for
+            from .taxonomy import categories_for as _cats_for
 
-            student_labels = [c["label"] for c in categories_for("student")]
+            student_categories = _cats_for("student")
+            student_labels = [c["label"] for c in student_categories]
             response_adapter_name = "Adapter-5 (öğrenci TF-IDF)"
             response_model = {
                 "adapter": "Adapter-5",
@@ -1192,10 +1224,52 @@ class MlInfoView(APIView):
                 "train_size": student_metrics.get("train_size"),
                 "test_size": student_metrics.get("test_size"),
                 "per_class": per_class,
+                "label_distribution": [
+                    {
+                        "key": category["color_key"],
+                        "label": category["label"],
+                        "count": int(per_class.get(category["code"], 0)),
+                    }
+                    for category in student_categories
+                ],
                 "note": (
                     "Külliyat sentetiktir; altın set Macro-F1 "
                     f"{(student_metrics.get('gold_eval') or {}).get('macro_f1', 0)} "
                     "(eğitime girmeyen elle yazılmış set)."
+                ),
+            }
+        elif profile == "custom":
+            custom_categories = categories_for_company(request.user.company)
+            response_adapter_name = "Adapter-6 (özel hibrit)"
+            response_model = {
+                "adapter": "Adapter-6",
+                "name": "Özel Çalışma Alanı — kural + TF-IDF + Sürükle-Öğren",
+                "version": "6.0 (şirkete özel)",
+                "type": "Kural + TF-IDF hibrit sınıflandırıcı",
+                "description": (
+                    "Özel şeritleriniz, anahtar kelime/kural tanımlarınız ve "
+                    "Kanban'da sürüklediğiniz düzeltmelerle çalışır. Her düzeltme "
+                    "modeli anında güçlendirir; eşik altı Sınıflandırılmamış kalır."
+                ),
+                "categories": [c["label"] for c in custom_categories] or ["Sınıflandırılmamış"],
+            }
+            response_dataset = {
+                "name": "Şirkete özel çalışma alanı şeritleri",
+                "source_url": None,
+                "license": None,
+                "size": len(custom_categories),
+                "per_class": {c["code"]: 0 for c in custom_categories},
+                "label_distribution": [
+                    {
+                        "key": c.get("color_key") or "unclassified",
+                        "label": c["label"],
+                        "count": 0,
+                    }
+                    for c in custom_categories
+                ],
+                "note": (
+                    "Özel profil: kategori tabanını Şeritler ve kurallar bölümünden "
+                    "siz tanımlarsınız; Sürükle-Öğren düzeltmeleri bu profilde sayılır."
                 ),
             }
 

@@ -38,9 +38,14 @@ DEBUG = os.environ.get(
     "DJANGO_DEBUG", "True"
 ).lower() == "true"
 
-if not DEBUG and SECRET_KEY == _DEFAULT_SECRET_KEY:
+if not DEBUG and (
+    SECRET_KEY == _DEFAULT_SECRET_KEY
+    or SECRET_KEY.startswith("django-insecure")
+    or len(SECRET_KEY) < 32
+):
     raise ImproperlyConfigured(
-        "DJANGO_DEBUG=False iken DJANGO_SECRET_KEY ortam değişkeni zorunludur."
+        "DJANGO_DEBUG=False iken DJANGO_SECRET_KEY zorunludur: en az 32 karakterli, "
+        "django-insecure ile başlamayan güçlü bir anahtar kullanın."
     )
 
 ALLOWED_HOSTS = [

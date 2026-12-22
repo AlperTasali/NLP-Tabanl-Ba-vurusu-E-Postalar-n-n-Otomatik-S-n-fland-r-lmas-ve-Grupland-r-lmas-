@@ -9,16 +9,15 @@ User = get_user_model()
 
 
 class RegisterSerializer(serializers.ModelSerializer):
+    """Herkese açık kayıt: yeni kullanıcı yalnızca kendi yeni şirketini açar.
+
+    Güvenlik: company/role istemciden atanamaz; rol her zaman ``user`` olur ve
+    mevcut bir şirkete katılma yalnızca yönetici davetiyle mümkündür.
+    """
+
     password = serializers.CharField(write_only=True, min_length=8)
-    company = serializers.PrimaryKeyRelatedField(
-        queryset=Company.objects.all(), required=False, allow_null=True
-    )
-    # Yeni şirketle kayıt: company yerine şirket adı verilebilir.
     company_name = serializers.CharField(
-        write_only=True, required=False, allow_blank=True, max_length=255
-    )
-    role = serializers.PrimaryKeyRelatedField(
-        queryset=Role.objects.all(), required=False, allow_null=True
+        write_only=True, required=True, allow_blank=False, max_length=255
     )
 
     class Meta:
@@ -27,16 +26,17 @@ class RegisterSerializer(serializers.ModelSerializer):
             'id', 'email', 'password', 'first_name', 'last_name',
             'company', 'company_name', 'role',
         )
-        read_only_fields = ('id',)
+        read_only_fields = ('id', 'company', 'role')
 
-    def validate(self, attrs):
-        company = attrs.get('company')
-        company_name = (attrs.get('company_name') or '').strip()
-        if company is None and not company_name:
+    def validate_company_name(self, value):
+        name = (value or '').strip()
+        if not name:
+            raise serializers.ValidationError('Şirket adı zorunludur.')
+        if Company.objects.filter(name__iexact=name).exists():
             raise serializers.ValidationError(
-                'company (id) veya company_name (yeni şirket adı) alanlarından biri zorunludur.'
+                'Bu şirket adıyla zaten bir çalışma alanı var. Yöneticinizden davet isteyin.'
             )
-        return attrs
+        return name
 
     def validate_email(self, value):
         email = value.strip().lower()
@@ -49,16 +49,12 @@ class RegisterSerializer(serializers.ModelSerializer):
         return value
 
     def create(self, validated_data):
-        company = validated_data.get('company')
         company_name = (validated_data.pop('company_name', '') or '').strip()
-        if company is None and company_name:
-            company, _created = Company.objects.get_or_create(name=company_name)
+        company = Company.objects.create(name=company_name)
 
-        role = validated_data.get('role')
-        if role is None:
-            role, _created = Role.objects.get_or_create(
-                code=Role.USER, defaults={'name': 'User'}
-            )
+        role, _created = Role.objects.get_or_create(
+            code=Role.USER, defaults={'name': 'User'}
+        )
 
         return User.objects.create_user(
             email=validated_data['email'],
@@ -106,6 +102,9 @@ class CompanyTokenObtainPairSerializer(TokenObtainPairSerializer):
         return token
 
     def validate(self, attrs):
+        email = attrs.get('email')
+        if isinstance(email, str):
+            attrs['email'] = email.strip().lower()
         data = super().validate(attrs)
         data['user'] = ProfileSerializer(self.user).data
         return data

@@ -11,6 +11,7 @@ from .imap_service import (
     ImapAuthenticationError,
     ImapConfig,
     ImapConnectionError,
+    ImapServiceError,
     connect,
     fetch_new_emails,
 )
@@ -172,6 +173,11 @@ class ImapTestConnectionView(APIView):
                 {"detail": f"Bağlantı kurulamadı: {exc}"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        except ImapServiceError as exc:
+            return Response(
+                {"detail": f"IMAP hatası: {exc}"},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
         finally:
             if conn is not None:
                 try:
@@ -204,6 +210,11 @@ class ImapSyncView(APIView):
         except ImapConnectionError as exc:
             return Response(
                 {"detail": f"Bağlantı kurulamadı: {exc}"},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        except ImapServiceError as exc:
+            return Response(
+                {"detail": f"IMAP hatası: {exc}"},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
