@@ -87,6 +87,7 @@ class EmailApplication(models.Model):
         IMAP = "imap", "E-posta (IMAP)"
         TEST = "test", "Test başvurusu"
         MANUAL = "manual", "Manuel"
+        STAND = "stand", "Sergi Ziyaretçisi"
 
     source = models.CharField(
         "kaynak", max_length=16, choices=Source.choices, default=Source.MANUAL

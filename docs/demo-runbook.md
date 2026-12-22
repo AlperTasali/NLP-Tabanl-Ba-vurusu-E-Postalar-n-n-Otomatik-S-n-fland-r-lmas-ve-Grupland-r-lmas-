@@ -185,6 +185,7 @@ curl -sI https://basvuru.yilmazcs.xyz/downloads/basvuru.apk | grep -iE "^HTTP|co
 ```bash
 cd frontend/app
 VITE_PUBLIC_API_BASE_URL=https://basvuru.yilmazcs.xyz/api npm run build
+rm -rf build/downloads   # indirilebilir APK'nın kendisi yeni APK'ya girmesin (özyineleme)
 npx cap sync android
 npx cap build android \
   --keystorepath "$ANDROID_RELEASE_STORE_FILE" --keystorepass "$ANDROID_RELEASE_STORE_PASSWORD" \

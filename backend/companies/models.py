@@ -13,6 +13,12 @@ class Company(models.Model):
         default=WorkspaceProfile.HR,
     )
 
+    # Sergi standı: ziyaretçi QR köprüsü (admin açar/kapatır, token döndürür)
+    stand_enabled = models.BooleanField("stant açık", default=False)
+    stand_token = models.CharField(
+        "stant token", max_length=32, blank=True, default=""
+    )
+
     name = models.CharField(
         "şirket adı",
         max_length=255,

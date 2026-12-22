@@ -221,6 +221,22 @@ export const api = {
     get: () => request('/applications/taxonomy/'),
   },
 
+  // Sergi stant köprüsü (ziyaretçi QR'ı → büyük ekran)
+  stand: {
+    info: (token) => request(`/applications/stand/${token}/`, { auth: false }),
+    submit: (token, payload) =>
+      request(`/applications/stand/${token}/submit/`, {
+        method: 'POST',
+        body: payload,
+        auth: false,
+      }),
+    status: () => request('/applications/stand/status/'),
+    toggle: (payload) =>
+      request('/applications/stand/toggle/', { method: 'POST', body: payload }),
+    clear: () =>
+      request('/applications/stand/clear/', { method: 'POST', body: {} }),
+  },
+
   // Girişsiz alan analizi: metin ve/veya PDF CV
   discover: {
     analyze: (text, file) => {

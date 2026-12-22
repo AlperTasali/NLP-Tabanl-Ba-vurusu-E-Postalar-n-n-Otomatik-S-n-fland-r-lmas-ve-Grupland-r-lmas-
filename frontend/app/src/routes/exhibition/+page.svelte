@@ -9,7 +9,7 @@
   import { terminalLine, timeOf } from '#lib/processing.js';
   import { formatDateTime, formatPercent } from '#lib/tr.js';
 
-  const POLL_SECONDS = 6;
+  let pollSeconds = $state(6);
   const columnDefs = $derived(buildColumns($taxonomy));
   const SYNC_MIN_INTERVAL_MS = 30000;
 
@@ -18,7 +18,7 @@
 
   let running = $state(true);
   let polling = $state(false);
-  let nextIn = $state(POLL_SECONDS);
+  let nextIn = $state(6);
   let lastUpdate = $state(null);
   let pollError = $state('');
 
@@ -35,6 +35,125 @@
   let lastSyncAt = 0;
 
   let countdownTimer = null;
+
+  // Stant köprüsü (yalnız admin kontrolleri)
+  let isAdmin = $state(false);
+  let standEnabled = $state(false);
+  let standToken = $state('');
+  let standCount = $state(0);
+  let standBusy = $state(false);
+  let lastStatusAt = 0;
+
+  const STAND_SAMPLES = {
+    student: [
+      { subject: 'Vize sınavı ne zaman?', body: 'BIL 201 vize sınavı tarihi belli oldu mu? A-201 salonunda olacağını duydum.' },
+      { subject: 'Hackathon kayıtları açıldı mı?', body: '36 saatlik hackathon için takım arıyorum, kayıt linki nedir?' },
+      { subject: 'Yaz stajı duyurusu', body: 'Staj başvuru formu ve evraklar nerede yayınlanıyor?' },
+      { subject: 'Bu hafta sonu %40 indirim!', body: 'Tüm ürünlerde kampanya var, kod: HAFTA40.' },
+    ],
+    hr: [
+      { subject: 'Frontend Developer başvurusu', body: 'React, TypeScript ve CSS ile arayüz geliştirdim.' },
+      { subject: 'Backend Developer başvurusu', body: 'Django ve PostgreSQL ile REST API yazdım.' },
+      { subject: 'Data Scientist başvurusu', body: 'Python, pandas ve makine öğrenmesi ile model eğittim.' },
+      { subject: 'DevOps Engineer başvurusu', body: 'Docker, Kubernetes ve CI/CD deneyimim var.' },
+    ],
+  };
+  let sampleCursor = 0;
+
+  async function renderQr(content) {
+    if (!content) {
+      qrSvg = '';
+      return;
+    }
+    qrSvg = await QRCode.toString(content, {
+      type: 'svg', margin: 1, width: 72,
+      color: { dark: '#171410', light: '#ffffff' },
+    }).catch(() => '');
+  }
+
+  async function refreshStandStatus() {
+    lastStatusAt = Date.now();
+    try {
+      const data = await api.stand.status();
+      standEnabled = data.enabled;
+      standToken = data.token;
+      standCount = data.stand_count;
+    } catch {
+      // admin değilse veya hata: kontroller gizli kalır
+    }
+  }
+
+  async function toggleStand() {
+    standBusy = true;
+    try {
+      const data = await api.stand.toggle({ enabled: !standEnabled });
+      standEnabled = data.enabled;
+      standToken = data.token;
+      standCount = data.stand_count;
+      pollSeconds = standEnabled ? 3 : 6;
+      nextIn = pollSeconds;
+      if (standEnabled) {
+        await renderQr(`${location.origin}/stand?t=${standToken}`);
+      } else {
+        await renderQr(defaultQrContent());
+      }
+    } catch (err) {
+      pollError = err.message || 'Stant açılamadı.';
+    } finally {
+      standBusy = false;
+    }
+  }
+
+  async function clearStand() {
+    standBusy = true;
+    try {
+      await api.stand.clear();
+      await refreshStandStatus();
+      await tick(true);
+    } catch (err) {
+      pollError = err.message || 'Temizlenemedi.';
+    } finally {
+      standBusy = false;
+    }
+  }
+
+  async function launchSample() {
+    const profile = $taxonomy.profile === 'student' ? 'student' : 'hr';
+    const samples = STAND_SAMPLES[profile];
+    const sample = samples[sampleCursor % samples.length];
+    sampleCursor += 1;
+    try {
+      await api.testEmail.send({
+        name: 'Sergi Örneği',
+        email: 'ornek@sergi.local',
+        subject: sample.subject,
+        body: sample.body,
+      });
+      await tick(true);
+    } catch (err) {
+      pollError = err.message || 'Örnek gönderilemedi.';
+    }
+  }
+
+  function isTypingTarget(target) {
+    const tag = target?.tagName?.toLowerCase();
+    return tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable;
+  }
+
+  function handleGlobalKey(event) {
+    if (isTypingTarget(event.target) || !isAdmin) return;
+    if (event.key === 'd' || event.key === 'D') launchSample();
+    if (event.key === 'n' || event.key === 'N') {
+      if (standCount > 0) clearStand();
+    }
+  }
+
+  function defaultQrContent() {
+    if (mailboxAddress && /^\S+@\S+\.\S+$/.test(mailboxAddress)) {
+      return `mailto:${mailboxAddress}?subject=Sergi%20Testi`;
+    }
+    return '';
+  }
 
   const spot = $derived(latestApps[0] ?? null);
   const spotAdapter = $derived.by(() => {
@@ -72,6 +191,9 @@
       if (data.latest_event_id) lastEventId = data.latest_event_id;
       latestApps = data.latest_applications ?? [];
       summary = await api.applications.summary();
+      if (isAdmin && Date.now() - lastStatusAt > 10000) {
+        await refreshStandStatus();
+      }
       lastUpdate = new Date();
       pollError = '';
 
@@ -91,7 +213,7 @@
       pollError = err.message || 'Akış alınamadı.';
     } finally {
       polling = false;
-      nextIn = POLL_SECONDS;
+      nextIn = pollSeconds;
     }
   }
 
@@ -117,12 +239,25 @@
       : imapConfigured
         ? `demo kutusu · ${settings.host}:${settings.port}`
         : '';
-    if (isEmail) {
-      qrSvg = await QRCode.toString(
-        `mailto:${username}?subject=Sergi%20Testi`,
-        { type: 'svg', margin: 1, width: 72, color: { dark: '#171410', light: '#ffffff' } },
-      ).catch(() => '');
+    try {
+      const me = await api.auth.me();
+      isAdmin = me?.role_code === 'admin';
+    } catch {
+      isAdmin = false;
     }
+    if (isAdmin) {
+      await refreshStandStatus();
+      if (standEnabled) {
+        pollSeconds = 3;
+        nextIn = pollSeconds;
+      }
+    }
+    await renderQr(
+      standEnabled && standToken
+        ? `${location.origin}/stand?t=${standToken}`
+        : defaultQrContent(),
+    );
+    window.addEventListener('keydown', handleGlobalKey);
 
     await tick(true);
     countdownTimer = setInterval(() => {
@@ -134,6 +269,7 @@
 
   onDestroy(() => {
     if (countdownTimer) clearInterval(countdownTimer);
+    window.removeEventListener('keydown', handleGlobalKey);
   });
 
   $effect(() => {
@@ -162,12 +298,38 @@
           {mailboxAddress || 'IMAP tanımlı değil — test başvurusu ile akış çalışır'}
         </span>
         <span class="mono-meta strip-sub">
-          QR'ı okutup bu adrese mail atın → ekranda kart olarak belirsin.
+          {standEnabled
+            ? 'TELEFONUNDAN MESAJ AT, EKRANDA İZLE'
+            : "QR'ı okutup bu adrese mail atın → ekranda kart olarak belirsin."}
         </span>
       </div>
     </div>
 
     <div class="strip-controls">
+      {#if isAdmin}
+        <div class="stand-controls" aria-label="Stant kontrolleri">
+          <button
+            type="button"
+            class="ctrl-btn"
+            class:ctrl-on={standEnabled}
+            disabled={standBusy}
+            onclick={toggleStand}
+          >
+            Ziyaretçi QR: {standEnabled ? 'Açık' : 'Kapalı'}
+          </button>
+          <button type="button" class="ctrl-btn" onclick={launchSample}>
+            Örnek Fırlat (D)
+          </button>
+          <button
+            type="button"
+            class="ctrl-btn"
+            disabled={standBusy || standCount === 0}
+            onclick={clearStand}
+          >
+            Ziyaretçi Temizle ({standCount}) (N)
+          </button>
+        </div>
+      {/if}
       <div class="loop-state mono-meta">
         <span class="dot" class:live={running && !polling} class:busy={polling}></span>
         {#if polling}
@@ -435,6 +597,19 @@
   .ctrl-red {
     background: var(--signal);
     color: #fff;
+  }
+
+  .ctrl-on {
+    background: var(--success-bg);
+    color: var(--success-text);
+    border-color: var(--success-text);
+  }
+
+  .stand-controls {
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 
   .poll-error {

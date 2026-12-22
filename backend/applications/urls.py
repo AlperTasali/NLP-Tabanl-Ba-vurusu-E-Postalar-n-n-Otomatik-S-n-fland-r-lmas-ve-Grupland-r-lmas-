@@ -1,5 +1,12 @@
 from django.urls import path
 
+from .stand import (
+    StandClearView,
+    StandInfoView,
+    StandStatusView,
+    StandSubmitView,
+    StandToggleView,
+)
 from .views import (
     ActivityFeedView,
     DiscoverView,
@@ -16,6 +23,16 @@ from .views import (
 )
 
 urlpatterns = [
+    # Stant köprüsü: özel yollar <token> yakalayıcısından ÖNCE gelmeli
+    path("stand/status/", StandStatusView.as_view(), name="stand-status"),
+    path("stand/toggle/", StandToggleView.as_view(), name="stand-toggle"),
+    path("stand/clear/", StandClearView.as_view(), name="stand-clear"),
+    path("stand/<str:token>/", StandInfoView.as_view(), name="stand-info"),
+    path(
+        "stand/<str:token>/submit/",
+        StandSubmitView.as_view(),
+        name="stand-submit",
+    ),
     path(
         "summary/",
         ApplicationsSummaryView.as_view(),

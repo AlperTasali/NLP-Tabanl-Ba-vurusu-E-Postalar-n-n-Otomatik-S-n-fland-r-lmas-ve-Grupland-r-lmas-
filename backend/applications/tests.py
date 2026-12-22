@@ -818,6 +818,143 @@ class StudentInboxTests(TestCase):
             self.assertIn(app.predicted_category, valid)
 
 
+class StandBridgeTests(TestCase):
+    """Stant köprüsü: admin kontrolleri + public ziyaretçi gönderimi."""
+
+    def setUp(self):
+        self.company = Company.objects.create(name="Stant Şirketi", email="s@test.com")
+        self.admin_role = Role.objects.create(code="admin", name="Admin")
+        self.user_role = Role.objects.create(code="user", name="User")
+        self.admin = User.objects.create_user(
+            email="stand-admin@test.com", password="GucluParola123!",
+            company=self.company, role=self.admin_role,
+        )
+        self.plain_user = User.objects.create_user(
+            email="stand-user@test.com", password="GucluParola123!",
+            company=self.company, role=self.user_role,
+        )
+        self.client = APIClient()
+
+    def _enable(self, rotate=False):
+        self.client.force_authenticate(self.admin)
+        return self.client.post(
+            "/api/applications/stand/toggle/", {"enabled": True, "rotate": rotate}, format="json"
+        )
+
+    def test_toggle_requires_admin(self):
+        self.client.force_authenticate(self.plain_user)
+        res = self.client.post(
+            "/api/applications/stand/toggle/", {"enabled": True}, format="json"
+        )
+        self.assertEqual(res.status_code, 403)
+
+    def test_toggle_enable_generates_token_and_status(self):
+        res = self._enable()
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertTrue(res.data["enabled"])
+        self.assertEqual(len(res.data["token"]), 12)
+
+        res = self.client.get("/api/applications/stand/status/")
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.data["enabled"])
+        self.assertEqual(res.data["stand_count"], 0)
+
+    def test_toggle_rotate_changes_token(self):
+        first = self._enable().data["token"]
+        second = self._enable(rotate=True).data["token"]
+        self.assertNotEqual(first, second)
+
+    def test_toggle_disable_closes(self):
+        self._enable()
+        res = self.client.post(
+            "/api/applications/stand/toggle/", {"enabled": False}, format="json"
+        )
+        self.assertFalse(res.data["enabled"])
+        token = res.data["token"]
+        self.client.force_authenticate(None)
+        res = self.client.get(f"/api/applications/stand/{token}/")
+        self.assertEqual(res.status_code, 404)
+
+    def test_public_info_valid_and_invalid(self):
+        token = self._enable().data["token"]
+        self.client.force_authenticate(None)
+        res = self.client.get(f"/api/applications/stand/{token}/")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.data["profile"], "hr")
+        self.assertEqual(len(res.data["categories"]), 8)
+        res = self.client.get("/api/applications/stand/gecersiz-token/")
+        self.assertEqual(res.status_code, 404)
+
+    def test_public_submit_hr_creates_pipeline(self):
+        token = self._enable().data["token"]
+        self.client.force_authenticate(None)
+        res = self.client.post(
+            f"/api/applications/stand/{token}/submit/",
+            {
+                "sender_name": "Ziyaretçi Ali",
+                "subject": "React frontend başvurusu",
+                "body": "React ve CSS ile arayüz geliştirdim.",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual(res.data["predicted_category"], "Frontend Developer")
+        app = EmailApplication.objects.get(id=res.data["id"])
+        self.assertEqual(app.source, EmailApplication.Source.STAND)
+        self.assertEqual(app.sender_email, "ziyaretci@sergi.local")
+        self.assertTrue(app.processing_events.filter(step="classified").exists())
+
+    def test_public_submit_student_profile(self):
+        self.company.workspace_profile = "student"
+        self.company.save()
+        token = self._enable().data["token"]
+        self.client.force_authenticate(None)
+        res = self.client.post(
+            f"/api/applications/stand/{token}/submit/",
+            {
+                "subject": "Vize sınavı ne zaman?",
+                "body": "BIL 201 vize sınavı tarihi belli oldu mu?",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertIn(
+            res.data["predicted_category"],
+            {"EXAM_GRADES", "ADMIN_NOTICE", "ASSIGNMENT", "CLUB_EVENT",
+             "CAREER_INTERNSHIP", "NOISE_PROMO", ""},
+        )
+
+    def test_public_submit_empty_400(self):
+        token = self._enable().data["token"]
+        self.client.force_authenticate(None)
+        res = self.client.post(
+            f"/api/applications/stand/{token}/submit/", {}, format="json"
+        )
+        self.assertEqual(res.status_code, 400)
+
+    def test_clear_only_stand_records(self):
+        token = self._enable().data["token"]
+        self.client.force_authenticate(None)
+        self.client.post(
+            f"/api/applications/stand/{token}/submit/",
+            {"subject": "Stant kartı", "body": "Merhaba"},
+            format="json",
+        )
+        EmailApplication.objects.create(
+            company=self.company, subject="Seed kartı", source=EmailApplication.Source.TEST,
+            message_id="<stand-seed@local>",
+        )
+
+        self.client.force_authenticate(self.admin)
+        res = self.client.post("/api/applications/stand/clear/")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.data["deleted"], 1)
+        self.assertTrue(EmailApplication.objects.filter(subject="Seed kartı").exists())
+        self.assertFalse(
+            EmailApplication.objects.filter(source=EmailApplication.Source.STAND).exists()
+        )
+
+
 class ExtractionTests(TestCase):
     def test_extract_phone_skills_experience(self):
         from .extraction import extract_structured

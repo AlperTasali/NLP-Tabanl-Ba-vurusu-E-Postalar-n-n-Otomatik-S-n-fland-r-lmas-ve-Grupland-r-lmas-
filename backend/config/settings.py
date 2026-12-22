@@ -175,6 +175,7 @@ REST_FRAMEWORK = {
     # Yalnızca DiscoverView kullanır (ScopedRateThrottle)
     "DEFAULT_THROTTLE_RATES": {
         "discover": "30/min",
+        "stand": "30/min",
     },
 }
 
