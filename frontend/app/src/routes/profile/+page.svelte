@@ -146,7 +146,7 @@
 <div class="vitrin">
   <section class="vitrin-head">
     <Sunburst size={170} />
-    <h1 class="vitrin-title company-name">{form.name || 'Şirket'}</h1>
+    <h1 class="display company-name">{form.name || 'Şirket'}</h1>
     <p class="mono-label vitrin-sub">Şirket profili</p>
   </section>
 
@@ -248,24 +248,24 @@
   }
 
   .vitrin-head {
-    background: var(--navy);
-    color: var(--paper);
+    background: var(--card);
+    color: var(--ink);
     text-align: center;
     padding: var(--space-6) var(--space-4) var(--space-5);
-    border-bottom: 4px solid var(--brass);
+    border-bottom: 6px solid var(--brass);
     position: relative;
   }
 
   .company-name {
-    font-size: 28px;
+    font-size: 30px;
     margin-top: var(--space-3);
-    color: var(--paper);
+    color: var(--ink);
     word-break: break-word;
   }
 
   .vitrin-sub {
     margin-top: var(--space-2);
-    color: var(--brass);
+    color: var(--muted);
   }
 
   .form {

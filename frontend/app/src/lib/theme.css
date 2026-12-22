@@ -32,38 +32,38 @@
   --cat-unclassified-text: #3f3a30;
   --cat-unclassified-tint: #e7e1d3;
   --cat-unclassified-solid: #6b6455;
-  --cat-mobile-text: #6b21a8;
-  --cat-mobile-tint: #f3e8ff;
-  --cat-mobile-solid: #7e22ce;
-  --cat-devops-text: #155e75;
-  --cat-devops-tint: #cffafe;
-  --cat-devops-solid: #0e7490;
-  --cat-qa-text: #9d174d;
-  --cat-qa-tint: #fce7f3;
-  --cat-qa-solid: #be185d;
-  --cat-uiux-text: #9a3412;
-  --cat-uiux-tint: #ffedd5;
-  --cat-uiux-solid: #ea580c;
+  --cat-mobile-text: #4c1d6e;
+  --cat-mobile-tint: #eee2f2;
+  --cat-mobile-solid: #7a3a8f;
+  --cat-devops-text: #0f4f57;
+  --cat-devops-tint: #deedea;
+  --cat-devops-solid: #146b73;
+  --cat-qa-text: #7a1f3d;
+  --cat-qa-tint: #f5e1e4;
+  --cat-qa-solid: #9a2b4b;
+  --cat-uiux-text: #7c2d12;
+  --cat-uiux-tint: #f6e3d0;
+  --cat-uiux-solid: #a84a14;
 
   /* Üniversite gelen kutusu (student) kategorileri */
-  --cat-exam-text: #6b21a8;
-  --cat-exam-tint: #f3e8ff;
-  --cat-exam-solid: #7e22ce;
-  --cat-assignment-text: #155e75;
-  --cat-assignment-tint: #cffafe;
-  --cat-assignment-solid: #0e7490;
-  --cat-career-text: #166534;
-  --cat-career-tint: #dcfce7;
-  --cat-career-solid: #15803d;
-  --cat-club-text: #9a3412;
-  --cat-club-tint: #ffedd5;
-  --cat-club-solid: #ea580c;
-  --cat-admin-text: #1e3a8a;
-  --cat-admin-tint: #dbeafe;
-  --cat-admin-solid: #1d4ed8;
-  --cat-noise-text: #57534e;
-  --cat-noise-tint: #e7e5e4;
-  --cat-noise-solid: #78716c;
+  --cat-exam-text: #52206e;
+  --cat-exam-tint: #efe3f1;
+  --cat-exam-solid: #7b3a98;
+  --cat-assignment-text: #0f4f57;
+  --cat-assignment-tint: #deedea;
+  --cat-assignment-solid: #146b73;
+  --cat-career-text: #14532d;
+  --cat-career-tint: #e2eed5;
+  --cat-career-solid: #1e6b3a;
+  --cat-club-text: #7c2d12;
+  --cat-club-tint: #f6e3d0;
+  --cat-club-solid: #a84a14;
+  --cat-admin-text: #1b366b;
+  --cat-admin-tint: #e3e6ee;
+  --cat-admin-solid: #2b4b8f;
+  --cat-noise-text: #4a453c;
+  --cat-noise-tint: #eae5da;
+  --cat-noise-solid: #7a7365;
 
   --font-body: 'Archivo', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
@@ -78,12 +78,17 @@
   --space-7: 48px;
 
   --border: 2px solid var(--ink);
+
+  /* Profil kimlik renkleri (rozet ve mod göstergeleri) */
+  --profile-hr: var(--signal);
+  --profile-student: var(--navy);
+  --profile-custom: var(--brass);
 }
 
 /* Koyu tema: sıcak siyah kağıt + açık mürekkep (kontrastlar hesaplandı, AA+) */
 [data-theme='dark'] {
-  --paper: #131110;
-  --card: #1d1a16;
+  --paper: #1b1815;
+  --card: #262119;
   --ink: #f4f0e6;
   --muted: #b8ae9c;
   --signal-text: #ff7a66;
@@ -96,52 +101,52 @@
   --error-text: #fca5a5;
   --error-bg: #3b1410;
 
-  --cat-frontend-text: #7dd3fc;
-  --cat-frontend-tint: #0c2340;
-  --cat-frontend-solid: #38bdf8;
-  --cat-backend-text: #fca5a5;
-  --cat-backend-tint: #380f0c;
-  --cat-backend-solid: #f87171;
-  --cat-data-text: #fcd34d;
-  --cat-data-tint: #33270a;
-  --cat-data-solid: #f59e0b;
-  --cat-network-text: #6ee7b7;
-  --cat-network-tint: #0b2e1f;
-  --cat-network-solid: #34d399;
-  --cat-unclassified-text: #d6d3d1;
-  --cat-unclassified-tint: #292524;
-  --cat-unclassified-solid: #a8a29e;
-  --cat-mobile-text: #d8b4fe;
-  --cat-mobile-tint: #2a1540;
-  --cat-mobile-solid: #a78bfa;
-  --cat-devops-text: #67e8f9;
-  --cat-devops-tint: #083344;
-  --cat-devops-solid: #22d3ee;
-  --cat-qa-text: #f9a8d4;
-  --cat-qa-tint: #3b0a24;
-  --cat-qa-solid: #f472b6;
-  --cat-uiux-text: #fdba74;
-  --cat-uiux-tint: #381c07;
-  --cat-uiux-solid: #fb923c;
+  --cat-frontend-text: #a8c4e8;
+  --cat-frontend-tint: #14243a;
+  --cat-frontend-solid: #6f97c9;
+  --cat-backend-text: #e8a8a0;
+  --cat-backend-tint: #321410;
+  --cat-backend-solid: #c9736a;
+  --cat-data-text: #e3c48f;
+  --cat-data-tint: #2e2410;
+  --cat-data-solid: #c9a15c;
+  --cat-network-text: #8fd0a8;
+  --cat-network-tint: #10291a;
+  --cat-network-solid: #4fae72;
+  --cat-unclassified-text: #c4bdad;
+  --cat-unclassified-tint: #26221c;
+  --cat-unclassified-solid: #8a8272;
+  --cat-mobile-text: #c4a5e3;
+  --cat-mobile-tint: #2a1b3a;
+  --cat-mobile-solid: #9b6ecf;
+  --cat-devops-text: #8fd6d0;
+  --cat-devops-tint: #0e2e2c;
+  --cat-devops-solid: #3fa8a0;
+  --cat-qa-text: #e0a5b8;
+  --cat-qa-tint: #351521;
+  --cat-qa-solid: #c46a8a;
+  --cat-uiux-text: #e8b08a;
+  --cat-uiux-tint: #331e0c;
+  --cat-uiux-solid: #c97a45;
 
-  --cat-exam-text: #d8b4fe;
-  --cat-exam-tint: #2a1540;
-  --cat-exam-solid: #a78bfa;
-  --cat-assignment-text: #67e8f9;
-  --cat-assignment-tint: #083344;
-  --cat-assignment-solid: #22d3ee;
-  --cat-career-text: #86efac;
-  --cat-career-tint: #0b2e1f;
-  --cat-career-solid: #34d399;
-  --cat-club-text: #fdba74;
-  --cat-club-tint: #381c07;
-  --cat-club-solid: #fb923c;
-  --cat-admin-text: #93c5fd;
-  --cat-admin-tint: #0c2340;
-  --cat-admin-solid: #60a5fa;
-  --cat-noise-text: #d6d3d1;
-  --cat-noise-tint: #292524;
-  --cat-noise-solid: #a8a29e;
+  --cat-exam-text: #c9a6e8;
+  --cat-exam-tint: #2a163f;
+  --cat-exam-solid: #9f6bd1;
+  --cat-assignment-text: #8fd6d0;
+  --cat-assignment-tint: #0b2b2a;
+  --cat-assignment-solid: #3fa8a0;
+  --cat-career-text: #a8d8a0;
+  --cat-career-tint: #122b18;
+  --cat-career-solid: #5daf5f;
+  --cat-club-text: #e8b08a;
+  --cat-club-tint: #331e0c;
+  --cat-club-solid: #c97a45;
+  --cat-admin-text: #9db8e8;
+  --cat-admin-tint: #101e38;
+  --cat-admin-solid: #5b82c9;
+  --cat-noise-text: #c4bdad;
+  --cat-noise-tint: #26221c;
+  --cat-noise-solid: #8a8272;
 }
 
 :root {
@@ -209,9 +214,9 @@ body {
 
 body {
   background: var(--paper);
-  /* Halftone nokta dokusu: kağıt baskı hissi (anlam taşımaz, dekoratif, çok hafif) */
-  background-image: radial-gradient(color-mix(in srgb, var(--hairline) 55%, transparent) 1px, transparent 1.3px);
-  background-size: 22px 22px;
+  /* Kagit greni: ince organik doku (dekoratif, anlam tasimaz) */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 15px;

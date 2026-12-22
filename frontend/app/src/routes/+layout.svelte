@@ -261,17 +261,17 @@
 
   /* Profil kimliği uzaktan okunur: İK kırmızı, öğrenci çivit, atölye hardal */
   .badge-hr {
-    background: var(--signal);
+    background: var(--profile-hr);
     color: #ffffff;
   }
 
   .badge-student {
-    background: var(--navy);
+    background: var(--profile-student);
     color: var(--paper);
   }
 
   .badge-custom {
-    background: var(--brass);
+    background: var(--profile-custom);
     color: var(--ink);
   }
 
