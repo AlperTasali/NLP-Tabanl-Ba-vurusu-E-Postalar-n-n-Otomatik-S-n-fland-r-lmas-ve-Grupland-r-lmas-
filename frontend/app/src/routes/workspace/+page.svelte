@@ -160,6 +160,11 @@
   }
 </script>
 
+<svelte:head>
+  <title>Atölye — TASNİF</title>
+</svelte:head>
+
+
 <h1 class="display page-title">Atölye</h1>
 <p class="page-sub">
   Özel çalışma alanı: kendi şeritlerini, kurallarını ve giriş filtresini tanımla.
@@ -169,10 +174,10 @@
 <div class="profile-line">
   <span class="mono-label">Aktif profil</span>
   <span class="profile-badge">{$taxonomy.profile === 'custom' ? 'ÖZEL' : $taxonomy.profile === 'student' ? 'ÖĞRENCİ' : 'İK'}</span>
-  <span class="mono-meta">
-    Profil değişikliği Şirket sayfasından yapılır (yönetici).
-    Özel şeritler yalnızca "Özel Çalışma Alanı" profilinde panoda görünür.
+  <span class="mono-meta profile-note">
+    Profil değişikliği Şirket sayfasından yapılır · Özel şeritler yalnızca Özel Atölye'de görünür.
   </span>
+  <a class="profile-link mono-label" href="/profile">Şirket profiline git →</a>
 </div>
 
 {#if error}<Banner kind="error" title="Hata">{error}</Banner>{/if}
@@ -186,10 +191,10 @@
     <div class="template-grid">
       {#each templates as template (template.key)}
         <article class="template-card">
-          <h3 class="template-name">{template.name}</h3>
+          <h3 class="template-name">{template.name.replace(' & ', ' ve ')}</h3>
           <p class="template-desc">{template.description}</p>
           <p class="mono-meta template-cats">{template.categories.join(' · ')}</p>
-          <Button variant="ink" onclick={() => applyTemplate(template.key, template.name)}>
+          <Button variant="ink" onclick={() => applyTemplate(template.key, template.name.replace(' & ', ' ve '))}>
             Uygula
           </Button>
         </article>
@@ -199,7 +204,7 @@
 
   <section class="section">
     <div class="section-head">
-      <h2 class="headline section-title">Şeritler &amp; kurallar ({categories.length}/8)</h2>
+      <h2 class="headline section-title">Şeritler ve kurallar ({categories.length}/8)</h2>
       <Button variant="primary" disabled={categories.length >= 8} onclick={() => { adding = !adding; editingId = null; }}>
         {adding ? 'Vazgeç' : '+ Yeni şerit'}
       </Button>
@@ -258,10 +263,12 @@
   </section>
 
   <section class="section">
-    <h2 class="headline section-title">Giriş kapısı &amp; eşik</h2>
+    <h2 class="headline section-title">Giriş kapısı ve eşik</h2>
     <form class="settings-form" onsubmit={saveSettings}>
-      <TextInput label="İzin verilen domainler (virgülle; boş = tümü)" bind:value={domainsDraft} />
-      <TextInput label="Engellenen kalıplar (virgülle; no-reply, newsletter…)" bind:value={blockedDraft} />
+      <div class="settings-grid">
+        <TextInput label="İzin verilen domainler (virgülle; boş = tümü)" bind:value={domainsDraft} />
+        <TextInput label="Engellenen kalıplar (virgülle; no-reply, newsletter…)" bind:value={blockedDraft} />
+      </div>
 
       <label class="switch-row">
         <input type="checkbox" bind:checked={settings.require_attachment} />
@@ -274,7 +281,9 @@
         <span class="mono-meta">Altında kalan mailler Sınıflandırılmamış olur (0.20 – 0.80).</span>
       </label>
 
-      <Button type="submit" variant="primary" loading={savingSettings}>Ayarları kaydet</Button>
+      <div class="form-actions">
+        <Button type="submit" variant="ink" loading={savingSettings}>Ayarları kaydet</Button>
+      </div>
     </form>
   </section>
 {/if}
@@ -295,11 +304,37 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     border: var(--border);
     background: var(--card);
     padding: var(--space-2) var(--space-3);
     margin-bottom: var(--space-5);
+  }
+
+  .profile-note {
+    min-width: 0;
+  }
+
+  .profile-note {
+    color: var(--muted);
+  }
+
+  .profile-link {
+    margin-left: auto;
+    flex: 0 0 auto;
+    color: var(--signal-text);
+    text-decoration: none;
+  }
+
+  @media (max-width: 720px) {
+    .profile-line {
+      flex-wrap: wrap;
+    }
+  }
+
+  .profile-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
   }
 
   .profile-badge {
@@ -335,8 +370,20 @@
 
   .template-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--space-3);
+  }
+
+  @media (max-width: 1120px) {
+    .template-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 620px) {
+    .template-grid {
+      grid-template-columns: 1fr;
+    }
   }
 
   .template-card {
@@ -346,6 +393,12 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+    height: 100%;
+  }
+
+  .template-card :global(.btn) {
+    margin-top: auto;
+    width: 100%;
   }
 
   .template-name {
@@ -364,8 +417,7 @@
     margin: 0 0 var(--space-2);
   }
 
-  .cat-form,
-  .settings-form {
+  .cat-form {
     border: var(--border);
     background: var(--card);
     padding: var(--space-4);
@@ -374,6 +426,32 @@
     flex-direction: column;
     gap: var(--space-2);
     max-width: 640px;
+  }
+
+  .settings-form {
+    border: var(--border);
+    background: var(--card);
+    padding: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .settings-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  @media (max-width: 760px) {
+    .settings-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .form-actions {
+    display: flex;
+    margin-top: var(--space-2);
   }
 
   .form-row {
@@ -494,19 +572,16 @@
   .switch-row input {
     width: 22px;
     height: 22px;
-    accent-color: var(--signal);
   }
 
   .slider-row {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    margin-bottom: var(--space-3);
+    margin-bottom: var(--space-2);
   }
 
   .slider-row input[type='range'] {
     width: 100%;
-    accent-color: var(--signal);
-    min-height: 44px;
   }
 </style>

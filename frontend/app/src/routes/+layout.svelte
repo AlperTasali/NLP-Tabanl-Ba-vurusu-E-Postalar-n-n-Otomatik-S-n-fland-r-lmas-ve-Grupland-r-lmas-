@@ -6,6 +6,7 @@
   import { page } from '$app/state';
   import { onMount } from 'svelte';
 
+  import BrandMark from '#lib/components/BrandMark.svelte';
   import { initSession, logout, session } from '#lib/store.js';
   import { loadTaxonomy, taxonomy } from '#lib/taxonomy.js';
 
@@ -58,6 +59,22 @@
   const path = $derived(page.url.pathname);
   const isActive = (href) => path === href || path.startsWith(`${href}/`);
 
+  // Mobilde yatay menüde aktif bağlantıyı görünür alana kaydır
+  $effect(() => {
+    const current = path;
+    const signedIn = $session.user?.id;
+    if (typeof document === 'undefined' || !current || !signedIn) return;
+    const nav = document.querySelector('.topnav');
+    const active = nav?.querySelector('a.active');
+    if (!nav || !active) return;
+    const navRect = nav.getBoundingClientRect();
+    const activeRect = active.getBoundingClientRect();
+    if (activeRect.right > navRect.right || activeRect.left < navRect.left) {
+      nav.scrollLeft +=
+        activeRect.left + activeRect.width / 2 - (navRect.left + navRect.width / 2);
+    }
+  });
+
   let theme = $state('light');
 
   onMount(() => {
@@ -90,7 +107,7 @@
   {#if $session.user}
     <header class="topbar">
       <a class="brand" href="/" aria-label="Ana sayfa">
-        <span class="brand-mark" aria-hidden="true"></span>
+        <BrandMark size={28} />
         <span class="brand-word">TASNİF</span>
         <span
           class="profile-badge badge-{$taxonomy.profile === 'student'
@@ -223,7 +240,7 @@
     z-index: 40;
     display: flex;
     align-items: stretch;
-    gap: var(--space-3);
+    gap: 0 var(--space-3);
     background: var(--paper);
     border-bottom: var(--border);
     padding: 0 var(--space-4);
@@ -240,11 +257,8 @@
     padding: var(--space-2) 0;
   }
 
-  .brand-mark {
-    width: 22px;
-    height: 22px;
-    background: var(--signal);
-    border: var(--border);
+  .brand :global(svg) {
+    flex: 0 0 auto;
   }
 
   .profile-badge {
@@ -287,7 +301,13 @@
     align-items: stretch;
     gap: 2px;
     flex: 1;
+    min-width: 0;
     overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .topnav::-webkit-scrollbar {
+    display: none;
   }
 
   .topnav a {
@@ -304,6 +324,12 @@
     text-transform: uppercase;
     white-space: nowrap;
     border-bottom: 4px solid transparent;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+  }
+
+  .topnav a:hover {
+    background: var(--card);
+    border-bottom-color: var(--hairline);
   }
 
   .topnav a.active {
@@ -314,15 +340,40 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-3);
+    margin-left: auto;
   }
 
   .user-mail {
     color: var(--muted);
   }
 
+  @media (max-width: 1180px) {
+    .topnav {
+      order: 3;
+      flex-basis: 100%;
+      border-top: 2px solid var(--ink);
+      margin: 0 calc(-1 * var(--space-4));
+      padding: 0 var(--space-4);
+    }
+
+    .topnav a {
+      min-height: 46px;
+      font-size: 11px;
+      padding: 0 var(--space-2);
+    }
+  }
+
   @media (max-width: 720px) {
     .user-mail {
       display: none;
+    }
+
+    .topbar-user {
+      margin-left: auto;
+    }
+
+    .topnav a {
+      min-height: 48px;
     }
   }
 
@@ -337,18 +388,33 @@
     color: var(--ink);
     border-radius: 0;
     padding: 0;
+    transition:
+      transform 0.12s var(--ease-out-expo),
+      box-shadow 0.12s var(--ease-out-expo),
+      background-color 0.12s ease;
+  }
+
+  .theme-btn:hover {
+    box-shadow: 3px 3px 0 var(--hard-shadow);
+    transform: translate(-1px, -1px);
+  }
+
+  .theme-btn:active {
+    transform: translate(2px, 2px);
+    box-shadow: none;
   }
 
   .theme-btn-fixed {
     position: fixed;
-    top: 12px;
-    right: 12px;
+    top: 16px;
+    right: 16px;
     z-index: 60;
   }
 
   .logout-btn {
     border: var(--border);
     background: var(--card);
+    color: var(--ink);
     border-radius: 0;
     min-height: 44px;
     padding: 0 var(--space-3);
@@ -357,6 +423,20 @@
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
+    transition:
+      transform 0.12s var(--ease-out-expo),
+      box-shadow 0.12s var(--ease-out-expo),
+      background-color 0.12s ease,
+      color 0.12s ease;
+  }
+
+  .logout-btn:hover {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .logout-btn:active {
+    transform: translate(2px, 2px);
   }
 
   .page {

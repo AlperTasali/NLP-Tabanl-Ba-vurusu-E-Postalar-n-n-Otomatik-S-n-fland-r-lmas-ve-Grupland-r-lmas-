@@ -329,6 +329,11 @@
   const totalForBar = $derived(summary?.total || 1);
 </script>
 
+<svelte:head>
+  <title>Başvurular — TASNİF</title>
+</svelte:head>
+
+
 <div class="page-head">
   <h1 class="display page-title">Başvurular</h1>
   <SegmentedControl
@@ -993,6 +998,12 @@
   .fill-devops { background: var(--cat-devops-solid); }
   .fill-qa { background: var(--cat-qa-solid); }
   .fill-uiux { background: var(--cat-uiux-solid); }
+  .fill-exam { background: var(--cat-exam-solid); }
+  .fill-assignment { background: var(--cat-assignment-solid); }
+  .fill-career { background: var(--cat-career-solid); }
+  .fill-club { background: var(--cat-club-solid); }
+  .fill-admin { background: var(--cat-admin-solid); }
+  .fill-noise { background: var(--cat-noise-solid); }
 
 
   .dist-count {
@@ -1383,6 +1394,12 @@
   .pick-devops { background: var(--cat-devops-tint); color: var(--cat-devops-text); }
   .pick-qa { background: var(--cat-qa-tint); color: var(--cat-qa-text); }
   .pick-uiux { background: var(--cat-uiux-tint); color: var(--cat-uiux-text); }
+  .pick-exam { background: var(--cat-exam-tint); color: var(--cat-exam-text); }
+  .pick-assignment { background: var(--cat-assignment-tint); color: var(--cat-assignment-text); }
+  .pick-career { background: var(--cat-career-tint); color: var(--cat-career-text); }
+  .pick-club { background: var(--cat-club-tint); color: var(--cat-club-text); }
+  .pick-admin { background: var(--cat-admin-tint); color: var(--cat-admin-text); }
+  .pick-noise { background: var(--cat-noise-tint); color: var(--cat-noise-text); }
 
 
   .status-actions {

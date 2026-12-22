@@ -6,7 +6,6 @@
   import EmptyState from '#lib/components/EmptyState.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { api } from '#lib/api.js';
-  import { COLUMNS } from '#lib/categories.js';
   import { buildColumns, taxonomy } from '#lib/taxonomy.js';
   import { detailLines, terminalLine, timeOf } from '#lib/processing.js';
   import { formatDateTime, formatPercent } from '#lib/tr.js';
@@ -64,8 +63,12 @@
     }
   });
 
+  const columnDefs = $derived(buildColumns($taxonomy));
+
   const datasetTotal = $derived(
-    info ? Object.values(info.dataset.per_class).reduce((a, b) => a + b, 0) : 0,
+    info
+      ? Object.values(info.dataset.per_class ?? {}).reduce((a, b) => a + (Number(b) || 0), 0)
+      : 0,
   );
 
 
@@ -90,6 +93,10 @@
     }
   }
 </script>
+
+<svelte:head>
+  <title>İşlem Günlüğü — TASNİF</title>
+</svelte:head>
 
 <h1 class="display page-title">İşlem Günlüğü</h1>
 <p class="page-sub">
@@ -144,8 +151,12 @@
           {/if}
         </h2>
         <div class="f1-row mono-meta">
-          <span>Makro-F1: <strong>{adapter.macro_f1.toFixed(3)}</strong></span>
-          <span>Doğruluk: %{Math.round(adapter.accuracy * 100)}</span>
+          {#if typeof adapter.macro_f1 === 'number'}
+            <span>Makro-F1: <strong>{adapter.macro_f1.toFixed(3).replace('.', ',')}</strong></span>
+          {/if}
+          {#if typeof adapter.accuracy === 'number'}
+            <span>Doğruluk: %{Math.round(adapter.accuracy * 100)}</span>
+          {/if}
           <span>
             Durum: {adapter.status === 'production'
               ? 'üretimde'
@@ -210,7 +221,7 @@
         {/if}
       </div>
       <p class="mono-meta card-note">
-        Toplam {info.dataset.size} örnek
+        Toplam {(info.dataset.size ?? datasetTotal).toLocaleString('tr-TR')} örnek
         {#if info.dataset.source_url}
           · Kaynak: <a href={info.dataset.source_url} target="_blank" rel="noreferrer">Hugging Face</a>
         {/if}
@@ -477,6 +488,12 @@
   .fill-devops { background: var(--cat-devops-solid); }
   .fill-qa { background: var(--cat-qa-solid); }
   .fill-uiux { background: var(--cat-uiux-solid); }
+  .fill-exam { background: var(--cat-exam-solid); }
+  .fill-assignment { background: var(--cat-assignment-solid); }
+  .fill-career { background: var(--cat-career-solid); }
+  .fill-club { background: var(--cat-club-solid); }
+  .fill-admin { background: var(--cat-admin-solid); }
+  .fill-noise { background: var(--cat-noise-solid); }
 
 
   .dist-count {

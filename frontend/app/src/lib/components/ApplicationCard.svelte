@@ -144,6 +144,24 @@
   .cat-uiux {
     border-top-color: var(--cat-uiux-solid);
   }
+  .cat-exam {
+    border-top-color: var(--cat-exam-solid);
+  }
+  .cat-assignment {
+    border-top-color: var(--cat-assignment-solid);
+  }
+  .cat-career {
+    border-top-color: var(--cat-career-solid);
+  }
+  .cat-club {
+    border-top-color: var(--cat-club-solid);
+  }
+  .cat-admin {
+    border-top-color: var(--cat-admin-solid);
+  }
+  .cat-noise {
+    border-top-color: var(--cat-noise-solid);
+  }
 
   .card-top {
     display: flex;

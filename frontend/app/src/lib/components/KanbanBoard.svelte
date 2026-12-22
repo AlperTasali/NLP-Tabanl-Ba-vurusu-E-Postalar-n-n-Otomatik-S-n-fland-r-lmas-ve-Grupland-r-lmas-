@@ -121,6 +121,30 @@
     background: var(--cat-unclassified-tint);
     color: var(--cat-unclassified-text);
   }
+  .col-exam .lane-head {
+    background: var(--cat-exam-tint);
+    color: var(--cat-exam-text);
+  }
+  .col-assignment .lane-head {
+    background: var(--cat-assignment-tint);
+    color: var(--cat-assignment-text);
+  }
+  .col-career .lane-head {
+    background: var(--cat-career-tint);
+    color: var(--cat-career-text);
+  }
+  .col-club .lane-head {
+    background: var(--cat-club-tint);
+    color: var(--cat-club-text);
+  }
+  .col-admin .lane-head {
+    background: var(--cat-admin-tint);
+    color: var(--cat-admin-text);
+  }
+  .col-noise .lane-head {
+    background: var(--cat-noise-tint);
+    color: var(--cat-noise-text);
+  }
 
   .lane-body {
     display: flex;

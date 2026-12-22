@@ -110,6 +110,13 @@
   }
 
   const isAdmin = $derived($session.user?.role_code === 'admin');
+  const profileLabel = $derived(
+    form.workspace_profile === 'student'
+      ? 'Üniversite Gelen Kutusu'
+      : form.workspace_profile === 'custom'
+        ? 'Özel Atölye'
+        : 'Yazılım İK',
+  );
   let profileChanged = $state(false);
 
   function handleProfileSelect(event) {
@@ -143,122 +150,196 @@
   }
 </script>
 
-<div class="vitrin">
-  <section class="vitrin-head">
-    <Sunburst size={170} />
+<svelte:head>
+  <title>Şirket Profili — TASNİF</title>
+</svelte:head>
+
+
+<div class="profile-shell">
+  <header class="profile-hero">
+    <div class="hero-meta mono-label">
+      <span>ŞİRKET PROFİLİ</span>
+      <span>KİRACI // {form.is_active ? 'AKTİF' : 'PASİF'}</span>
+    </div>
+    <div class="emblem" aria-hidden="true">
+      <div class="emblem-sun"><Sunburst size={150} /></div>
+      <svg class="emblem-wedge" viewBox="0 0 120 60">
+        <path d="M4 56 L116 4 L116 56 Z" fill="var(--signal)" />
+      </svg>
+    </div>
     <h1 class="display company-name">{form.name || 'Şirket'}</h1>
-    <p class="mono-label vitrin-sub">Şirket profili</p>
-  </section>
+    <p class="mono-label vitrin-sub">Çalışma alanı profili: {profileLabel}</p>
+  </header>
 
-  <form class="form" onsubmit={save}>
-    {#if loading}
-      <p class="mono-meta">Yükleniyor…</p>
-    {:else}
-      {#if error}<Banner kind="error" title="Hata">{error}</Banner>{/if}
-      {#if success}<Banner kind="success" title="Kaydedildi">{success}</Banner>{/if}
-
-      <TextInput label="Şirket adı" bind:value={form.name} required />
-      <div class="grid-2">
-        <TextInput label="Vergi no" bind:value={form.tax_number} />
-        <TextInput label="Telefon" bind:value={form.phone} />
-      </div>
-      <TextInput label="Şirket e-postası" type="email" bind:value={form.email} />
-      <TextInput label="Adres" rows={3} bind:value={form.address} />
-
-      <label class="switch-row">
-        <input type="checkbox" bind:checked={form.is_active} />
-        <span class="mono-label">Şirket aktif</span>
-      </label>
-
-      <div class="workspace-block">
-        <span class="mono-label">Çalışma alanı profili</span>
-        {#if isAdmin}
-          <select
-            value={form.workspace_profile}
-            onchange={handleProfileSelect}
-            aria-label="Çalışma alanı profili"
-          >
-            <option value="hr">Yazılım İK — başvuru yönetimi (8 kategori)</option>
-            <option value="student">Üniversite Gelen Kutusu (6 kategori)</option>
-          </select>
-          <p class="workspace-hint mono-meta">
-            Değiştirip Kaydet'e basınca üst rozet, Kanban şeritleri ve filtreler anında yenilenir.
-          </p>
+  <div class="profile-grid">
+    <section class="panel" aria-label="Şirket bilgileri">
+      <header class="panel-head">
+        <h2 class="headline panel-title">Şirket bilgileri</h2>
+        <span class="mono-label panel-tag">KİRACI</span>
+      </header>
+      <form class="form" onsubmit={save}>
+        {#if loading}
+          <p class="mono-meta">Yükleniyor…</p>
         {:else}
-          <p class="workspace-readonly">
-            {form.workspace_profile === 'student'
-              ? 'Üniversite Gelen Kutusu'
-              : 'Yazılım İK'}
-            <span class="mono-meta">(yalnızca şirket yöneticisi değiştirebilir)</span>
-          </p>
+          {#if error}<Banner kind="error" title="Hata">{error}</Banner>{/if}
+          {#if success}<Banner kind="success" title="Kaydedildi">{success}</Banner>{/if}
+
+          <TextInput label="Şirket adı" bind:value={form.name} required disabled={!isAdmin} />
+          <div class="grid-2">
+            <TextInput label="Vergi no" bind:value={form.tax_number} disabled={!isAdmin} />
+            <TextInput label="Telefon" bind:value={form.phone} />
+          </div>
+          <TextInput label="Şirket e-postası" type="email" bind:value={form.email} />
+          <TextInput label="Adres" rows={3} bind:value={form.address} />
+
+          <label class="switch-row">
+            <input type="checkbox" bind:checked={form.is_active} disabled={!isAdmin} />
+            <span class="mono-label">Şirket aktif</span>
+          </label>
+
+          <div class="workspace-block">
+            <span class="mono-label">Çalışma alanı profili</span>
+            {#if isAdmin}
+              <select
+                value={form.workspace_profile}
+                onchange={handleProfileSelect}
+                aria-label="Çalışma alanı profili"
+              >
+                <option value="hr">Yazılım İK (8 kategori)</option>
+                <option value="student">Üniversite Gelen Kutusu (6 kategori)</option>
+              </select>
+              <p class="workspace-hint mono-meta">
+                Değiştirip Kaydet'e basınca üst rozet, Kanban şeritleri ve filtreler anında yenilenir.
+              </p>
+            {:else}
+              <p class="workspace-readonly">
+                {form.workspace_profile === 'student'
+                  ? 'Üniversite Gelen Kutusu'
+                  : 'Yazılım İK'}
+                <span class="mono-meta">(yalnızca şirket yöneticisi değiştirebilir)</span>
+              </p>
+            {/if}
+          </div>
+
+          {#if !isAdmin}
+            <p class="admin-hint mono-meta">
+              Şirket adı, vergi no ve aktiflik yalnızca şirket yöneticisi tarafından değiştirilebilir.
+            </p>
+          {/if}
+          <div class="form-actions">
+            <Button type="submit" variant="primary" loading={saving}>Kaydet</Button>
+          </div>
         {/if}
+      </form>
+    </section>
+
+    <section class="panel" aria-label="Hesabım">
+      <header class="panel-head">
+        <h2 class="headline panel-title">Hesabım</h2>
+        <span class="mono-label panel-tag">KULLANICI</span>
+      </header>
+      <div class="panel-body">
+        {#if accountError}<Banner kind="error" title="Hata">{accountError}</Banner>{/if}
+        {#if accountSuccess}<Banner kind="success" title="Güncellendi">{accountSuccess}</Banner>{/if}
+        <form class="account-form" onsubmit={saveAccount}>
+          <TextInput label="E-posta" bind:value={accountEmail} disabled />
+          <div class="grid-2">
+            <TextInput label="Ad" autocomplete="given-name" bind:value={accountForm.first_name} />
+            <TextInput label="Soyad" autocomplete="family-name" bind:value={accountForm.last_name} />
+          </div>
+          <div class="form-actions">
+            <Button type="submit" variant="ink" loading={accountBusy}>Bilgileri kaydet</Button>
+          </div>
+        </form>
+
+        <h3 class="mono-label password-heading">Parola değiştir</h3>
+        {#if passwordError}<Banner kind="error" title="Hata">{passwordError}</Banner>{/if}
+        {#if passwordSuccess}<Banner kind="success" title="Tamam">{passwordSuccess}</Banner>{/if}
+        <form class="account-form" onsubmit={changePassword}>
+          <TextInput
+            label="Mevcut parola"
+            type="password"
+            autocomplete="current-password"
+            bind:value={passwordForm.current_password}
+            required
+          />
+          <TextInput
+            label="Yeni parola"
+            type="password"
+            autocomplete="new-password"
+            bind:value={passwordForm.new_password}
+            required
+          />
+          <TextInput
+            label="Yeni parola (tekrar)"
+            type="password"
+            autocomplete="new-password"
+            bind:value={passwordForm.confirm}
+            required
+          />
+          <div class="form-actions">
+            <Button type="submit" variant="ink" loading={passwordBusy}>Parolayı değiştir</Button>
+          </div>
+        </form>
       </div>
-
-      <Button type="submit" variant="primary" loading={saving}>Kaydet</Button>
-    {/if}
-  </form>
-
-  <section class="account-section">
-    <h2 class="headline account-title">Hesabım</h2>
-    {#if accountError}<Banner kind="error" title="Hata">{accountError}</Banner>{/if}
-    {#if accountSuccess}<Banner kind="success" title="Güncellendi">{accountSuccess}</Banner>{/if}
-    <form class="account-form" onsubmit={saveAccount}>
-      <TextInput label="E-posta" bind:value={accountEmail} disabled />
-      <div class="grid-2">
-        <TextInput label="Ad" autocomplete="given-name" bind:value={accountForm.first_name} />
-        <TextInput label="Soyad" autocomplete="family-name" bind:value={accountForm.last_name} />
-      </div>
-      <Button type="submit" variant="ink" loading={accountBusy}>Bilgileri kaydet</Button>
-    </form>
-
-    <h3 class="mono-label password-heading">Parola değiştir</h3>
-    {#if passwordError}<Banner kind="error" title="Hata">{passwordError}</Banner>{/if}
-    {#if passwordSuccess}<Banner kind="success" title="Tamam">{passwordSuccess}</Banner>{/if}
-    <form class="account-form" onsubmit={changePassword}>
-      <TextInput
-        label="Mevcut parola"
-        type="password"
-        autocomplete="current-password"
-        bind:value={passwordForm.current_password}
-        required
-      />
-      <TextInput
-        label="Yeni parola"
-        type="password"
-        autocomplete="new-password"
-        bind:value={passwordForm.new_password}
-        required
-      />
-      <TextInput
-        label="Yeni parola (tekrar)"
-        type="password"
-        autocomplete="new-password"
-        bind:value={passwordForm.confirm}
-        required
-      />
-      <Button type="submit" variant="primary" loading={passwordBusy}>Parolayı değiştir</Button>
-    </form>
-  </section>
+    </section>
+  </div>
 </div>
 
 <style>
-  .vitrin {
-    border: var(--border);
-    background: var(--card);
+  .profile-shell {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding-bottom: var(--space-6);
   }
 
-  .vitrin-head {
+  .profile-hero {
+    border: var(--border);
     background: var(--card);
-    color: var(--ink);
-    text-align: center;
-    padding: var(--space-6) var(--space-4) var(--space-5);
     border-bottom: 6px solid var(--brass);
+    text-align: center;
+    padding: var(--space-4) var(--space-4) var(--space-5);
+    margin-bottom: var(--space-4);
     position: relative;
   }
 
+  .hero-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    color: var(--muted);
+    margin-bottom: var(--space-4);
+    text-align: left;
+  }
+
+  .emblem {
+    background: var(--navy);
+    border: var(--border);
+    box-shadow: 5px 5px 0 var(--hard-shadow);
+    width: fit-content;
+    margin: 0 auto var(--space-3);
+    padding: 10px 22px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .emblem-sun {
+    animation: spin-slow 70s linear infinite;
+    line-height: 0;
+  }
+
+  .emblem-wedge {
+    width: 84px;
+    height: auto;
+    display: block;
+  }
+
   .company-name {
-    font-size: 30px;
-    margin-top: var(--space-3);
+    font-size: clamp(28px, 4vw, 38px);
+    margin-top: var(--space-1);
     color: var(--ink);
     word-break: break-word;
   }
@@ -268,8 +349,47 @@
     color: var(--muted);
   }
 
+  .profile-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: var(--space-4);
+    align-items: stretch;
+  }
+
+  .panel {
+    border: var(--border);
+    background: var(--card);
+    min-width: 0;
+  }
+
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    border-bottom: var(--border);
+    background: var(--paper);
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .panel-title {
+    font-size: 20px;
+    margin: 0;
+  }
+
+  .panel-tag {
+    color: var(--muted);
+  }
+
+  .panel-body {
+    padding: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
   .form {
-    padding: var(--space-5) var(--space-4) var(--space-6);
+    padding: var(--space-4);
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -277,8 +397,21 @@
 
   .grid-2 {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3);
+  }
+
+  .form-actions {
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    margin-top: var(--space-2);
+  }
+
+  @media (max-width: 880px) {
+    .profile-grid {
+      grid-template-columns: 1fr;
+    }
   }
 
   @media (max-width: 560px) {
@@ -295,12 +428,6 @@
     cursor: pointer;
   }
 
-  .switch-row input {
-    width: 22px;
-    height: 22px;
-    accent-color: var(--signal);
-  }
-
   .workspace-block {
     display: flex;
     flex-direction: column;
@@ -308,7 +435,7 @@
     border: var(--border);
     background: var(--paper);
     padding: var(--space-3);
-    margin-bottom: var(--space-3);
+    margin-bottom: var(--space-2);
   }
 
   .workspace-block select {
@@ -322,31 +449,27 @@
   }
 
   .workspace-hint,
-  .workspace-readonly {
+  .workspace-readonly,
+  .admin-hint {
     margin: 0;
     color: var(--muted);
-  }
-
-  .account-section {
-    border-top: var(--border);
-    padding: var(--space-5) var(--space-4) var(--space-6);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  .account-title {
-    font-size: 22px;
   }
 
   .account-form {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    margin-bottom: var(--space-4);
+    margin-bottom: var(--space-2);
+  }
+
+  .account-form:last-child {
+    margin-bottom: 0;
   }
 
   .password-heading {
     margin-top: var(--space-3);
+    padding-top: var(--space-4);
+    border-top: var(--border);
+    color: var(--muted);
   }
 </style>

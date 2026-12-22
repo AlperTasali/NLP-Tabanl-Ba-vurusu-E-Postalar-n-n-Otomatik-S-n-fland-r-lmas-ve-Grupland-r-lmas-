@@ -271,6 +271,11 @@ h3 {
   outline-offset: 2px;
 }
 
+::selection {
+  background: var(--signal);
+  color: #fff;
+}
+
 button {
   font-family: inherit;
   cursor: pointer;
@@ -282,6 +287,94 @@ textarea {
   font-family: inherit;
 }
 
+/* Keskin kare form kontrolleri (tarayıcı varsayılanı yuvarlak köşe üretmesin) */
+input[type='checkbox'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: 0 0 auto;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--paper);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+}
+
+input[type='checkbox']::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  background: var(--paper);
+  transform: scale(0);
+  transition: transform 0.1s var(--ease-out-expo);
+}
+
+input[type='checkbox']:checked {
+  background: var(--ink);
+}
+
+input[type='checkbox']:checked::before {
+  transform: scale(1);
+}
+
+input[type='checkbox']:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 24px;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type='range']::-webkit-slider-runnable-track {
+  height: 8px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+}
+
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--signal);
+}
+
+input[type='range']::-moz-range-track {
+  height: 8px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+}
+
+input[type='range']::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--signal);
+}
+
+input[type='range']:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
 a {
   color: var(--signal-text);
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
 }

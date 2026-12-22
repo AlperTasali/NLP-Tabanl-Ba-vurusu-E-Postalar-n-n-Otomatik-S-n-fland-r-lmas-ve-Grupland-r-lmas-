@@ -47,7 +47,9 @@
   .btn {
     transition:
       transform 0.12s var(--ease-out-expo),
-      box-shadow 0.12s var(--ease-out-expo);
+      box-shadow 0.12s var(--ease-out-expo),
+      background-color 0.12s ease,
+      color 0.12s ease;
   }
 
   .btn:hover:not(:disabled) {
@@ -85,6 +87,20 @@
     border-color: transparent;
     color: var(--signal-text);
     padding: 0 var(--space-3);
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    box-shadow: none;
+    transform: none;
+    background: var(--card);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+
+  .btn-ghost:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: none;
   }
 
   .spinner {

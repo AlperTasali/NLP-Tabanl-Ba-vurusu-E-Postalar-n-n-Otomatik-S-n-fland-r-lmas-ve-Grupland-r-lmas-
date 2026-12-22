@@ -111,6 +111,10 @@
   }
 </script>
 
+<svelte:head>
+  <title>IMAP ayarları — TASNİF</title>
+</svelte:head>
+
 <h1 class="display page-title">IMAP ayarları</h1>
 <p class="page-sub">
   Başvuruların alınacağı e-posta hesabı. Şifre şifreli saklanır, ekranda asla gösterilmez.
@@ -198,7 +202,7 @@
 
 <style>
   .page-title {
-    font-size: 32px;
+    font-size: 34px;
     margin-bottom: var(--space-2);
   }
 
@@ -215,22 +219,23 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    max-width: 640px;
+    max-width: 680px;
     margin-inline: auto;
   }
 
   .page-title {
     margin-inline: auto;
-    max-width: 640px;
+    max-width: 680px;
   }
 
   .page-sub {
     margin-inline: auto;
+    max-width: 680px;
   }
 
   .providers {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     border: var(--border);
     background: var(--paper);
     margin-bottom: var(--space-4);
@@ -245,12 +250,17 @@
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    padding: 0 var(--space-4);
+    padding: 0 var(--space-2);
     min-height: 48px;
+    transition: background-color 0.12s ease, color 0.12s ease;
   }
 
   .provider-btn + .provider-btn {
     border-left: 2px solid var(--ink);
+  }
+
+  .provider-btn:hover:not(.active) {
+    background: var(--card);
   }
 
   .provider-btn.active {
@@ -258,9 +268,24 @@
     color: var(--paper);
   }
 
+  @media (max-width: 520px) {
+    .providers {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .provider-btn:nth-child(3) {
+      border-left: 0;
+      border-top: 2px solid var(--ink);
+    }
+
+    .provider-btn:nth-child(4) {
+      border-top: 2px solid var(--ink);
+    }
+  }
+
   .grid-2 {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3);
   }
 
@@ -281,7 +306,6 @@
   .switch-row input {
     width: 22px;
     height: 22px;
-    accent-color: var(--signal);
   }
 
   .last-sync {

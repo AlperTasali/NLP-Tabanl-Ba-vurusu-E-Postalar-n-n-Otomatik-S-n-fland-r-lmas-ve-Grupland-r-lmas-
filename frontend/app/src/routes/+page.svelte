@@ -1,18 +1,14 @@
 <script>
   import { goto } from '$app/navigation';
-  import { onMount } from 'svelte';
 
+  import BrandMark from '#lib/components/BrandMark.svelte';
   import Button from '#lib/components/Button.svelte';
   import CategoryChip from '#lib/components/CategoryChip.svelte';
-  import Sunburst from '#lib/components/Sunburst.svelte';
+  import PosterEye from '#lib/components/PosterEye.svelte';
   import { login, session } from '#lib/store.js';
 
   let demoBusy = $state(false);
   let demoError = $state('');
-
-  onMount(() => {
-    // Giris yapmis kullanici da landing'i gorebilir; otomatik yonlendirme yok.
-  });
 
   async function enterDemo(kind = 'hr') {
     demoBusy = true;
@@ -36,23 +32,23 @@
   const FLOW = [
     {
       no: '01',
-      title: 'Mail gelir',
-      text: 'Adayların CV e-postaları IMAP ile kutunuzdan çekilir — her şirket kendi posta kutusunu bağlar.',
+      title: 'Gelen kutusu bağlanır',
+      text: 'İK başvuruları, üniversite postası ya da kendi Atölye akışınız: her şirket kendi IMAP kutusunu bağlar.',
     },
     {
       no: '02',
-      title: 'CV okunur',
-      text: 'Ek PDF\'in metni çıkarılır, konu+gövdeyle birleştirilir ve temizlenir.',
+      title: 'İçerik okunur',
+      text: 'Konu, gövde ve PDF ekleri çıkarılıp birleştirilir; Türkçe ve İngilizce dil otomatik algılanır.',
     },
     {
       no: '03',
       title: 'Model sınıflandırır',
-      text: 'Gerçek iş ilanı verisiyle eğitilmiş model kategoriyi ve güven skorunu üretir; gerekçe terimleri görünür.',
+      text: 'Profilin modeli kategoriyi ve güven skorunu üretir; gerekçe terimleri ve karar izi görünür kalır.',
     },
     {
       no: '04',
       title: 'Kanbanda yönet',
-      text: 'Kartları sürükleyerek düzeltin, durum verin, not ekleyin — her adım geçmişe yazılır.',
+      text: 'Kartları sürükleyin, durum verin, not ekleyin; Atölye profilinde her düzeltme modeli yeniden eğitir.',
     },
   ];
 
@@ -63,6 +59,7 @@
       cards: [
         { subject: 'Frontend Developer başvurusu', who: 'Zeynep Kaya', conf: '%95' },
         { subject: 'React geliştirici ilanı', who: 'React ekibi', conf: '%88' },
+        { subject: 'Arayüz geliştirici stajı', who: 'Deniz Arslan', conf: '%86' },
       ],
     },
     {
@@ -71,6 +68,7 @@
       cards: [
         { subject: 'Backend Developer başvurusu', who: 'Mert Demir', conf: '%95' },
         { subject: 'Django API geliştiricisi', who: 'Mert Demir', conf: '%91' },
+        { subject: 'Python backend stajı', who: 'Selin Koç', conf: '%87' },
       ],
     },
     {
@@ -78,6 +76,8 @@
       label: 'Data',
       cards: [
         { subject: 'Veri bilimci başvurusu', who: 'Elif Şahin', conf: '%93' },
+        { subject: 'Makine öğrenmesi stajı', who: 'Can Aydın', conf: '%89' },
+        { subject: 'Veri görselleştirme analizi', who: 'Selin Koç', conf: '%92' },
       ],
     },
   ];
@@ -88,18 +88,20 @@
 </svelte:head>
 
 <div class="landing">
-  <header class="landing-bar">
-    <span class="brand">
-      <span class="brand-mark" aria-hidden="true"></span>
-      <span class="brand-word">TASNİF</span>
-    </span>
-    <nav class="landing-nav">
-      <a class="nav-link" href="/discover">Alanını Bul</a>
-      <a class="nav-link" href="/downloads/tasnif.apk" download>Android APK</a>
-      <a class="nav-link" href="/login">Giriş yap</a>
-      <a class="nav-link" href="/register">Kayıt ol</a>
-    </nav>
-  </header>
+  {#if !$session.user}
+    <header class="landing-bar">
+      <a class="brand" href="/" aria-label="TASNİF ana sayfa">
+        <BrandMark size={28} />
+        <span class="brand-word">TASNİF</span>
+      </a>
+      <nav class="landing-nav" aria-label="Genel menü">
+        <a class="nav-link" href="/discover">Alanını Bul</a>
+        <a class="nav-link" href="/downloads/tasnif.apk" download>Android APK</a>
+        <a class="nav-link" href="/login">Giriş yap</a>
+        <a class="nav-link nav-cta" href="/register">Kayıt ol</a>
+      </nav>
+    </header>
+  {/if}
 
   <section class="hero">
     <div class="hero-copy reveal">
@@ -109,9 +111,8 @@
         karta<span class="hero-dot">.</span>
       </h1>
       <p class="hero-sub">
-        İK başvuruları, üniversite gelen kutunuz ya da herhangi bir e-posta
-        akışı: IMAP'ten çekilir, CV/PDF ekleri okunur, eğitilmiş modeller
-        konuya göre gruplar. Siz yalnızca kartları yönetirsiniz.
+        İK başvuruları, üniversite gelen kutunuz ya da kendi kategorileriniz: IMAP'ten çekilir,
+        CV/PDF ekleri okunur, eğitilmiş modeller konuya göre gruplar. Siz yalnızca kartları yönetirsiniz.
       </p>
       {#if demoError}
         <p class="demo-error mono-meta" role="alert">{demoError}</p>
@@ -121,35 +122,27 @@
           <Button variant="primary" onclick={() => goto('/applications')}>
             Başvurulara git
           </Button>
+          <Button variant="outline" onclick={() => goto('/discover')}>Alanını Bul</Button>
         {:else}
-          <Button variant="primary" loading={demoBusy} onclick={() => enterDemo('hr')}>
-            İK Panosunu Aç
+          <Button variant="primary" loading={demoBusy} onclick={() => enterDemo('hr')} aria-label="İK panosunu aç">
+            İK Panosu
           </Button>
-          <Button variant="outline" loading={demoBusy} onclick={() => enterDemo('student')}>
-            Öğrenci Panosunu Aç
+          <Button variant="outline" loading={demoBusy} onclick={() => enterDemo('student')} aria-label="Öğrenci panosunu aç">
+            Öğrenci Panosu
           </Button>
-          <Button variant="outline" loading={demoBusy} onclick={() => enterDemo('custom')}>
-            Atölye Panosunu Aç
+          <Button variant="outline" loading={demoBusy} onclick={() => enterDemo('custom')} aria-label="Atölye panosunu aç">
+            Atölye Panosu
           </Button>
-          <Button variant="ghost" onclick={() => goto('/discover')}>Alanını Bul →</Button>
         {/if}
       </div>
-      <p class="mono-meta hero-note">İki demo hazır: İK (15 gerçek CV başvurusu) ve Öğrenci Gelen Kutusu (17 üniversite maili). Girişsiz denemek için: Alanını Bul.</p>
+      <p class="mono-meta hero-note">
+        Üç demo dolu: İK · 15 CV, Öğrenci · 17 mail, Atölye · 10 mail. Girişsiz denemek için:
+        <a href="/discover">Alanını Bul →</a>
+      </p>
     </div>
 
-    <div class="hero-visual reveal" style="--d:120ms" aria-hidden="true">
-      <div class="hero-panel">
-        <div class="sunburst-wrap">
-          <Sunburst size={190} />
-        </div>
-        <svg class="wedge" viewBox="0 0 120 60" aria-hidden="true">
-          <path d="M4 56 L116 4 L116 56 Z" fill="var(--signal)" />
-        </svg>
-        <div class="hero-mini-stats mono-meta">
-          <span>IMAP · PDF PARSER</span>
-          <span>SINIFLANDIRMA · KANBAN</span>
-        </div>
-      </div>
+    <div class="hero-visual reveal" style="--d:120ms">
+      <PosterEye />
     </div>
   </section>
 
@@ -198,16 +191,16 @@
 
   <section class="stats-band reveal" style="--d:80ms" aria-label="Öne çıkan sayılar">
     <div class="big-stat">
-      <span class="display big-num">0.917</span>
-      <span class="mono-label">Makro-F1 (gerçek test seti)</span>
+      <span class="display big-num">0,917</span>
+      <span class="mono-label">Makro-F1 · gerçek test seti</span>
     </div>
     <div class="big-stat">
       <span class="display big-num">9.600</span>
-      <span class="mono-label">eğitim örneği</span>
+      <span class="mono-label">eğitim örneği · 8 kategori</span>
     </div>
     <div class="big-stat">
-      <span class="display big-num">8</span>
-      <span class="mono-label">yazılım kategorisi</span>
+      <span class="display big-num">3</span>
+      <span class="mono-label">çalışma alanı · İK / Öğrenci / Atölye</span>
     </div>
     <div class="big-stat">
       <span class="display big-num">%77</span>
@@ -216,20 +209,20 @@
   </section>
 
   <p class="proof-line mono-meta reveal" style="--d:120ms">
-    Model, <a href="https://huggingface.co/datasets/lang-uk/recruitment-dataset-job-descriptions-english" target="_blank" rel="noreferrer">lang-uk iş ilanları</a>
-    veri setiyle eğitildi; alternatif transformer kıyası
-    <code>ml/EVALUATION.json</code> içinde belgelenmiştir.
+    Üretim modeli, <a href="https://huggingface.co/datasets/lang-uk/recruitment-dataset-job-descriptions-english" target="_blank" rel="noreferrer">lang-uk iş ilanları</a>
+    veri setinden 9.600 örnekle eğitilmiş TF-IDF + lojistik regresyondur; DistilBERT kıyası
+    açık değerlendirme raporunda belgelenmiştir.
   </p>
 
   <footer class="landing-foot mono-meta">
-    <span>TASNİF</span>
-    <span>Django + PostgreSQL · SvelteKit + Capacitor · IMAP/GreenMail demo</span>
+    <span>© TASNİF</span>
+    <span>tasnif.yilmazcs.xyz · Web + Android APK · Django + PostgreSQL + SvelteKit</span>
   </footer>
 </div>
 
 <style>
   .landing {
-    max-width: none;
+    max-width: 1280px;
     margin: 0 auto;
     padding: 0 0 var(--space-7);
   }
@@ -238,7 +231,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: var(--space-4) 0;
+    gap: var(--space-4);
+    padding: var(--space-4) 64px var(--space-4) 0;
     border-bottom: var(--border);
   }
 
@@ -246,14 +240,12 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
+    color: var(--ink);
+    text-decoration: none;
   }
 
-  .brand-mark {
-    width: 22px;
-    height: 22px;
-    background: var(--signal);
-    border: 2px solid var(--ink);
-    display: inline-block;
+  .brand :global(svg) {
+    flex: 0 0 auto;
   }
 
   .brand-word {
@@ -267,6 +259,8 @@
     display: flex;
     gap: var(--space-4);
     align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 
   .nav-link {
@@ -287,10 +281,28 @@
     text-underline-offset: 4px;
   }
 
+  .nav-cta {
+    border: var(--border);
+    background: var(--ink);
+    color: var(--paper);
+    padding: 8px 12px;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    transition: background-color 0.12s ease, color 0.12s ease;
+  }
+
+  .nav-cta:hover {
+    background: var(--signal);
+    border-color: var(--ink);
+    color: #fff;
+    text-decoration: none;
+  }
+
   .hero {
     display: grid;
-    grid-template-columns: 1.3fr 0.7fr;
-    gap: var(--space-6);
+    grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+    gap: clamp(28px, 5vw, 64px);
     align-items: center;
     padding: var(--space-7) 0 var(--space-6);
   }
@@ -312,7 +324,7 @@
   }
 
   .hero-title {
-    font-size: clamp(44px, 8vw, 84px);
+    font-size: clamp(46px, 7.4vw, 88px);
     line-height: 0.98;
     margin: 0 0 var(--space-4);
   }
@@ -340,42 +352,27 @@
     display: flex;
     gap: var(--space-3);
     flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .hero-ctas :global(.btn-ghost) {
+    padding-left: 0;
   }
 
   .hero-note {
     color: var(--muted);
-    margin-top: var(--space-3);
+    margin: var(--space-3) 0 0;
+    line-height: 1.6;
   }
 
-  .hero-panel {
-    background: var(--navy);
-    border: var(--border);
-    box-shadow: 10px 10px 0 var(--hard-shadow);
-    padding: var(--space-6) var(--space-4);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-4);
-    position: relative;
-    overflow: hidden;
+  .hero-note a {
+    font-weight: 600;
   }
 
-  .sunburst-wrap {
-    animation: spin-slow 70s linear infinite;
-  }
-
-  .wedge {
-    width: 150px;
-    height: auto;
-  }
-
-  .hero-mini-stats {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    color: var(--brass);
-    text-align: center;
-    letter-spacing: 0.08em;
+  .hero-visual {
+    width: 100%;
+    max-width: 620px;
+    justify-self: end;
   }
 
   .marquee {
@@ -384,7 +381,7 @@
     border: var(--border);
     overflow: hidden;
     padding: var(--space-3) 0;
-    margin-bottom: var(--space-6);
+    margin-bottom: var(--space-7);
   }
 
   .marquee-track {
@@ -411,12 +408,12 @@
   }
 
   .flow {
-    margin-bottom: var(--space-6);
+    margin-bottom: var(--space-7);
   }
 
   .flow-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--space-3);
   }
 
@@ -454,7 +451,7 @@
   }
 
   .preview {
-    margin-bottom: var(--space-6);
+    margin-bottom: var(--space-7);
   }
 
   .preview-board {
@@ -503,7 +500,7 @@
   }
 
   .preview-card {
-    flex: 0 0 230px;
+    flex: 1 0 230px;
     border: var(--border);
     background: var(--paper);
     padding: var(--space-3);
@@ -523,13 +520,13 @@
 
   .stats-band {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--space-4);
     border: var(--border);
     border-top: 8px solid var(--signal);
     background: var(--card);
     padding: var(--space-5) var(--space-4);
-    margin-bottom: var(--space-5);
+    margin-bottom: var(--space-4);
   }
 
   .big-stat {
@@ -564,10 +561,39 @@
     color: var(--muted);
   }
 
-  @media (max-width: 860px) {
+  @media (max-width: 1100px) {
+    .flow-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .stats-band {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 960px) {
     .hero {
       grid-template-columns: 1fr;
-      padding-top: var(--space-5);
+      padding-top: var(--space-6);
+    }
+
+    .hero-visual {
+      justify-self: start;
+      max-width: 640px;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .landing-bar {
+      flex-direction: column;
+      align-items: flex-start;
+      padding-right: 0;
+      gap: var(--space-2);
+    }
+
+    .landing-nav {
+      justify-content: flex-start;
+      gap: var(--space-3);
     }
 
     .preview-lane {
@@ -577,6 +603,21 @@
     .preview-lane-name {
       border-right: 0;
       border-bottom: var(--border);
+    }
+  }
+
+  @media (max-width: 560px) {
+    .flow-grid,
+    .stats-band {
+      grid-template-columns: 1fr;
+    }
+
+    .big-num {
+      font-size: 36px;
+    }
+
+    .section-title {
+      font-size: 26px;
     }
   }
 </style>

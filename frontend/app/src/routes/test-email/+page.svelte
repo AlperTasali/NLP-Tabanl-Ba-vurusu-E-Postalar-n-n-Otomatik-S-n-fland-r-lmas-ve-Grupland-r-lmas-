@@ -102,6 +102,10 @@
   }
 </script>
 
+<svelte:head>
+  <title>Test e-postası — TASNİF</title>
+</svelte:head>
+
 <h1 class="display page-title">Test e-postası</h1>
 <p class="page-sub">
   {isStudent
@@ -259,7 +263,7 @@
 
   .grid-2 {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3);
   }
 
@@ -285,7 +289,7 @@
 
   .sample-chip {
     border: 2px solid var(--ink);
-    background: var(--card);
+    background: var(--paper);
     color: var(--ink);
     border-radius: 0;
     min-height: 44px;
@@ -295,6 +299,23 @@
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
+    transition:
+      transform 0.12s var(--ease-out-expo),
+      box-shadow 0.12s var(--ease-out-expo),
+      background-color 0.12s ease,
+      color 0.12s ease;
+  }
+
+  .sample-chip:hover {
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: 3px 3px 0 var(--hard-shadow);
+    transform: translate(-1px, -1px);
+  }
+
+  .sample-chip:active {
+    transform: translate(2px, 2px);
+    box-shadow: none;
   }
 
   .dropzone {
@@ -311,6 +332,10 @@
     margin-bottom: var(--space-4);
     min-height: 84px;
     justify-content: center;
+  }
+
+  .dropzone:hover {
+    background: var(--card);
   }
 
   .dropzone.drag-over {
@@ -338,6 +363,12 @@
     font-size: 20px;
     line-height: 1;
     border-radius: 0;
+    transition: background-color 0.12s ease, color 0.12s ease;
+  }
+
+  .dropzone-remove:hover {
+    background: var(--ink);
+    color: var(--paper);
   }
 
   .result {

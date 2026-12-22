@@ -195,6 +195,12 @@
   .cat-devops { border-left-color: var(--cat-devops-solid); }
   .cat-qa { border-left-color: var(--cat-qa-solid); }
   .cat-uiux { border-left-color: var(--cat-uiux-solid); }
+  .cat-exam { border-left-color: var(--cat-exam-solid); }
+  .cat-assignment { border-left-color: var(--cat-assignment-solid); }
+  .cat-career { border-left-color: var(--cat-career-solid); }
+  .cat-club { border-left-color: var(--cat-club-solid); }
+  .cat-admin { border-left-color: var(--cat-admin-solid); }
+  .cat-noise { border-left-color: var(--cat-noise-solid); }
 
   .row-main {
     display: flex;

@@ -8,6 +8,7 @@
     autocomplete = 'off',
     rows = undefined,
     required = false,
+    disabled = false,
   } = $props();
 
   const uid = Math.random().toString(36).slice(2, 9);
@@ -30,6 +31,7 @@
         {placeholder}
         {rows}
         {required}
+        {disabled}
         autocomplete={autocomplete}
       ></textarea>
     {:else}
@@ -39,10 +41,11 @@
         type={effectiveType}
         {placeholder}
         {required}
+        {disabled}
         autocomplete={autocomplete}
       />
     {/if}
-    {#if type === 'password'}
+    {#if type === 'password' && !disabled}
       <button
         type="button"
         class="toggle"
@@ -64,12 +67,13 @@
     flex-direction: column;
     gap: var(--space-1);
     margin-bottom: var(--space-4);
+    min-width: 0;
   }
 
   .input-row {
     display: flex;
     align-items: stretch;
-    background: var(--card);
+    background: var(--paper);
     border: var(--border);
     border-radius: 0;
   }
@@ -95,6 +99,18 @@
     min-height: 48px;
   }
 
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--muted);
+    opacity: 0.85;
+  }
+
+  input:disabled,
+  textarea:disabled {
+    color: var(--muted);
+    cursor: not-allowed;
+  }
+
   textarea {
     resize: vertical;
     line-height: 1.5;
@@ -108,7 +124,8 @@
   .toggle {
     border: 0;
     border-left: 2px solid var(--ink);
-    background: transparent;
+    border-radius: 0;
+    background: var(--card);
     color: var(--signal-text);
     font-family: var(--font-mono);
     font-size: 12px;
@@ -117,7 +134,13 @@
     text-transform: uppercase;
     padding: 0 var(--space-3);
     min-height: 48px;
-    min-width: 64px;
+    min-width: 72px;
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+
+  .toggle:hover {
+    background: var(--ink);
+    color: var(--paper);
   }
 
   .error-text {

@@ -2,6 +2,7 @@
   import { goto } from '$app/navigation';
 
   import Banner from '#lib/components/Banner.svelte';
+  import BrandMark from '#lib/components/BrandMark.svelte';
   import Button from '#lib/components/Button.svelte';
   import TextInput from '#lib/components/TextInput.svelte';
   import { register } from '#lib/store.js';
@@ -54,7 +55,18 @@
   }
 </script>
 
+<svelte:head>
+  <title>Kayıt ol — TASNİF</title>
+</svelte:head>
+
 <div class="reg-wrap">
+  <div class="reg-brand">
+    <a class="reg-brand-link" href="/" aria-label="TASNİF ana sayfa">
+      <BrandMark size={40} />
+      <span class="brand-word">TASNİF</span>
+    </a>
+    <span class="mono-label reg-tag">Yeni çalışma alanı</span>
+  </div>
   <h1 class="headline page-title">Hesap oluştur</h1>
   <p class="page-sub">Şirketin için ayrı bir çalışma alanı açılır. Başvurular yalnızca senin şirketine görünür.</p>
 
@@ -111,6 +123,35 @@
 </div>
 
 <style>
+  .reg-brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-bottom: var(--space-4);
+    margin-bottom: var(--space-4);
+    border-bottom: var(--border);
+  }
+
+  .reg-brand-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .brand-word {
+    font-weight: 900;
+    font-stretch: 125%;
+    letter-spacing: 0.08em;
+    font-size: 18px;
+  }
+
+  .reg-tag {
+    color: var(--muted);
+  }
+
   .page-title {
     font-size: 28px;
     font-stretch: 115%;

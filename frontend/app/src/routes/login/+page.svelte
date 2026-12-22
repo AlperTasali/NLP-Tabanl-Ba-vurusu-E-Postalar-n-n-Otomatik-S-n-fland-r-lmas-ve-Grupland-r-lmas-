@@ -2,6 +2,7 @@
   import { goto } from '$app/navigation';
 
   import Banner from '#lib/components/Banner.svelte';
+  import BrandMark from '#lib/components/BrandMark.svelte';
   import Button from '#lib/components/Button.svelte';
   import TextInput from '#lib/components/TextInput.svelte';
   import { login } from '#lib/store.js';
@@ -47,21 +48,17 @@
   }
 </script>
 
+<svelte:head>
+  <title>Giriş yap — TASNİF</title>
+</svelte:head>
+
 <div class="login-wrap">
   <section class="hero">
-    <svg class="hero-emblem" viewBox="0 0 120 80" aria-hidden="true">
-      <g fill="none" stroke="currentColor" stroke-width="2">
-        <circle cx="60" cy="40" r="34" />
-        <circle cx="60" cy="40" r="26" />
-        <circle cx="60" cy="40" r="18" />
-        <circle cx="60" cy="40" r="10" />
-      </g>
-      <polygon points="60,40 118,6 118,74" fill="var(--signal)" />
-      <rect x="8" y="8" width="16" height="16" fill="var(--ink)" />
-      <rect x="8" y="56" width="16" height="16" fill="var(--brass)" />
-    </svg>
-    <h1 class="display hero-title">TASNİF</h1>
-    <p class="hero-sub mono-label">Çok profilli e-posta gruplama · İK · Öğrenci · Atölye</p>
+    <a class="hero-link" href="/" aria-label="TASNİF ana sayfa">
+      <BrandMark size={84} />
+      <h1 class="display hero-title">TASNİF</h1>
+      <p class="hero-sub mono-label">Çok profilli e-posta gruplama · İK · Öğrenci · Atölye</p>
+    </a>
   </section>
 
   <form class="form" onsubmit={handleSubmit}>
@@ -92,10 +89,13 @@
       Giriş yap
     </Button>
 
-    <div class="demo-row" aria-label="Hızlı demo girişleri">
-      <Button variant="outline" onclick={() => quickLogin('hr')}>İK</Button>
-      <Button variant="outline" onclick={() => quickLogin('student')}>Öğrenci</Button>
-      <Button variant="outline" onclick={() => quickLogin('custom')}>Atölye</Button>
+    <div class="demo-block">
+      <span class="mono-label demo-label">Hızlı demo girişi</span>
+      <div class="demo-row" aria-label="Hızlı demo girişleri">
+        <Button variant="outline" onclick={() => quickLogin('hr')}>İK</Button>
+        <Button variant="outline" onclick={() => quickLogin('student')}>Öğrenci</Button>
+        <Button variant="outline" onclick={() => quickLogin('custom')}>Atölye</Button>
+      </div>
     </div>
 
     <p class="footer-line">
@@ -121,12 +121,16 @@
     overflow: hidden;
   }
 
-  .hero-emblem {
-    width: 120px;
-    height: 80px;
-    display: block;
-    margin: 0 auto;
+  .hero-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     color: var(--ink);
+    text-decoration: none;
+  }
+
+  .hero-link :global(svg) {
+    filter: drop-shadow(4px 4px 0 var(--hard-shadow));
   }
 
   .hero-title {
@@ -136,8 +140,9 @@
   }
 
   .hero-sub {
-    margin-top: var(--space-2);
+    margin: var(--space-2) 0 0;
     color: var(--muted);
+    line-height: 1.5;
   }
 
   .form {
@@ -156,14 +161,25 @@
     color: var(--muted);
   }
 
+  .demo-block {
+    margin-top: var(--space-2);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .demo-label {
+    color: var(--muted);
+  }
+
   .demo-row {
     display: flex;
     gap: var(--space-2);
-    margin-top: var(--space-2);
   }
 
   .demo-row :global(.btn) {
     flex: 1;
+    padding: 0 var(--space-2);
   }
 
   .footer-line {

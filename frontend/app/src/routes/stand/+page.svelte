@@ -3,6 +3,7 @@
   import { onDestroy, onMount } from 'svelte';
 
   import Banner from '#lib/components/Banner.svelte';
+  import BrandMark from '#lib/components/BrandMark.svelte';
   import Button from '#lib/components/Button.svelte';
   import CategoryChip from '#lib/components/CategoryChip.svelte';
   import { api } from '#lib/api.js';
@@ -94,11 +95,15 @@
 </script>
 
 <svelte:head>
-  <title>Stant Gönderimi</title>
+  <title>Stant Gönderimi — TASNİF</title>
 </svelte:head>
 
 <div class="stand">
   <header class="stand-head">
+    <a class="stand-brand" href="/" aria-label="TASNİF ana sayfa">
+      <BrandMark size={30} />
+      <span class="stand-brand-word">TASNİF</span>
+    </a>
     <span class="mono-label">Sergi gönderimi</span>
     <h1 class="display stand-title">Mesajını Büyük Ekrana Gönder</h1>
     {#if info}
@@ -112,7 +117,7 @@
     <p class="mono-meta loading">Yükleniyor…</p>
   {:else if state === 'closed'}
     <section class="closed-card">
-      <span class="closed-mark" aria-hidden="true"></span>
+      <BrandMark size={44} />
       <h2 class="headline">Sergi gönderimi şu an kapalı</h2>
       <p class="mono-meta">
         QR kodu güncel olmayabilir. Standın önündeki görevliden yeni QR isteyebilirsin.
@@ -175,9 +180,26 @@
     gap: var(--space-1);
   }
 
+  .stand-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--ink);
+    text-decoration: none;
+    align-self: flex-start;
+    margin-bottom: var(--space-2);
+  }
+
+  .stand-brand-word {
+    font-weight: 900;
+    font-stretch: 125%;
+    letter-spacing: 0.08em;
+    font-size: 18px;
+  }
+
   .stand-title {
-    font-size: 30px;
-    line-height: 1.1;
+    font-size: 32px;
+    line-height: 1.08;
   }
 
   .stand-sub {
@@ -197,12 +219,6 @@
     flex-direction: column;
     gap: var(--space-2);
     align-items: flex-start;
-  }
-
-  .closed-mark {
-    width: 26px;
-    height: 26px;
-    background: var(--ink);
   }
 
   .closed-card p {
@@ -237,6 +253,18 @@
     margin-bottom: var(--space-2);
   }
 
+  .stand-form input:focus,
+  .stand-form textarea:focus {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .stand-form input::placeholder,
+  .stand-form textarea::placeholder {
+    color: var(--muted);
+    opacity: 0.85;
+  }
+
   .stand-form textarea {
     resize: vertical;
     line-height: 1.5;
@@ -261,6 +289,23 @@
     font-weight: 600;
     letter-spacing: 0.03em;
     text-transform: uppercase;
+    transition:
+      transform 0.12s var(--ease-out-expo),
+      box-shadow 0.12s var(--ease-out-expo),
+      background-color 0.12s ease,
+      color 0.12s ease;
+  }
+
+  .preset-chip:hover {
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: 3px 3px 0 var(--hard-shadow);
+    transform: translate(-1px, -1px);
+  }
+
+  .preset-chip:active {
+    transform: translate(2px, 2px);
+    box-shadow: none;
   }
 
   .result-card {

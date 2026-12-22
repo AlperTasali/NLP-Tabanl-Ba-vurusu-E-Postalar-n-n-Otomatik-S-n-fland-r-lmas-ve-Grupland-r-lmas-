@@ -274,7 +274,7 @@
 </script>
 
 <svelte:head>
-  <title>Alanını Bul — Başvuru</title>
+  <title>Alanını Bul — TASNİF</title>
 </svelte:head>
 
 <div class="discover">
@@ -445,9 +445,11 @@
   }
 
   .kicker-sq {
-    width: 10px;
-    height: 10px;
+    width: 12px;
+    height: 12px;
     background: var(--signal);
+    border: 2px solid var(--ink);
+    display: inline-block;
   }
 
   .page-title {
@@ -483,6 +485,18 @@
     resize: vertical;
   }
 
+  textarea:focus,
+  #discover-name:focus {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  textarea::placeholder,
+  #discover-name::placeholder {
+    color: var(--muted);
+    opacity: 0.85;
+  }
+
   .preset-title {
     margin-top: var(--space-2);
   }
@@ -506,10 +520,23 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
     max-width: 100%;
+    transition:
+      transform 0.12s var(--ease-out-expo),
+      box-shadow 0.12s var(--ease-out-expo),
+      background-color 0.12s ease,
+      color 0.12s ease;
+  }
+
+  .preset-chip:hover {
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: 3px 3px 0 var(--hard-shadow);
+    transform: translate(-1px, -1px);
   }
 
   .preset-chip:active {
     transform: translate(2px, 2px);
+    box-shadow: none;
   }
 
   .file-row {
@@ -524,11 +551,27 @@
     display: inline-flex;
     flex-direction: column;
     gap: 4px;
-    border: 2px dashed var(--muted);
+    border: 2px dashed var(--ink);
+    background: var(--paper);
     padding: var(--space-2) var(--space-3);
     cursor: pointer;
     min-height: 48px;
     justify-content: center;
+    transition:
+      transform 0.12s var(--ease-out-expo),
+      box-shadow 0.12s var(--ease-out-expo),
+      border-color 0.12s ease;
+  }
+
+  .file-btn:hover {
+    border-style: solid;
+    box-shadow: 3px 3px 0 var(--hard-shadow);
+    transform: translate(-1px, -1px);
+  }
+
+  .file-btn:focus-within {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
   }
 
   .file-btn input {
@@ -551,6 +594,12 @@
     height: 44px;
     font-size: 20px;
     border-radius: 0;
+    transition: background-color 0.12s ease, color 0.12s ease;
+  }
+
+  .file-clear:hover {
+    background: var(--ink);
+    color: var(--paper);
   }
 
   .result-card {
@@ -776,15 +825,13 @@
     }
 
     .match-row {
-      grid-template-columns: 16px minmax(0, 1fr) 40px;
+      grid-template-columns: 16px minmax(0, 1.15fr) minmax(0, 1fr) 36px;
+      gap: 6px;
     }
 
-    .match-bar {
-      grid-column: 2 / 4;
-    }
-
+    .match-name,
     .match-score {
-      display: none;
+      font-size: 11px;
     }
   }
 </style>
