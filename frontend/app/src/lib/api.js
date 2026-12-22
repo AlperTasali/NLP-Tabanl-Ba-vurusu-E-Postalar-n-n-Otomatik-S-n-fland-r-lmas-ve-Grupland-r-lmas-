@@ -44,6 +44,7 @@ async function refreshAccessToken() {
     if (!res.ok) return false;
     const data = await res.json();
     await storageSet(TOKEN_KEYS.access, data.access);
+    if (data.refresh) await storageSet(TOKEN_KEYS.refresh, data.refresh);
     return true;
   } catch {
     return false;
@@ -162,8 +163,8 @@ export const api = {
       let url = '/applications/';
       const items = [];
       let page = 1;
-      // Sayfaları topla (en fazla 10 sayfa / 1000 kayıt güvenlik sınırı)
-      while (url && page <= 10) {
+      // Sayfaları topla (en fazla 50 sayfa / 1000 kayıt güvenlik sınırı)
+      while (url && page <= 50) {
         const qs = new URLSearchParams({ ...params, page: String(page) }).toString();
         const data = await request(`/applications/?${qs}`);
         items.push(...data.results);
