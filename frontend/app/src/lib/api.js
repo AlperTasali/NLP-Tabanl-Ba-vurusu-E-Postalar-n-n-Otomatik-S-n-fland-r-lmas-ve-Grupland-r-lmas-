@@ -217,6 +217,23 @@ export const api = {
 
   mlInfo: () => request('/ml-info/'),
 
+  // Özel çalışma alanı atölyesi (şerit/kural, filtre, şablonlar)
+  workspace: {
+    categories: () => request('/workspace/categories/'),
+    createCategory: (payload) =>
+      request('/workspace/categories/', { method: 'POST', body: payload }),
+    updateCategory: (id, payload) =>
+      request(`/workspace/categories/${id}/`, { method: 'PATCH', body: payload }),
+    deleteCategory: (id) =>
+      request(`/workspace/categories/${id}/`, { method: 'DELETE' }),
+    settings: () => request('/workspace/settings/'),
+    saveSettings: (payload) =>
+      request('/workspace/settings/', { method: 'PATCH', body: payload }),
+    templates: () => request('/workspace/templates/'),
+    applyTemplate: (key) =>
+      request(`/workspace/templates/${key}/apply/`, { method: 'POST', body: {} }),
+  },
+
   taxonomy: {
     get: () => request('/applications/taxonomy/'),
   },

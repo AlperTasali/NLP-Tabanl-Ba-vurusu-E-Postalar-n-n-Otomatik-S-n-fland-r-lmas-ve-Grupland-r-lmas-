@@ -116,10 +116,12 @@ class EmailApplicationUpdateSerializer(serializers.ModelSerializer):
     ``manual_category="unclassified"`` zorla sınıflandırılmamış anlamına gelir.
     """
 
-    manual_category = serializers.ChoiceField(
-        choices=[*(c for c, _ in EmailApplication.Category.choices), "unclassified"],
+    # Özel profilde şerit kodları dinamik olduğu için serbest metin;
+    # geçerlilik validate_manual_category içinde taksonomiye göre denetlenir.
+    manual_category = serializers.CharField(
         allow_blank=True,
         required=False,
+        max_length=64,
     )
 
     class Meta:
@@ -130,9 +132,14 @@ class EmailApplicationUpdateSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         company = getattr(getattr(request, "user", None), "company", None)
         if company is not None:
-            from .taxonomy import is_valid_category
+            from .taxonomy import is_valid_category, is_valid_company_category
 
-            if not is_valid_category(company.workspace_profile, value):
+            valid = (
+                is_valid_company_category(company, value)
+                if company.workspace_profile == "custom"
+                else is_valid_category(company.workspace_profile, value)
+            )
+            if not valid:
                 raise serializers.ValidationError(
                     "Bu kategori aktif çalışma alanı profiline ait değil."
                 )
@@ -189,6 +196,13 @@ class EmailApplicationDetailSerializer(serializers.ModelSerializer):
 
     attachments = ApplicationAttachmentSerializer(many=True, read_only=True)
     has_duplicate = serializers.SerializerMethodField()
+    category_feedback_count = serializers.SerializerMethodField()
+
+    def get_category_feedback_count(self, obj):
+        code = obj.manual_category or obj.predicted_category
+        if not code:
+            return 0
+        return obj.feedback.filter(category_code=code).count()
     photo_attachment_id = serializers.SerializerMethodField()
 
     def get_has_duplicate(self, obj):
@@ -222,6 +236,7 @@ class EmailApplicationDetailSerializer(serializers.ModelSerializer):
             "attachments",
             "source",
             "has_duplicate",
+            "category_feedback_count",
             "photo_attachment_id",
             "status",
             "mailbox",
@@ -237,9 +252,10 @@ class BulkUpdateSerializer(serializers.Serializer):
     status = serializers.ChoiceField(
         choices=[c for c, _ in EmailApplication.Status.choices], required=False
     )
-    manual_category = serializers.ChoiceField(
-        choices=[*(c for c, _ in EmailApplication.Category.choices), "unclassified", ""],
+    manual_category = serializers.CharField(
         required=False,
+        allow_blank=True,
+        max_length=64,
     )
 
     def validate(self, attrs):

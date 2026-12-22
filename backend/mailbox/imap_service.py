@@ -421,7 +421,9 @@ def save_email(
         f"{parsed.subject}\n{parsed.clean_text or parsed.body_text}\n{parsed.attachment_text}"
     )
     profile = getattr(company, "workspace_profile", "hr")
-    category, confidence, reasons = classify(classification_text, profile=profile)
+    category, confidence, reasons = classify(
+        classification_text, profile=profile, company=company
+    )
     from applications.taxonomy import is_valid_category
 
     if not is_valid_category(profile, category):
@@ -641,7 +643,24 @@ def _should_skip_message(company: Company, parsed: ParsedEmail) -> bool:
     Öğrenci profilinde genel postalar (bülten/reklam dahil) sınıflandırılmak
     üzere geçer; böylece "Bülten & Gürültü" şeridi de canlı görünür.
     """
-    if getattr(company, "workspace_profile", "hr") == "student":
+    profile = getattr(company, "workspace_profile", "hr")
+    if profile == "student":
+        return False
+    if profile == "custom":
+        settings_obj = getattr(company, "workspace_settings", None)
+        if settings_obj is None:
+            return False
+        sender = (parsed.sender_email or "").lower()
+        subject = (parsed.subject or "").lower()
+        for pattern in settings_obj.blocked_patterns or []:
+            pat = (pattern or "").lower()
+            if pat and (pat in sender or pat in subject):
+                return True
+        allowed = [d.lower() for d in (settings_obj.allowed_domains or []) if d]
+        if allowed and not any(sender.endswith(domain) for domain in allowed):
+            return True
+        if settings_obj.require_attachment and not parsed.attachments:
+            return True
         return False
     return not _looks_like_job_application(parsed)
 

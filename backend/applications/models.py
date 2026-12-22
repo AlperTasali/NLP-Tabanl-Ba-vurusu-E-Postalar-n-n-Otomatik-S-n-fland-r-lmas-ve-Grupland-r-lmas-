@@ -251,6 +251,93 @@ class ApplicationAttachment(models.Model):
         return self.filename
 
 
+class WorkspaceCategory(models.Model):
+    """Özel (custom) çalışma alanının kullanıcı tanımlı şeridi."""
+
+    company = models.ForeignKey(
+        "companies.Company",
+        on_delete=models.CASCADE,
+        related_name="workspace_categories",
+    )
+    code = models.CharField("kod", max_length=32)  # CUSTOM_1..8, sabit kalır
+    label = models.CharField("ad", max_length=60)
+    description = models.TextField("açıklama", blank=True, default="")
+    color_key = models.CharField("renk anahtarı", max_length=20, default="unclassified")
+    keywords = models.JSONField("anahtar kelimeler", default=list, blank=True)
+    sender_patterns = models.JSONField("gönderen kalıpları", default=list, blank=True)
+    position = models.PositiveSmallIntegerField("sıra", default=0)
+    is_active = models.BooleanField("aktif", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["position", "id"]
+        verbose_name = "Çalışma alanı kategorisi"
+        verbose_name_plural = "Çalışma alanı kategorileri"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "code"], name="uniq_workspace_category_code"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.company_id} · {self.code} · {self.label}"
+
+
+class WorkspaceSettings(models.Model):
+    """Özel profil giriş kapısı ve sınıflandırma eşiği."""
+
+    company = models.OneToOneField(
+        "companies.Company",
+        on_delete=models.CASCADE,
+        related_name="workspace_settings",
+    )
+    allowed_domains = models.JSONField("izinli domainler", default=list, blank=True)
+    blocked_patterns = models.JSONField("engellenen kalıplar", default=list, blank=True)
+    require_attachment = models.BooleanField("ek zorunlu", default=False)
+    confidence_threshold = models.FloatField("güven eşiği", default=0.35)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.company_id} workspace settings"
+
+
+class CategoryFeedback(models.Model):
+    """"Sürükle, öğrensin" örneği: kullanıcının düzelttiği kartın etiketli metni."""
+
+    company = models.ForeignKey(
+        "companies.Company",
+        on_delete=models.CASCADE,
+        related_name="category_feedback",
+    )
+    application = models.ForeignKey(
+        EmailApplication,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="feedback",
+    )
+    text = models.TextField("metin")
+    category_code = models.CharField("kategori kodu", max_length=32)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="category_feedback",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["company", "category_code"], name="feedback_company_cat_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.company_id} · {self.category_code} · {self.created_at:%Y-%m-%d %H:%M}"
+
+
 class ApplicationNote(models.Model):
     """Başvuru üzerine kısa ekip notu (G9)."""
 

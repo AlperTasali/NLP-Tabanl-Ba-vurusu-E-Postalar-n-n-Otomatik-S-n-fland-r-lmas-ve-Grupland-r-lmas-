@@ -5,6 +5,7 @@ class Company(models.Model):
     class WorkspaceProfile(models.TextChoices):
         HR = "hr", "Yazılım İK"
         STUDENT = "student", "Üniversite Gelen Kutusu"
+        CUSTOM = "custom", "Özel Çalışma Alanı"
 
     workspace_profile = models.CharField(
         "çalışma alanı profili",

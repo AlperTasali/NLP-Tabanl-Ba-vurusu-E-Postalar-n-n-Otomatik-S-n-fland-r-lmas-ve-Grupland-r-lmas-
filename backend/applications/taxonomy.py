@@ -87,11 +87,45 @@ TAXONOMIES = {
 
 
 def normalize_profile(profile) -> str:
-    return PROFILE_STUDENT if profile == PROFILE_STUDENT else PROFILE_HR
+    if profile in (PROFILE_STUDENT, "custom"):
+        return profile
+    return PROFILE_HR
 
 
 def categories_for(profile) -> list:
-    return TAXONOMIES[normalize_profile(profile)]
+    profile = normalize_profile(profile)
+    if profile == "custom":
+        return []  # sirket bazli: categories_for_company kullanin
+    return TAXONOMIES[profile]
+
+
+def categories_for_company(company) -> list:
+    """Sirketin profilinin kategori listesi; custom profil DB'den okur."""
+    profile = normalize_profile(getattr(company, "workspace_profile", PROFILE_HR))
+    if profile != "custom":
+        return TAXONOMIES[profile]
+    from .models import WorkspaceCategory
+
+    rows = WorkspaceCategory.objects.filter(company=company, is_active=True).order_by(
+        "position", "id"
+    )
+    return [
+        {
+            "code": row.code,
+            "label": row.label,
+            "description": row.description,
+            "color_key": row.color_key,
+        }
+        for row in rows
+    ]
+
+
+def is_valid_company_category(company, code, allow_unclassified=True) -> bool:
+    if not code:
+        return True
+    if allow_unclassified and code == UNCLASSIFIED["code"]:
+        return True
+    return code in {c["code"] for c in categories_for_company(company)}
 
 
 def category_codes(profile) -> set:
@@ -107,10 +141,13 @@ def is_valid_category(profile, code, allow_unclassified=True) -> bool:
     return code in category_codes(profile)
 
 
-def taxonomy_payload(profile) -> dict:
+def taxonomy_payload(profile, company=None) -> dict:
     profile = normalize_profile(profile)
+    categories = (
+        categories_for_company(company) if company is not None else categories_for(profile)
+    )
     return {
         "profile": profile,
-        "categories": categories_for(profile),
+        "categories": categories,
         "unclassified": UNCLASSIFIED,
     }

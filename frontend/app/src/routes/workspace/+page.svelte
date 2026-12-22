@@ -1,0 +1,512 @@
+<script>
+  import { onMount } from 'svelte';
+
+  import Banner from '#lib/components/Banner.svelte';
+  import Button from '#lib/components/Button.svelte';
+  import TextInput from '#lib/components/TextInput.svelte';
+  import { api } from '#lib/api.js';
+  import { taxonomy } from '#lib/taxonomy.js';
+
+  const COLOR_OPTIONS = [
+    { key: 'frontend', label: 'Kobalt' },
+    { key: 'backend', label: 'Vermilyon' },
+    { key: 'mobile', label: 'Mor' },
+    { key: 'data', label: 'Hardal' },
+    { key: 'devops', label: 'Turkuaz' },
+    { key: 'qa', label: 'Pembe' },
+    { key: 'uiux', label: 'Turuncu' },
+    { key: 'network', label: 'Yeşil' },
+    { key: 'unclassified', label: 'Nötr' },
+  ];
+
+  let categories = $state([]);
+  let settings = $state({
+    allowed_domains: [],
+    blocked_patterns: [],
+    require_attachment: false,
+    confidence_threshold: 0.35,
+  });
+  let templates = $state([]);
+  let loading = $state(true);
+  let error = $state('');
+  let message = $state('');
+
+  let draft = $state({ label: '', description: '', color_key: 'frontend', keywords: '', sender_patterns: '' });
+  let adding = $state(false);
+  let editingId = $state(null);
+  let domainsDraft = $state('');
+  let blockedDraft = $state('');
+  let savingSettings = $state(false);
+
+  function toList(value) {
+    return String(value ?? '')
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean);
+  }
+
+  async function loadAll() {
+    loading = true;
+    error = '';
+    try {
+      const [cats, sett, tpl] = await Promise.all([
+        api.workspace.categories(),
+        api.workspace.settings(),
+        api.workspace.templates(),
+      ]);
+      categories = cats.results ?? cats;
+      settings = sett;
+      domainsDraft = (sett.allowed_domains ?? []).join(', ');
+      blockedDraft = (sett.blocked_patterns ?? []).join(', ');
+      templates = tpl;
+    } catch (err) {
+      error = err.message || 'Atölye yüklenemedi.';
+    } finally {
+      loading = false;
+    }
+  }
+
+  onMount(loadAll);
+
+  async function addCategory(event) {
+    event.preventDefault();
+    error = '';
+    message = '';
+    try {
+      await api.workspace.createCategory({
+        label: draft.label.trim(),
+        description: draft.description.trim(),
+        color_key: draft.color_key,
+        keywords: toList(draft.keywords),
+        sender_patterns: toList(draft.sender_patterns),
+      });
+      draft = { label: '', description: '', color_key: 'frontend', keywords: '', sender_patterns: '' };
+      adding = false;
+      message = 'Yeni şerit eklendi.';
+      await loadAll();
+    } catch (err) {
+      error = err.message || 'Şerit eklenemedi.';
+    }
+  }
+
+  function startEdit(category) {
+    editingId = category.id;
+    draft = {
+      label: category.label,
+      description: category.description ?? '',
+      color_key: category.color_key,
+      keywords: (category.keywords ?? []).join(', '),
+      sender_patterns: (category.sender_patterns ?? []).join(', '),
+    };
+  }
+
+  async function saveEdit(event) {
+    event.preventDefault();
+    try {
+      await api.workspace.updateCategory(editingId, {
+        label: draft.label.trim(),
+        description: draft.description.trim(),
+        color_key: draft.color_key,
+        keywords: toList(draft.keywords),
+        sender_patterns: toList(draft.sender_patterns),
+      });
+      editingId = null;
+      message = 'Şerit güncellendi.';
+      await loadAll();
+    } catch (err) {
+      error = err.message || 'Güncellenemedi.';
+    }
+  }
+
+  async function removeCategory(category) {
+    try {
+      await api.workspace.deleteCategory(category.id);
+      message = `${category.label} silindi.`;
+      await loadAll();
+    } catch (err) {
+      error = err.message || 'Silinemedi.';
+    }
+  }
+
+  async function saveSettings(event) {
+    event.preventDefault();
+    savingSettings = true;
+    error = '';
+    try {
+      settings = await api.workspace.saveSettings({
+        allowed_domains: toList(domainsDraft),
+        blocked_patterns: toList(blockedDraft),
+        require_attachment: settings.require_attachment,
+        confidence_threshold: Number(settings.confidence_threshold),
+      });
+      domainsDraft = (settings.allowed_domains ?? []).join(', ');
+      blockedDraft = (settings.blocked_patterns ?? []).join(', ');
+      message = 'Filtre ayarları kaydedildi.';
+    } catch (err) {
+      error = err.message || 'Ayarlar kaydedilemedi.';
+    } finally {
+      savingSettings = false;
+    }
+  }
+
+  async function applyTemplate(key, name) {
+    try {
+      await api.workspace.applyTemplate(key);
+      message = `"${name}" şablonu uygulandı.`;
+      await loadAll();
+    } catch (err) {
+      error = err.message || 'Şablon uygulanamadı.';
+    }
+  }
+</script>
+
+<h1 class="display page-title">Atölye</h1>
+<p class="page-sub">
+  Özel çalışma alanı: kendi şeritlerini, kurallarını ve giriş filtresini tanımla.
+  Kanban'da bir kartı düzelttikçe bu profil öğrenir.
+</p>
+
+<div class="profile-line">
+  <span class="mono-label">Aktif profil</span>
+  <span class="profile-badge">{$taxonomy.profile === 'custom' ? 'ÖZEL' : $taxonomy.profile === 'student' ? 'ÖĞRENCİ' : 'İK'}</span>
+  <span class="mono-meta">
+    Profil değişikliği Şirket sayfasından yapılır (yönetici).
+    Özel şeritler yalnızca "Özel Çalışma Alanı" profilinde panoda görünür.
+  </span>
+</div>
+
+{#if error}<Banner kind="error" title="Hata">{error}</Banner>{/if}
+{#if message}<Banner kind="success" title="Tamam">{message}</Banner>{/if}
+
+{#if loading}
+  <p class="mono-meta">Yükleniyor…</p>
+{:else}
+  <section class="section">
+    <h2 class="headline section-title">Başlangıç şablonları</h2>
+    <div class="template-grid">
+      {#each templates as template (template.key)}
+        <article class="template-card">
+          <h3 class="template-name">{template.name}</h3>
+          <p class="template-desc">{template.description}</p>
+          <p class="mono-meta template-cats">{template.categories.join(' · ')}</p>
+          <Button variant="ink" onclick={() => applyTemplate(template.key, template.name)}>
+            Uygula
+          </Button>
+        </article>
+      {/each}
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <h2 class="headline section-title">Şeritler &amp; kurallar ({categories.length}/8)</h2>
+      <Button variant="primary" disabled={categories.length >= 8} onclick={() => { adding = !adding; editingId = null; }}>
+        {adding ? 'Vazgeç' : '+ Yeni şerit'}
+      </Button>
+    </div>
+
+    {#if adding || editingId}
+      <form class="cat-form" onsubmit={editingId ? saveEdit : addCategory}>
+        <TextInput label="Şerit adı" bind:value={draft.label} required />
+        <TextInput label="Açıklama (model için)" bind:value={draft.description} />
+        <div class="form-row">
+          <label class="select-field">
+            <span class="mono-label">Renk</span>
+            <select bind:value={draft.color_key}>
+              {#each COLOR_OPTIONS as option}
+                <option value={option.key}>{option.label}</option>
+              {/each}
+            </select>
+          </label>
+          <span class="color-preview cat-{draft.color_key}" aria-hidden="true"></span>
+        </div>
+        <TextInput label="Anahtar kelimeler (virgülle)" bind:value={draft.keywords} />
+        <TextInput label="Gönderen kalıpları (virgülle, ör. @spotify.com)" bind:value={draft.sender_patterns} />
+        <Button type="submit" variant="primary">{editingId ? 'Güncelle' : 'Ekle'}</Button>
+      </form>
+    {/if}
+
+    <div class="cat-grid">
+      {#each categories as category (category.id)}
+        <article class="cat-card cat-{category.color_key}">
+          <div class="cat-head">
+            <span class="cat-code mono-meta">{category.code}</span>
+            <span class="cat-name">{category.label}</span>
+          </div>
+          {#if category.description}<p class="cat-desc">{category.description}</p>{/if}
+          {#if category.keywords?.length}
+            <div class="chip-row">
+              {#each category.keywords as keyword}
+                <span class="kw-chip">{keyword}</span>
+              {/each}
+            </div>
+          {/if}
+          {#if category.sender_patterns?.length}
+            <p class="mono-meta">Gönderen: {category.sender_patterns.join(', ')}</p>
+          {/if}
+          <div class="cat-actions">
+            <Button variant="outline" onclick={() => startEdit(category)}>Düzenle</Button>
+            <Button variant="ghost" onclick={() => removeCategory(category)}>Sil</Button>
+          </div>
+        </article>
+      {:else}
+        <p class="mono-meta empty-note">
+          Henüz özel şerit yok. Bir şablon uygula veya ilk şeridini ekle.
+        </p>
+      {/each}
+    </div>
+  </section>
+
+  <section class="section">
+    <h2 class="headline section-title">Giriş kapısı &amp; eşik</h2>
+    <form class="settings-form" onsubmit={saveSettings}>
+      <TextInput label="İzin verilen domainler (virgülle; boş = tümü)" bind:value={domainsDraft} />
+      <TextInput label="Engellenen kalıplar (virgülle; no-reply, newsletter…)" bind:value={blockedDraft} />
+
+      <label class="switch-row">
+        <input type="checkbox" bind:checked={settings.require_attachment} />
+        <span class="mono-label">Yalnızca eki olan mailleri al</span>
+      </label>
+
+      <label class="slider-row">
+        <span class="mono-label">Güven eşiği: {Math.round(settings.confidence_threshold * 100)}%</span>
+        <input type="range" min="0.2" max="0.8" step="0.05" bind:value={settings.confidence_threshold} />
+        <span class="mono-meta">Altında kalan mailler Sınıflandırılmamış olur (0.20 – 0.80).</span>
+      </label>
+
+      <Button type="submit" variant="primary" loading={savingSettings}>Ayarları kaydet</Button>
+    </form>
+  </section>
+{/if}
+
+<style>
+  .page-title {
+    font-size: 34px;
+    margin-bottom: var(--space-2);
+  }
+
+  .page-sub {
+    color: var(--muted);
+    margin: 0 0 var(--space-4);
+    max-width: 680px;
+  }
+
+  .profile-line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+    border: var(--border);
+    background: var(--card);
+    padding: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-5);
+  }
+
+  .profile-badge {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 2px 8px;
+  }
+
+  .profile-line .mono-meta {
+    color: var(--muted);
+  }
+
+  .section {
+    margin-bottom: var(--space-6);
+  }
+
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+  }
+
+  .section-title {
+    font-size: 22px;
+    margin-bottom: var(--space-3);
+  }
+
+  .template-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: var(--space-3);
+  }
+
+  .template-card {
+    border: var(--border);
+    background: var(--card);
+    padding: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .template-name {
+    font-size: 17px;
+    margin: 0;
+  }
+
+  .template-desc {
+    margin: 0;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .template-cats {
+    color: var(--muted);
+    margin: 0 0 var(--space-2);
+  }
+
+  .cat-form,
+  .settings-form {
+    border: var(--border);
+    background: var(--card);
+    padding: var(--space-4);
+    margin-bottom: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-width: 640px;
+  }
+
+  .form-row {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+
+  .select-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+  }
+
+  .select-field select {
+    border: var(--border);
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: 0;
+    min-height: 48px;
+    padding: 0 var(--space-3);
+  }
+
+  .color-preview {
+    width: 48px;
+    height: 48px;
+    border: var(--border);
+    background: var(--ink);
+  }
+
+  .cat-frontend { --cat-preview: var(--cat-frontend-solid); }
+  .cat-backend { --cat-preview: var(--cat-backend-solid); }
+  .cat-mobile { --cat-preview: var(--cat-mobile-solid); }
+  .cat-data { --cat-preview: var(--cat-data-solid); }
+  .cat-devops { --cat-preview: var(--cat-devops-solid); }
+  .cat-qa { --cat-preview: var(--cat-qa-solid); }
+  .cat-uiux { --cat-preview: var(--cat-uiux-solid); }
+  .cat-network { --cat-preview: var(--cat-network-solid); }
+  .cat-unclassified { --cat-preview: var(--cat-unclassified-solid); }
+
+  .color-preview { background: var(--cat-preview, var(--ink)); }
+
+  .cat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: var(--space-3);
+  }
+
+  .cat-card {
+    border: var(--border);
+    border-left: 8px solid var(--cat-preview, var(--ink));
+    background: var(--card);
+    padding: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .cat-head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  .cat-code {
+    color: var(--muted);
+  }
+
+  .cat-name {
+    font-weight: 800;
+    font-stretch: 112%;
+    font-size: 18px;
+  }
+
+  .cat-desc {
+    margin: 0;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .kw-chip {
+    border: 2px solid var(--ink);
+    background: var(--paper);
+    padding: 0 6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .cat-actions {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: auto;
+    flex-wrap: wrap;
+  }
+
+  .empty-note {
+    color: var(--muted);
+    grid-column: 1 / -1;
+  }
+
+  .switch-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 48px;
+    cursor: pointer;
+  }
+
+  .switch-row input {
+    width: 22px;
+    height: 22px;
+    accent-color: var(--signal);
+  }
+
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: var(--space-3);
+  }
+
+  .slider-row input[type='range'] {
+    width: 100%;
+    accent-color: var(--signal);
+    min-height: 44px;
+  }
+</style>

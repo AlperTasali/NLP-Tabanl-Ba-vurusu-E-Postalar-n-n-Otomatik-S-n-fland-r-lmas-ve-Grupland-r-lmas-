@@ -42,7 +42,7 @@ from .models import (
     PredictionHistory,
     ProcessingEvent,
 )
-from .taxonomy import is_valid_category, taxonomy_payload
+from .taxonomy import is_valid_category, is_valid_company_category, taxonomy_payload
 from .serializers import (
     ApplicationNoteSerializer,
     BulkUpdateSerializer,
@@ -205,10 +205,17 @@ def _record_history(instance, old_status, old_manual, actor):
     )
 
 
-def _classify_and_extract(subject, clean, body_text, profile="hr"):
+def _classify_and_extract(subject, clean, body_text, profile="hr", company=None):
     classification_text = f"{subject}\n{clean or body_text}"
-    category, confidence, reasons = classify(classification_text, profile=profile)
-    if not is_valid_category(profile, category):
+    category, confidence, reasons = classify(
+        classification_text, profile=profile, company=company
+    )
+    valid = (
+        is_valid_company_category(company, category)
+        if profile == "custom" and company is not None
+        else is_valid_category(profile, category)
+    )
+    if not valid:
         category, confidence, reasons = "", 0.0, []
     return category, confidence, reasons, extract_structured(classification_text)
 
@@ -237,7 +244,7 @@ class EmailApplicationListCreateView(generics.ListCreateAPIView):
         clean = serializer.validated_data.get("clean_text", "") or clean_text(body_text)
         profile = _profile_of(self.request)
         category, confidence, reasons, extracted = _classify_and_extract(
-            subject, clean, body_text, profile=profile
+            subject, clean, body_text, profile=profile, company=self.request.user.company
         )
 
         application = serializer.save(
@@ -289,6 +296,35 @@ class EmailApplicationDetailView(generics.RetrieveUpdateDestroyAPIView):
         old_manual = instance.manual_category
         updated = serializer.save()
         _record_history(updated, old_status, old_manual, self.request.user)
+
+        # Sürükle, öğrensin: özel profilde manuel düzeltme etiketli örnek olur
+        company = getattr(self.request.user, "company", None)
+        if (
+            company is not None
+            and getattr(company, "workspace_profile", "hr") == "custom"
+            and updated.manual_category
+            and updated.manual_category not in ("", "unclassified")
+            and updated.manual_category != old_manual
+        ):
+            from .models import CategoryFeedback
+
+            text = "\n".join(
+                part
+                for part in (
+                    updated.subject,
+                    updated.clean_text or updated.body_text,
+                    updated.attachment_text,
+                )
+                if part
+            )[:5000]
+            if text.strip():
+                CategoryFeedback.objects.create(
+                    company=company,
+                    application=updated,
+                    text=text,
+                    category_code=updated.manual_category,
+                    created_by=self.request.user,
+                )
 
     def destroy(self, request, *args, **kwargs):
         denied = demo_guard(request)
@@ -380,7 +416,12 @@ class ApplicationsBulkView(APIView):
 
         if "manual_category" in data:
             profile = _profile_of(request)
-            if not is_valid_category(profile, data["manual_category"]):
+            valid = (
+                is_valid_company_category(request.user.company, data["manual_category"])
+                if profile == "custom"
+                else is_valid_category(profile, data["manual_category"])
+            )
+            if not valid:
                 return Response(
                     {"manual_category": ["Bu kategori aktif çalışma alanı profiline ait değil."]},
                     status=status.HTTP_400_BAD_REQUEST,
@@ -527,8 +568,16 @@ class TestEmailView(APIView):
 
         classification_text = f"{subject}\n{clean or body_text}\n{attachment_text}"
         profile = _profile_of(request)
-        category, confidence, reasons = classify(classification_text, profile=profile)
-        if not is_valid_category(profile, category):
+        company = request.user.company
+        category, confidence, reasons = classify(
+            classification_text, profile=profile, company=company
+        )
+        valid = (
+            is_valid_company_category(company, category)
+            if profile == "custom"
+            else is_valid_category(profile, category)
+        )
+        if not valid:
             category, confidence, reasons = "", 0.0, []
         extracted = extract_structured(classification_text)
 
@@ -751,7 +800,7 @@ class TaxonomyView(APIView):
 
     def get(self, request):
         profile = getattr(request.user.company, "workspace_profile", "hr")
-        return Response(taxonomy_payload(profile))
+        return Response(taxonomy_payload(profile, company=request.user.company))
 
 
 class DiscoverView(APIView):

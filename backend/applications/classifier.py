@@ -141,7 +141,7 @@ def adapter_label(text: str, profile: str = "hr") -> str:
     return adapter_name_for(text)
 
 
-def classify(text: str, profile: str = "hr"):
+def classify(text: str, profile: str = "hr", company=None):
     """Metni kategoriye sınıflandırır. (kategori, güven, gerekçe) döner.
 
     ``profile="student"`` ise üniversite gelen kutusu modeli kullanılır
@@ -154,6 +154,11 @@ def classify(text: str, profile: str = "hr"):
         from .classifier_student import classify_student_with_fallback
 
         return classify_student_with_fallback(text)
+
+    if profile == "custom":
+        from .classifier_custom import classify_custom_with_fallback
+
+        return classify_custom_with_fallback(company, text)
 
     adapter = routing_adapter_for(text)
     if adapter == "hf":

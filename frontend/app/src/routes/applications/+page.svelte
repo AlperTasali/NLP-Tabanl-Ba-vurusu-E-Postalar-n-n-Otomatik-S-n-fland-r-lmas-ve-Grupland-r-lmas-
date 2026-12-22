@@ -598,6 +598,12 @@
       {/if}
     </div>
 
+    {#if detail.category_feedback_count > 0}
+      <Banner kind="success" title="Geri bildiriminden öğrenildi">
+        Bu kategori {detail.category_feedback_count} düzeltme örneğiyle güçlendi (Sürükle, Öğrensin).
+      </Banner>
+    {/if}
+
     {#if detail.has_duplicate}
       <Banner kind="warning" title="Mükerrer olabilir">
         Aynı gönderen adresinden başka başvuru(lar) var. Detay için arama kutusunu kullanın.

@@ -13,9 +13,12 @@ from .classifier import _classify_rules, classify
 from .models import (
     ApplicationAttachment,
     ApplicationNote,
+    CategoryFeedback,
     EmailApplication,
     PredictionHistory,
     ProcessingEvent,
+    WorkspaceCategory,
+    WorkspaceSettings,
 )
 
 User = get_user_model()
@@ -1071,6 +1074,158 @@ class StandBridgeTests(TestCase):
         self.assertFalse(
             EmailApplication.objects.filter(source=EmailApplication.Source.STAND).exists()
         )
+
+
+class WorkspaceCustomProfileTests(TestCase):
+    """Özel profil: dinamik taksonomi, kural/TF-IDF adapter, sürükle-öğren, filtre."""
+
+    def setUp(self):
+        self.company = Company.objects.create(
+            name="Atölye Şirketi", email="a@test.com", workspace_profile="custom"
+        )
+        self.role = Role.objects.create(code="admin", name="Admin")
+        self.user = User.objects.create_user(
+            email="atolye@test.com", password="GucluParola123!",
+            company=self.company, role=self.role,
+        )
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+
+    def _create_cat(self, **overrides):
+        payload = {
+            "label": "Müşteri",
+            "description": "müşteri talepleri ve soruları",
+            "color_key": "frontend",
+            "keywords": ["müşteri"],
+            "sender_patterns": [],
+        }
+        payload.update(overrides)
+        return self.client.post("/api/workspace/categories/", payload, format="json")
+
+    def test_category_create_auto_code_and_taxonomy(self):
+        res = self._create_cat()
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual(res.data["code"], "CUSTOM_1")
+
+        res = self.client.get("/api/applications/taxonomy/")
+        self.assertEqual(res.data["profile"], "custom")
+        self.assertEqual(res.data["categories"][0]["code"], "CUSTOM_1")
+        self.assertEqual(res.data["categories"][0]["label"], "Müşteri")
+
+    def test_category_max_8(self):
+        for index in range(8):
+            self.assertEqual(self._create_cat(label=f"Şerit {index}").status_code, 201)
+        self.assertEqual(self._create_cat(label="Fazla").status_code, 400)
+
+    def test_category_tenant_isolation(self):
+        other = Company.objects.create(
+            name="Başka Şirket", email="b@test.com", workspace_profile="custom"
+        )
+        category = WorkspaceCategory.objects.create(
+            company=other, code="CUSTOM_1", label="Gizli"
+        )
+        res = self.client.delete(f"/api/workspace/categories/{category.id}/")
+        self.assertEqual(res.status_code, 404)
+        self.assertTrue(WorkspaceCategory.objects.filter(id=category.id).exists())
+
+    def test_settings_threshold_validation(self):
+        res = self.client.patch(
+            "/api/workspace/settings/", {"confidence_threshold": 0.9}, format="json"
+        )
+        self.assertEqual(res.status_code, 400)
+        res = self.client.patch(
+            "/api/workspace/settings/",
+            {"confidence_threshold": 0.5, "blocked_patterns": ["spam"]},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.data["confidence_threshold"], 0.5)
+
+    def test_templates_and_apply_idempotent(self):
+        res = self.client.get("/api/workspace/templates/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(len(res.data), 4)
+
+        res = self.client.post("/api/workspace/templates/freelancer/apply/")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(WorkspaceCategory.objects.filter(company=self.company).count(), 5)
+
+        self.client.post("/api/workspace/templates/freelancer/apply/")
+        self.assertEqual(WorkspaceCategory.objects.filter(company=self.company).count(), 5)
+
+    def test_adapter6_rules_classify_with_reasons(self):
+        self._create_cat()
+        from .classifier import classify
+
+        code, confidence, reasons = classify(
+            "Müşteri talebim var", profile="custom", company=self.company
+        )
+        self.assertEqual(code, "CUSTOM_1")
+        self.assertGreater(confidence, 0)
+        self.assertIn("müşteri", reasons)
+
+    def test_drag_learn_creates_feedback_and_improves(self):
+        self._create_cat(label="Müşteri")
+        self._create_cat(label="Fatura")
+        WorkspaceSettings.objects.create(
+            company=self.company, confidence_threshold=0.2
+        )
+        application = EmailApplication.objects.create(
+            company=self.company,
+            subject="Ödeme hatırlatması",
+            clean_text="Kredi kartı ekstresi ve ödeme",
+            message_id="<ws1@local>",
+        )
+        res = self.client.patch(
+            f"/api/applications/{application.id}/",
+            {"manual_category": "CUSTOM_2"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertTrue(
+            CategoryFeedback.objects.filter(
+                company=self.company, category_code="CUSTOM_2"
+            ).exists()
+        )
+
+        from .classifier import classify
+
+        code, _confidence, _reasons = classify(
+            "Kredi kartı ekstresi ödeme", profile="custom", company=self.company
+        )
+        self.assertEqual(code, "CUSTOM_2")
+
+    def test_custom_ingress_filter(self):
+        from mailbox.imap_service import ParsedEmail, _should_skip_message
+
+        WorkspaceSettings.objects.create(
+            company=self.company,
+            blocked_patterns=["spam"],
+            allowed_domains=["edu.tr"],
+            require_attachment=False,
+        )
+        base = dict(
+            uid=1, message_id="<x@l>", sender_name="A", subject="Ders",
+            sent_at=None, body_text="", body_html="", clean_text="",
+        )
+        self.assertFalse(
+            _should_skip_message(self.company, ParsedEmail(sender_email="hoca@uni.edu.tr", **base))
+        )
+        self.assertTrue(
+            _should_skip_message(self.company, ParsedEmail(sender_email="spam@reklam.com", **base))
+        )
+        self.assertTrue(
+            _should_skip_message(self.company, ParsedEmail(sender_email="biri@gmail.com", **base))
+        )
+
+    def test_demo_account_can_still_create_category(self):
+        demo = User.objects.create_user(
+            email="demo@basvuru.test", password="GucluParola123!",
+            company=self.company, role=self.role,
+        )
+        self.client.force_authenticate(demo)
+        res = self._create_cat(label="Deneme")
+        self.assertEqual(res.status_code, 201, res.content)
 
 
 class ExtractionTests(TestCase):

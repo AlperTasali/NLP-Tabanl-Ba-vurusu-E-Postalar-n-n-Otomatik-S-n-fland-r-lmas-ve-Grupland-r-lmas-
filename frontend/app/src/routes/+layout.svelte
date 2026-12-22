@@ -88,6 +88,7 @@
         <a href="/logs" class:active={isActive('/logs')}>İşlem Günlüğü</a>
         <a href="/exhibition" class:active={isActive('/exhibition')}>Sergi Modu</a>
         <a href="/discover" class:active={isActive('/discover')}>Alanını Bul</a>
+        <a href="/workspace" class:active={isActive('/workspace')}>Atölye</a>
       </nav>
       <div class="topbar-user">
         <span class="mono-meta user-mail">{$session.user.email}</span>

@@ -26,7 +26,7 @@ from companies.models import Company
 from .classifier import adapter_label, classify
 from .extraction import extract_structured
 from .models import EmailApplication, PredictionHistory
-from .taxonomy import categories_for, is_valid_category
+from .taxonomy import categories_for_company, is_valid_company_category
 from .views import _log_pipeline_events
 
 
@@ -165,7 +165,7 @@ class StandInfoView(APIView):
                 "profile": company.workspace_profile,
                 "categories": [
                     {"code": c["code"], "label": c["label"]}
-                    for c in categories_for(company.workspace_profile)
+                    for c in categories_for_company(company)
                 ],
             }
         )
@@ -207,8 +207,10 @@ class StandSubmitView(APIView):
         classification_text = f"{subject}\n{clean}"
         profile = company.workspace_profile
 
-        category, confidence, reasons = classify(classification_text, profile=profile)
-        if not is_valid_category(profile, category):
+        category, confidence, reasons = classify(
+            classification_text, profile=profile, company=company
+        )
+        if not is_valid_company_category(company, category):
             category, confidence, reasons = "", 0.0, []
         extracted = extract_structured(classification_text)
         adapter = adapter_label(classification_text, profile)
