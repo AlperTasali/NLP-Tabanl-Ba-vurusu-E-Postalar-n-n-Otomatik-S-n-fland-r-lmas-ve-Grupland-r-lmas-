@@ -246,19 +246,80 @@ podman run -d --name nlp-backend --restart unless-stopped --network host \
   sh -c "python manage.py migrate --noinput && python manage.py runserver 127.0.0.1:8000"
 ```
 
-Güncelleme prosedürü:
+Canlı container'ın doğrulanmış parametreleri (22 Aralık 2026, `podman inspect nlp-backend`):
+
+- `NetworkMode: host`, port binding yok; süreç `127.0.0.1:8000` dinliyor.
+- CMD: `sh -c "python manage.py migrate --noinput && python manage.py runserver 127.0.0.1:8000"`
+  (gunicorn değil; restart otomatik migrate eder).
+- Mount'lar: `~/basvuru/backend/media → /app/media`, `~/basvuru/backend/ml_artifacts → /app/ml_artifacts (ro)`.
+- Env: `--env-file ~/basvuru/backend/.env` (`DJANGO_DEBUG=False`, `CLASSIFIER_ADAPTER=auto`,
+  `POSTGRES_HOST=127.0.0.1`, `POSTGRES_PORT=55432`, `DJANGO_ALLOWED_HOSTS=basvuru.yilmazcs.xyz,...`).
+- `RestartPolicy: unless-stopped`.
+
+Güncelleme prosedürü (disk-güvenli + geri dönüşlü):
 
 ```bash
-# Sunucuda:
+# --- SUNUCUDA (ssh vds) ---
 cd ~/basvuru && git pull
-# Backend değiştiyse imajı yeniden kur:
+
+# 0) Yedekler: DB + mevcut frontend
+podman exec nlp-postgres pg_dump -U postgres ats_db > ~/basvuru-yedek-$(date +%F).sql
+cp -a ~/basvuru-frontend ~/basvuru-frontend.prev
+
+# 1) Acil geri dönüş için mevcut imajı etiketle
+podman tag localhost/database_backend:latest localhost/database_backend:prev
+
+# 2) Yeni imajı kur ve container'ı yeniden oluştur
 podman build -t localhost/database_backend:latest backend/
-podman restart nlp-backend   # veya stop+run ile yeni imajı başlat
-# Frontend değiştiyse yerelde build alıp gönderin:
-#   VITE_PUBLIC_API_BASE_URL=/api npm run build
-#   rsync -az --delete frontend/app/build/ vds:basvuru-frontend/
-# tmux oturumu: `tmux attach -t basvuru` (günlükler için hazır bekler)
+podman stop nlp-backend && podman rm nlp-backend
+podman run -d --name nlp-backend --restart unless-stopped --network host \
+  --env-file ~/basvuru/backend/.env \
+  -v ~/basvuru/backend/media:/app/media:Z \
+  -v ~/basvuru/backend/ml_artifacts:/app/ml_artifacts:ro \
+  localhost/database_backend:latest \
+  sh -c "python manage.py migrate --noinput && python manage.py runserver 127.0.0.1:8000"
+
+# 3) Öğrenci demo verisi (idempotent; CMD zaten migrate etti)
+podman exec nlp-backend python manage.py seed_student_demo
+
+# --- YERELDE (bu makine) ---
+cd frontend/app
+VITE_PUBLIC_API_BASE_URL=/api npm run build
+rsync -az --delete build/ vds:basvuru-frontend/
+
+# --- SUNUCUDA: Caddy (yalnız Caddyfile değiştiyse) ---
+sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak-sergi
+# docs/deploy/Caddyfile.basvuru.snippet içeriğini basvuru bloğuna uygula (/downloads/* handle'ı dahil)
+sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+
+# --- CANLI SMOKE (yerelde) ---
+scripts/smoke_exhibition.sh https://basvuru.yilmazcs.xyz     # tümü PASS olmalı
+
+# --- YER AÇMA (yalnız smoke PASS sonrası) ---
+podman image prune -f    # dangling eski imajları siler; :prev etiketi korunur
 ```
+
+Geri dönüş (rollback): smoke başarısızsa
+
+```bash
+podman stop nlp-backend && podman rm nlp-backend
+podman run -d --name nlp-backend --restart unless-stopped --network host \
+  --env-file ~/basvuru/backend/.env \
+  -v ~/basvuru/backend/media:/app/media:Z \
+  -v ~/basvuru/backend/ml_artifacts:/app/ml_artifacts:ro \
+  localhost/database_backend:prev \
+  sh -c "python manage.py migrate --noinput && python manage.py runserver 127.0.0.1:8000"
+rsync -az --delete ~/basvuru-frontend.prev/ vds:basvuru-frontend/
+# DB geri alınacaksa: podman exec -i nlp-postgres psql -U postgres ats_db < ~/basvuru-yedek-YYYY-MM-DD.sql
+```
+
+Sergi öncesi 30 saniyelik canlı kontrol listesi:
+
+- ☐ `curl -s https://basvuru.yilmazcs.xyz/api/health/` → `{"status":"success"...}`
+- ☐ `ogrenci@demo.test` ile canlı giriş → ÖĞRENCİ MODU rozeti ve 7 şerit
+- ☐ `/exhibition` → Ziyaretçi QR Aç → telefonda `/stand?t=...` açılıyor mu
+- ☐ Android telefonda güncel APK → bir kart sürükle-bırak
+- ☐ `scripts/smoke_exhibition.sh https://basvuru.yilmazcs.xyz` → tümü PASS
 
 Gerçek Gmail ile denemek için: IMAP ekranında Gmail sağlayıcısını seçip
 kullanıcı adınız (Gmail adresi) ve **uygulama şifresi** ile kaydedin;
