@@ -35,9 +35,7 @@ class CompanyDetailView(generics.RetrieveUpdateAPIView):
         role_code = getattr(request.user.role, "code", None) if request.user.role else None
         is_admin = role_code == "admin"
 
-        if "workspace_profile" in request.data and not self._same_value(
-            instance.workspace_profile, request.data.get("workspace_profile")
-        ):
+        if "workspace_profile" in request.data:
             denied = demo_guard(request)
             if denied:
                 return denied

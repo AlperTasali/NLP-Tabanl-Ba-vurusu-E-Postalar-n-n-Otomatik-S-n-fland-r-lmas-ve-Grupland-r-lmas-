@@ -19,6 +19,7 @@
     workspace_profile: 'hr',
   });
   let loading = $state(true);
+  let initialProfile = $state('hr');
   let saving = $state(false);
   let error = $state('');
   let success = $state('');
@@ -40,6 +41,7 @@
         is_active: data.is_active ?? true,
         workspace_profile: data.workspace_profile ?? 'hr',
       };
+      initialProfile = form.workspace_profile;
     } catch (err) {
       error = err.message || 'Şirket bilgileri yüklenemedi.';
     } finally {
@@ -133,10 +135,12 @@
     success = '';
     try {
       const payload = { ...form };
-      if (!isAdmin) delete payload.workspace_profile;
+      // Değişmeyen workspace_profile gönderilmez: demo hesabı telefon/adres kaydedebilsin
+      if (!isAdmin || payload.workspace_profile === initialProfile) delete payload.workspace_profile;
       const data = await api.company.update(companyId, payload);
       form.name = data.name;
       form.workspace_profile = data.workspace_profile ?? form.workspace_profile;
+      initialProfile = form.workspace_profile;
       if (profileChanged) {
         await loadTaxonomy(); // üst rozet, Kanban ve filtreler anında yeni profile geçer
         profileChanged = false;
