@@ -190,13 +190,8 @@
               <span class="dist-label mono-meta">{row.label}</span>
               <span class="dist-bar">
                 <span
-                  class="dist-fill"
-                  class:fill-frontend={row.key === 'frontend'}
-                  class:fill-backend={row.key === 'backend'}
-                  class:fill-data={row.key === 'data'}
-                  class:fill-network={row.key === 'network'}
-                  class:fill-unclassified={row.key === 'unclassified'}
-                  style="width: {datasetTotal ? Math.round((row.count / datasetTotal) * 100) : 0}%; background: {row.key ? '' : 'var(--ink)'}"
+                  class="dist-fill fill-{row.key}"
+                  style="width: {datasetTotal ? Math.round((row.count / datasetTotal) * 100) : 0}%; background: var(--cat-{row.key}-solid, var(--ink))"
                 ></span>
               </span>
               <span class="mono-meta dist-count">{row.count}</span>

@@ -19,7 +19,7 @@
   );
 </script>
 
-<button type="button" class="card cat-{catKey}" onclick={() => onopen(item)}>
+<button type="button" class="card cat-{catKey}" data-cat={catKey} onclick={() => onopen(item)}>
   <span class="card-top">
     <span class="card-top-main">
       <PhotoAvatar
@@ -73,9 +73,9 @@
     text-align: left;
     background: var(--card);
     border: 1px solid var(--hairline);
-    border-top: 2px solid var(--ink);
+    border-left: 3px solid var(--cat-color-solid, var(--ink));
     border-radius: 0;
-    padding: 11px 12px;
+    padding: 11px 12px 11px 10px;
     color: var(--ink);
     min-height: 44px;
     transition: border-color 0.12s ease, background-color 0.12s ease;
@@ -84,7 +84,8 @@
   .card:hover,
   .card:focus-visible {
     border-color: var(--ink);
-    background: #fffdf8;
+    border-left-color: var(--cat-color-solid, var(--ink));
+    background: var(--paper);
   }
 
   .card-top {

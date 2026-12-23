@@ -5,8 +5,12 @@
   import Button from '#lib/components/Button.svelte';
   import TextInput from '#lib/components/TextInput.svelte';
   import { api } from '#lib/api.js';
+  import {
+    COLOR_FAMILIES,
+    colorFamilyKey,
+    colorFamilyLabel,
+  } from '#lib/categories.js';
   import { taxonomy } from '#lib/taxonomy.js';
-
 
   let categories = $state([]);
   let settings = $state({
@@ -21,6 +25,8 @@
   let message = $state('');
 
   let draft = $state({ label: '', description: '', keywords: '', sender_patterns: '' });
+  let colorChoice = $state('frontend');
+  let editingOriginalColor = $state('');
   let adding = $state(false);
   let editingId = $state(null);
   let domainsDraft = $state('');
@@ -65,10 +71,12 @@
       await api.workspace.createCategory({
         label: draft.label.trim(),
         description: draft.description.trim(),
+        color_key: colorChoice,
         keywords: toList(draft.keywords),
         sender_patterns: toList(draft.sender_patterns),
       });
       draft = { label: '', description: '', keywords: '', sender_patterns: '' };
+      colorChoice = 'frontend';
       adding = false;
       message = 'Yeni şerit eklendi.';
       await loadAll();
@@ -79,6 +87,8 @@
 
   function startEdit(category) {
     editingId = category.id;
+    editingOriginalColor = category.color_key;
+    colorChoice = colorFamilyKey(category.color_key);
     draft = {
       label: category.label,
       description: category.description ?? '',
@@ -90,13 +100,17 @@
   async function saveEdit(event) {
     event.preventDefault();
     try {
+      const keepOriginal = colorChoice === colorFamilyKey(editingOriginalColor);
       await api.workspace.updateCategory(editingId, {
         label: draft.label.trim(),
         description: draft.description.trim(),
+        color_key: keepOriginal ? editingOriginalColor : colorChoice,
         keywords: toList(draft.keywords),
         sender_patterns: toList(draft.sender_patterns),
       });
       editingId = null;
+      editingOriginalColor = '';
+      colorChoice = 'frontend';
       message = 'Şerit güncellendi.';
       await loadAll();
     } catch (err) {
@@ -191,7 +205,16 @@
   <section class="section">
     <div class="section-head">
       <h2 class="headline section-title">Şeritler ve kurallar ({categories.length}/8)</h2>
-      <Button variant="primary" disabled={categories.length >= 8} onclick={() => { adding = !adding; editingId = null; }}>
+      <Button
+        variant="primary"
+        disabled={categories.length >= 8}
+        onclick={() => {
+          adding = !adding;
+          editingId = null;
+          editingOriginalColor = '';
+          colorChoice = 'frontend';
+        }}
+      >
         {adding ? 'Vazgeç' : '+ Yeni şerit'}
       </Button>
     </div>
@@ -200,6 +223,33 @@
       <form class="cat-form" onsubmit={editingId ? saveEdit : addCategory}>
         <TextInput label="Şerit adı" bind:value={draft.label} required />
         <TextInput label="Açıklama (model için)" bind:value={draft.description} />
+        <fieldset class="color-field">
+          <legend class="mono-label">Şerit rengi</legend>
+          <div class="color-options">
+            {#each COLOR_FAMILIES as option (option.key)}
+              <label
+                class="color-option"
+                class:selected={colorChoice === option.key}
+                data-cat={option.key}
+              >
+                <input
+                  type="radio"
+                  name="category-color"
+                  value={option.key}
+                  bind:group={colorChoice}
+                />
+                <span class="color-swatch" aria-hidden="true"></span>
+                <span>{option.label}</span>
+              </label>
+            {/each}
+          </div>
+        </fieldset>
+        <div class="color-preview" data-cat={colorChoice} aria-live="polite">
+          <span class="color-preview-band" aria-hidden="true"></span>
+          <span class="color-preview-text">
+            <strong>{colorFamilyLabel(colorChoice)}</strong> şerit başlığı önizlemesi
+          </span>
+        </div>
         <TextInput label="Anahtar kelimeler (virgülle)" bind:value={draft.keywords} />
         <TextInput label="Gönderen kalıpları (virgülle, ör. @spotify.com)" bind:value={draft.sender_patterns} />
         <Button type="submit" variant="primary">{editingId ? 'Güncelle' : 'Ekle'}</Button>
@@ -208,10 +258,11 @@
 
     <div class="cat-grid">
       {#each categories as category (category.id)}
-        <article class="cat-card cat-{category.color_key}">
+        <article class="cat-card" data-cat={category.color_key}>
           <div class="cat-head">
             <span class="cat-code mono-meta">{category.code}</span>
             <span class="cat-name">{category.label}</span>
+            <span class="cat-color mono-meta">{colorFamilyLabel(category.color_key)}</span>
           </div>
           {#if category.description}<p class="cat-desc">{category.description}</p>{/if}
           {#if category.keywords?.length}
@@ -429,47 +480,88 @@
     margin-top: var(--space-2);
   }
 
-  .form-row {
-    display: flex;
-    align-items: flex-end;
-    gap: var(--space-3);
-    margin-bottom: var(--space-3);
+  .color-field {
+    border: 0;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
   }
 
-  .select-field {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    flex: 1;
+  .color-field legend {
+    padding: 0;
+    margin-bottom: 6px;
   }
 
-  .select-field select {
-    border: var(--border);
-    background: var(--paper);
+  .color-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(94px, 1fr));
+    gap: 6px;
+  }
+
+  .color-option {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 0 9px;
+    border: 1px solid var(--hairline);
+    background: var(--card);
     color: var(--ink);
-    border-radius: 0;
-    min-height: 48px;
-    padding: 0 var(--space-3);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .color-option input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+  }
+
+  .color-option:has(input:focus-visible) {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+  }
+
+  .color-option.selected {
+    border-color: var(--cat-color-solid, var(--ink));
+    background: var(--cat-color-tint, var(--paper));
+    color: var(--cat-color-text, var(--ink));
+  }
+
+  .color-swatch {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
+    background: var(--cat-color-solid, var(--muted));
+    border: 1px solid var(--ink);
   }
 
   .color-preview {
-    width: 48px;
-    height: 48px;
-    border: var(--border);
-    background: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--hairline);
+    border-left: 6px solid var(--cat-color-solid, var(--ink));
+    background: var(--cat-color-tint, var(--paper));
+    color: var(--cat-color-text, var(--ink));
+    font-family: var(--font-mono);
+    font-size: 11px;
   }
 
-  .cat-frontend { --cat-preview: var(--cat-frontend-solid); }
-  .cat-backend { --cat-preview: var(--cat-backend-solid); }
-  .cat-mobile { --cat-preview: var(--cat-mobile-solid); }
-  .cat-data { --cat-preview: var(--cat-data-solid); }
-  .cat-devops { --cat-preview: var(--cat-devops-solid); }
-  .cat-qa { --cat-preview: var(--cat-qa-solid); }
-  .cat-uiux { --cat-preview: var(--cat-uiux-solid); }
-  .cat-network { --cat-preview: var(--cat-network-solid); }
-  .cat-unclassified { --cat-preview: var(--cat-unclassified-solid); }
-
-  .color-preview { background: var(--cat-preview, var(--ink)); }
+  .color-preview-band {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
+    background: var(--cat-color-solid, var(--ink));
+    border: 1px solid var(--ink);
+  }
 
   .cat-grid {
     display: grid;
@@ -479,7 +571,7 @@
 
   .cat-card {
     border: var(--border);
-    border-left: 8px solid var(--cat-preview, var(--ink));
+    border-left: 6px solid var(--cat-color-solid, var(--ink));
     background: var(--card);
     padding: var(--space-3);
     display: flex;
@@ -491,6 +583,12 @@
     display: flex;
     align-items: baseline;
     gap: var(--space-2);
+  }
+
+  .cat-color {
+    margin-left: auto;
+    color: var(--cat-color-text, var(--muted));
+    white-space: nowrap;
   }
 
   .cat-code {
@@ -575,10 +673,9 @@
   .template-card { padding: 14px; min-height: 100%; }
   .template-name { font-size: 16px; }
   .template-desc { font-size: 13px; }
-  .cat-card { border-left: 3px solid var(--ink); padding: 14px; }
+  .cat-card { border-left: 6px solid var(--cat-color-solid, var(--ink)); padding: 14px; }
   .cat-name { font-size: 17px; }
   .kw-chip { border: 1px solid var(--hairline); background: var(--paper); font-size: 10.5px; padding: 1px 6px; }
-  .select-field select { border: 1px solid var(--ink); min-height: 44px; background: var(--card); }
   @media (max-width: 960px) { .template-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 640px) { .template-grid { grid-template-columns: 1fr; } .cat-grid { grid-template-columns: 1fr; } }
 </style>

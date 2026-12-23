@@ -606,7 +606,7 @@
               <div class="dist-row">
                 <span class="dist-label mono-meta">{row.label}</span>
                 <span class="dist-bar">
-                  <span class="dist-fill" style="width: {Math.round(row.share * 100)}%; background: var(--cat-{row.color_key}-solid)"></span>
+                  <span class="dist-fill" style="width: {Math.round(row.share * 100)}%; background: var(--cat-{row.color_key}-solid, var(--ink))"></span>
                 </span>
                 <span class="mono-meta dist-count">{row.count} · {formatPercent(row.share)}</span>
               </div>
@@ -792,7 +792,7 @@
               <span class="xray-bar">
                 <span
                   class="xray-fill"
-                  style="width: {Math.max(2, Math.round((match.score ?? 0) * 100))}%; background: var(--cat-{metaFor($taxonomy, match.code).key}-solid)"
+                  style="width: {Math.max(2, Math.round((match.score ?? 0) * 100))}%; background: var(--cat-{metaFor($taxonomy, match.code).key}-solid, var(--ink))"
                 ></span>
               </span>
               <span class="xray-score mono-meta">{formatPercent(match.score)}</span>

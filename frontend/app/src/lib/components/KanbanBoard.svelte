@@ -19,7 +19,7 @@
 
 <div class="board" aria-label="Başvuru kartları">
   {#each columnDefs as column (column.groupKey)}
-    <section class="lane" aria-label={column.short}>
+    <section class="lane" data-cat={column.key} aria-label={column.short}>
       <header class="lane-head">
         <span class="lane-title">
           <CategoryIcon icon={column.icon} size={16} />
@@ -60,6 +60,7 @@
     display: grid;
     grid-template-columns: 168px minmax(0, 1fr);
     border: 1px solid var(--hairline);
+    border-left: 6px solid var(--cat-color-solid, var(--ink));
     background: var(--card);
     min-height: 104px;
   }
@@ -72,7 +73,8 @@
     gap: 8px;
     padding: 10px 12px;
     border-right: 1px solid var(--hairline);
-    background: var(--paper);
+    background: var(--cat-color-tint, var(--paper));
+    color: var(--cat-color-text, var(--ink));
   }
 
   .lane-title {
@@ -84,17 +86,17 @@
     font-size: 11.5px;
     letter-spacing: 0.04em;
     line-height: 1.3;
-    color: var(--ink);
+    color: inherit;
   }
 
   .lane-title :global(svg) {
     flex: 0 0 auto;
-    color: var(--muted);
+    color: inherit;
     margin-top: 1px;
   }
 
   .lane-count {
-    color: var(--muted);
+    color: inherit;
     font-size: 11px;
   }
 

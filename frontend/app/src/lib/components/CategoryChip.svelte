@@ -18,7 +18,12 @@
   );
 </script>
 
-<span class="chip" class:small class:chip-unclassified={meta.groupKey === 'unclassified' || meta.unknown}>
+<span
+  class="chip"
+  class:small
+  class:chip-unclassified={meta.groupKey === 'unclassified' || meta.unknown}
+  data-cat={meta.key}
+>
   <CategoryIcon icon={meta.icon} size={small ? 12 : 14} />
   <span>{display}</span>
 </span>
@@ -29,9 +34,9 @@
     align-items: center;
     gap: 6px;
     padding: 3px 8px;
-    border: 1px solid var(--hairline);
-    background: var(--paper);
-    color: var(--ink);
+    border: 1px solid var(--cat-color-solid, var(--hairline));
+    background: var(--cat-color-tint, var(--paper));
+    color: var(--cat-color-text, var(--ink));
     border-radius: 0;
     font-family: var(--font-mono);
     font-size: 10.5px;
@@ -48,6 +53,5 @@
 
   .chip-unclassified {
     border-style: dashed;
-    color: var(--signal-text);
   }
 </style>

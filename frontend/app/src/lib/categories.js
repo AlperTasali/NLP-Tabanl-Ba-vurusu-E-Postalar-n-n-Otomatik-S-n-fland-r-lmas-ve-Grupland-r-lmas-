@@ -36,3 +36,29 @@ export const STATUS_LABELS = {
   accepted: 'Kabul',
   rejected: 'Ret',
 };
+
+// Şerit renk aileleri: kullanıcı 8 belirgin renk + nötr seçer. Şablonların
+// kullandığı ek anahtarlar (exam, career, club...) aynı görsel aileye bağlanır.
+export const COLOR_FAMILIES = [
+  { key: 'frontend', label: 'Kobalt', aliases: ['frontend', 'admin'] },
+  { key: 'backend', label: 'Vermilyon', aliases: ['backend'] },
+  { key: 'mobile', label: 'Mor', aliases: ['mobile', 'exam'] },
+  { key: 'data', label: 'Hardal', aliases: ['data'] },
+  { key: 'devops', label: 'Turkuaz', aliases: ['devops', 'assignment'] },
+  { key: 'qa', label: 'Pembe', aliases: ['qa'] },
+  { key: 'uiux', label: 'Turuncu', aliases: ['uiux', 'club'] },
+  { key: 'network', label: 'Yeşil', aliases: ['network', 'career'] },
+  { key: 'unclassified', label: 'Nötr', aliases: ['unclassified', 'noise'] },
+];
+
+const FAMILY_BY_KEY = new Map(
+  COLOR_FAMILIES.flatMap((family) => family.aliases.map((alias) => [alias, family])),
+);
+
+export function colorFamilyKey(colorKey) {
+  return (FAMILY_BY_KEY.get(colorKey) ?? COLOR_FAMILIES[COLOR_FAMILIES.length - 1]).key;
+}
+
+export function colorFamilyLabel(colorKey) {
+  return (FAMILY_BY_KEY.get(colorKey) ?? COLOR_FAMILIES[COLOR_FAMILIES.length - 1]).label;
+}

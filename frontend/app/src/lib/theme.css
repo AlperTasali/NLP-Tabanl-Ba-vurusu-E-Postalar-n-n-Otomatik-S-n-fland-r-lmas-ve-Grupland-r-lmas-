@@ -379,51 +379,19 @@ a:hover {
   text-underline-offset: 4px;
 }
 
-:root, [data-theme='dark'] {
-  /* Sadeleştirilmiş kategori paleti: renk yerine etiket + ikon + tipografi hiyerarşisi */
-  --cat-frontend-text: var(--ink);
-  --cat-frontend-tint: var(--paper);
-  --cat-frontend-solid: var(--ink);
-  --cat-backend-text: var(--ink);
-  --cat-backend-tint: var(--paper);
-  --cat-backend-solid: var(--ink);
-  --cat-mobile-text: var(--ink);
-  --cat-mobile-tint: var(--paper);
-  --cat-mobile-solid: var(--ink);
-  --cat-data-text: var(--ink);
-  --cat-data-tint: var(--paper);
-  --cat-data-solid: var(--ink);
-  --cat-devops-text: var(--ink);
-  --cat-devops-tint: var(--paper);
-  --cat-devops-solid: var(--ink);
-  --cat-qa-text: var(--ink);
-  --cat-qa-tint: var(--paper);
-  --cat-qa-solid: var(--ink);
-  --cat-uiux-text: var(--ink);
-  --cat-uiux-tint: var(--paper);
-  --cat-uiux-solid: var(--ink);
-  --cat-network-text: var(--ink);
-  --cat-network-tint: var(--paper);
-  --cat-network-solid: var(--ink);
-  --cat-exam-text: var(--ink);
-  --cat-exam-tint: var(--paper);
-  --cat-exam-solid: var(--ink);
-  --cat-assignment-text: var(--ink);
-  --cat-assignment-tint: var(--paper);
-  --cat-assignment-solid: var(--ink);
-  --cat-career-text: var(--ink);
-  --cat-career-tint: var(--paper);
-  --cat-career-solid: var(--ink);
-  --cat-club-text: var(--ink);
-  --cat-club-tint: var(--paper);
-  --cat-club-solid: var(--ink);
-  --cat-admin-text: var(--ink);
-  --cat-admin-tint: var(--paper);
-  --cat-admin-solid: var(--ink);
-  --cat-noise-text: var(--ink);
-  --cat-noise-tint: var(--paper);
-  --cat-noise-solid: var(--ink);
-  --cat-unclassified-text: var(--signal-text);
-  --cat-unclassified-tint: var(--paper);
-  --cat-unclassified-solid: var(--signal);
-}
+/* Kategori renk aileleri: data-cat taşıyan öğe kendi text/tint/solid üçlüsünü alır */
+[data-cat='frontend'] { --cat-color-text: var(--cat-frontend-text); --cat-color-tint: var(--cat-frontend-tint); --cat-color-solid: var(--cat-frontend-solid); }
+[data-cat='backend'] { --cat-color-text: var(--cat-backend-text); --cat-color-tint: var(--cat-backend-tint); --cat-color-solid: var(--cat-backend-solid); }
+[data-cat='mobile'] { --cat-color-text: var(--cat-mobile-text); --cat-color-tint: var(--cat-mobile-tint); --cat-color-solid: var(--cat-mobile-solid); }
+[data-cat='data'] { --cat-color-text: var(--cat-data-text); --cat-color-tint: var(--cat-data-tint); --cat-color-solid: var(--cat-data-solid); }
+[data-cat='devops'] { --cat-color-text: var(--cat-devops-text); --cat-color-tint: var(--cat-devops-tint); --cat-color-solid: var(--cat-devops-solid); }
+[data-cat='qa'] { --cat-color-text: var(--cat-qa-text); --cat-color-tint: var(--cat-qa-tint); --cat-color-solid: var(--cat-qa-solid); }
+[data-cat='uiux'] { --cat-color-text: var(--cat-uiux-text); --cat-color-tint: var(--cat-uiux-tint); --cat-color-solid: var(--cat-uiux-solid); }
+[data-cat='network'] { --cat-color-text: var(--cat-network-text); --cat-color-tint: var(--cat-network-tint); --cat-color-solid: var(--cat-network-solid); }
+[data-cat='unclassified'] { --cat-color-text: var(--cat-unclassified-text); --cat-color-tint: var(--cat-unclassified-tint); --cat-color-solid: var(--cat-unclassified-solid); }
+[data-cat='exam'] { --cat-color-text: var(--cat-exam-text); --cat-color-tint: var(--cat-exam-tint); --cat-color-solid: var(--cat-exam-solid); }
+[data-cat='assignment'] { --cat-color-text: var(--cat-assignment-text); --cat-color-tint: var(--cat-assignment-tint); --cat-color-solid: var(--cat-assignment-solid); }
+[data-cat='career'] { --cat-color-text: var(--cat-career-text); --cat-color-tint: var(--cat-career-tint); --cat-color-solid: var(--cat-career-solid); }
+[data-cat='club'] { --cat-color-text: var(--cat-club-text); --cat-color-tint: var(--cat-club-tint); --cat-color-solid: var(--cat-club-solid); }
+[data-cat='admin'] { --cat-color-text: var(--cat-admin-text); --cat-color-tint: var(--cat-admin-tint); --cat-color-solid: var(--cat-admin-solid); }
+[data-cat='noise'] { --cat-color-text: var(--cat-noise-text); --cat-color-tint: var(--cat-noise-tint); --cat-color-solid: var(--cat-noise-solid); }
