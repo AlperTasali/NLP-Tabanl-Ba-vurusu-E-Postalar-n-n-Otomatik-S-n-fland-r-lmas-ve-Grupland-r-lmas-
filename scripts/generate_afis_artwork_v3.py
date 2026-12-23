@@ -138,6 +138,8 @@ THEMES = {
     "v3": {
         "label": "V3 · Soğuk Analitik Göz",
         "funnel_mono": False,
+        "iris_fiber_opacity": 1.0,
+        "iris_pupil_stroke": 2.6,
         "wave_fill_color": None,
         "wave_fill_pattern": None,
         "wave_fill_pattern_opacity": 0.0,
@@ -1149,8 +1151,8 @@ if __name__ == "__main__":
     parser.add_argument(
         "--theme",
         choices=sorted(THEMES),
-        default="v1",
-        help="Merkez renk teması (varsayılan: kazanan v3.8 V1 Dönüşüm Merceği)",
+        default="v3",
+        help="Merkez renk teması (varsayılan: seçilen V3 Soğuk Analitik Göz)",
     )
     args = parser.parse_args()
     root = Path(__file__).resolve().parent.parent
