@@ -30,6 +30,7 @@
   let error = $state('');
   let success = $state('');
   let syncSummary = $state('');
+  let permissionDenied = $state(false);
 
   onMount(async () => {
     try {
@@ -46,7 +47,11 @@
       lastSyncAt = data.last_sync_at;
       provider = providerForHost(form.host);
     } catch (err) {
-      error = err.message || 'IMAP ayarları yüklenemedi.';
+      if (err?.status === 403) {
+        permissionDenied = true;
+      } else {
+        error = err.message || 'IMAP ayarları yüklenemedi.';
+      }
     } finally {
       loading = false;
     }
@@ -133,6 +138,19 @@
 
 {#if loading}
   <p class="mono-meta">Yükleniyor…</p>
+{:else if permissionDenied}
+  <section class="permission-card">
+    <span class="mono-label">Yönetici izni gerekli</span>
+    <h2 class="headline permission-title">IMAP ayarları yalnızca şirket yöneticisine açıktır</h2>
+    <p class="mono-meta permission-copy">
+      Sunucu bağlantısını ve gelen kutusu senkronunu şirket yöneticiniz yönetir.
+      Başvuruları görüntülemeye devam edebilirsiniz.
+    </p>
+    <div class="permission-links">
+      <a href="/applications">Başvurulara dön</a>
+      <a href="/">Ana sayfaya dön</a>
+    </div>
+  </section>
 {:else}
   {#if error}<Banner kind="error" title="Hata">{error}</Banner>{/if}
   {#if success}<Banner kind="success" title="Tamam">{success}</Banner>{/if}
@@ -368,5 +386,40 @@
     flex-wrap: wrap;
     gap: var(--space-3);
     margin-top: var(--space-4);
+  }
+
+  .permission-card {
+    max-width: 680px;
+    margin: 0 auto;
+    border: 1px solid var(--hairline);
+    border-top: 3px solid var(--ink);
+    background: var(--card);
+    padding: var(--space-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .permission-title {
+    font-size: 22px;
+    margin: 0;
+  }
+
+  .permission-copy {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+
+  .permission-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    margin-top: var(--space-2);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
   }
 </style>

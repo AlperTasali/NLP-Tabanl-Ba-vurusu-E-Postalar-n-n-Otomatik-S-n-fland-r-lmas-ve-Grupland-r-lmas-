@@ -51,7 +51,6 @@
     istatistik: 'İstatistik',
     'machine learning': 'Makine Öğrenmesi',
     'rest api': 'REST API',
-    'machine learning': 'Makine Öğrenmesi',
     linux: 'Linux',
     docker: 'Docker',
     kubernetes: 'Kubernetes',
@@ -116,6 +115,8 @@
   let shareState = $state(''); // '' | copied | shared
   let copying = $state(false);
   let downloading = $state(false);
+  let downloaded = $state(false);
+  let downloadTimer = null;
   let copyError = $state('');
   let downloadError = $state('');
   let dragActive = $state(false);
@@ -217,7 +218,6 @@
     await tick();
     if (!resultEl) return;
     resultEl.focus({ preventScroll: true });
-    if (!window.matchMedia('(max-width: 920px)').matches) return;
     resultEl.scrollIntoView({
       behavior: prefersReducedMotion() ? 'auto' : 'smooth',
       block: 'start',
@@ -231,6 +231,8 @@
     copyError = '';
     downloadError = '';
     shareState = '';
+    downloaded = false;
+    clearTimeout(downloadTimer);
     if (!text.trim() && !file) {
       error = 'Kendini anlatan kısa bir metin yaz veya PDF CV yükle.';
       textareaEl?.focus();
@@ -254,6 +256,8 @@
     copyError = '';
     downloadError = '';
     shareState = '';
+    downloaded = false;
+    clearTimeout(downloadTimer);
     await tick();
     if (prefersReducedMotion()) {
       formEl?.scrollIntoView({ block: 'start' });
@@ -344,7 +348,10 @@
     }
   }
 
-  onDestroy(() => clearTimeout(shareTimer));
+  onDestroy(() => {
+    clearTimeout(shareTimer);
+    clearTimeout(downloadTimer);
+  });
 
   function wrapLines(ctx, value, maxWidth) {
     const words = String(value ?? '').trim().split(/\s+/).filter(Boolean);
@@ -588,6 +595,9 @@
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
+      downloaded = true;
+      clearTimeout(downloadTimer);
+      downloadTimer = setTimeout(() => (downloaded = false), 2600);
     } catch {
       downloadError = 'Karne indirilemedi. Lütfen tekrar dene.';
     } finally {
@@ -605,28 +615,33 @@
 </svelte:head>
 
 <div class="discover">
-  <header class="page-head">
+  <header class="discover-head">
     <p class="eyebrow"><span class="kicker-sq" aria-hidden="true"></span> Giriş gerekmez · 20 saniye</p>
     <h1 class="display page-title">Alanını Bul</h1>
     <p class="page-sub">
       Ne yapmaktan keyif aldığını iki cümleyle anlat. Sana en yakın alanı, nedenini ve
       bu hafta atabileceğin ilk adımı gösterelim.
     </p>
-    <ul class="hero-points" aria-label="Nasıl çalışır">
-      <li>Hesap açmadan dene</li>
-      <li>PDF CV yükleyebilirsin</li>
-      <li>Yazdıkların kaydedilmez</li>
-    </ul>
+    <p class="hero-meta mono-label">
+      <span>Hesap açmadan dene</span>
+      <span aria-hidden="true">·</span>
+      <span>PDF CV yükleyebilirsin</span>
+      <span aria-hidden="true">·</span>
+      <span>Yazdıkların kaydedilmez</span>
+    </p>
   </header>
 
-  <div class="discover-grid">
-    <section class="form-panel" aria-labelledby="form-title">
-      <div class="panel-heading">
+  <section class="panel form-panel" aria-labelledby="form-title">
+    <div class="panel-heading">
+      <div>
+        <span class="step-tag mono-label">Adım 1</span>
         <h2 id="form-title" class="headline panel-title">Kendini anlat</h2>
-        <span class="mono-meta panel-step">1 / 1</span>
       </div>
+      <p class="panel-help">İki cümle yeterli; neyi sevdiğini ve neyi yapabildiğini yaz.</p>
+    </div>
 
-      <form bind:this={formEl} onsubmit={analyze} novalidate>
+    <form bind:this={formEl} onsubmit={analyze} novalidate>
+      <div class="field">
         <label class="field-label mono-label" for="discover-name">
           Adın <span class="field-optional">(opsiyonel)</span>
         </label>
@@ -639,14 +654,16 @@
           bind:value={displayName}
           placeholder="Karnede görünsün, örn. Yılmaz"
         />
+      </div>
 
+      <div class="field">
         <label class="field-label mono-label" for="discover-text">
           İlgi alanların, bildiğin araçlar ya da sevdiğin dersler
         </label>
         <textarea
           id="discover-text"
           class="text-input textarea"
-          rows="5"
+          rows="6"
           maxlength="15000"
           bind:this={textareaEl}
           bind:value={text}
@@ -656,254 +673,247 @@
           }}
           placeholder="Örn. Python ile veri analizi yaptım, görselleştirmeyi seviyorum. Makine öğrenmesi ilgimi çekiyor."
         ></textarea>
+      </div>
 
-        <div class="preset-block">
-          <span class="field-label mono-label">Hızlı başlangıç</span>
-          <div class="preset-row" role="group" aria-label="Örnek metinler">
-            {#each PRESETS as preset}
-              <button
-                type="button"
-                class="preset-chip"
-                class:selected={activePreset === preset.label}
-                aria-pressed={activePreset === preset.label}
-                onclick={() => applyPreset(preset)}
-              >
-                {preset.label}
-              </button>
-            {/each}
-          </div>
-        </div>
-
-        <div class="upload-wrap" class:drag-active={dragActive}>
-          <input
-            id="discover-file"
-            class="file-input"
-            type="file"
-            accept="application/pdf,.pdf"
-            bind:this={fileInput}
-            onchange={handleFile}
-            aria-describedby="file-hint"
-          />
-          <label
-            for="discover-file"
-            class="upload-box"
-            ondragover={handleDragOver}
-            ondragleave={handleDragLeave}
-            ondrop={handleDrop}
-          >
-            <span class="upload-plus" aria-hidden="true">+</span>
-            <span class="upload-copy">
-              <span class="upload-title">{fileName ? fileName : 'PDF CV yükle'}</span>
-              <span id="file-hint" class="upload-hint mono-meta">
-                {fileName ? 'Değiştirmek için tıkla' : 'Sürükle bırak veya seç · en fazla 5 MB'}
-              </span>
-            </span>
-          </label>
-          {#if fileName}
+      <div class="preset-block">
+        <span class="field-label mono-label">Emin değilsen bir örnekle başla</span>
+        <div class="preset-row" role="group" aria-label="Örnek metinler">
+          {#each PRESETS as preset}
             <button
               type="button"
-              class="file-clear"
-              onclick={clearFile}
-              aria-label={`${fileName} dosyasını kaldır`}
+              class="preset-chip"
+              class:selected={activePreset === preset.label}
+              aria-pressed={activePreset === preset.label}
+              onclick={() => applyPreset(preset)}
             >
-              ×
+              <span class="preset-check" aria-hidden="true">{activePreset === preset.label ? '✓' : '+'}</span>
+              {preset.label}
             </button>
-          {/if}
+          {/each}
         </div>
+      </div>
 
-        {#if error}
-          <div class="form-error" aria-live="polite">
-            <Banner kind="error" title="Kontrol et">{error}</Banner>
-          </div>
-        {/if}
-
-        <div class="submit-row">
-          <Button type="submit" variant="primary" loading={loading}>
-            {loading ? 'Alanın çıkarılıyor…' : 'Alanımı Bul'}
-          </Button>
-        </div>
-      </form>
-    </section>
-
-    <aside class="side-panel">
-      {#if loading}
-        <section class="result-card loading-card" role="status" aria-live="polite">
-          <span class="loading-mark" aria-hidden="true"></span>
-          <h2 class="headline loading-title">Alanın çıkarılıyor…</h2>
-          <p class="mono-meta">Metnindeki sinyalleri okuyup en yakın alanları sıralıyoruz.</p>
-        </section>
-      {:else if result}
-        <article class="result-card" tabindex="-1" bind:this={resultEl} aria-label="Alan analizi sonucu">
-          <header class="result-head">
-            <span class="eyebrow"><span class="kicker-sq" aria-hidden="true"></span> Alan karnesi</span>
-            {#if displayName.trim()}
-              <span class="result-name mono-meta">{displayName.trim()}</span>
-            {/if}
-          </header>
-
-          <div class="result-hero">
-            <div class="result-hero-copy">
-              <span class="result-category mono-label">
-                {result.predicted_category || 'Yön aranıyor'}
-              </span>
-              <h2 class="display result-archetype">
-                {result.archetype?.title ?? 'Keşif Modunda'}
-              </h2>
-            </div>
-            <span
-              class="result-mark"
-              data-cat={resultCategoryMeta().key}
-              aria-hidden="true"
-            >
-              <CategoryIcon icon={resultCategoryMeta().icon} size={36} />
+      <div class="upload-wrap" class:drag-active={dragActive}>
+        <input
+          id="discover-file"
+          class="file-input"
+          type="file"
+          accept="application/pdf,.pdf"
+          bind:this={fileInput}
+          onchange={handleFile}
+          aria-describedby="file-hint"
+        />
+        <label
+          for="discover-file"
+          class="upload-box"
+          ondragover={handleDragOver}
+          ondragleave={handleDragLeave}
+          ondrop={handleDrop}
+        >
+          <span class="upload-plus" aria-hidden="true">{fileName ? '↻' : '+'}</span>
+          <span class="upload-copy">
+            <span class="upload-title">{fileName ? fileName : 'PDF CV yükle (opsiyonel)'}</span>
+            <span id="file-hint" class="upload-hint mono-meta">
+              {fileName ? 'Değiştirmek için tıkla veya yeni dosya sürükle' : 'Sürükle bırak veya tıkla · en fazla 5 MB'}
             </span>
-          </div>
+          </span>
+        </label>
+        {#if fileName}
+          <button
+            type="button"
+            class="file-clear"
+            onclick={clearFile}
+            aria-label={`${fileName} dosyasını kaldır`}
+          >
+            ×
+          </button>
+        {/if}
+      </div>
 
-          <p class="result-summary">{result.archetype?.summary}</p>
+      {#if error}
+        <div class="form-error" aria-live="polite">
+          <Banner kind="error" title="Kontrol et">{error}</Banner>
+        </div>
+      {/if}
 
-          {#if result.archetype?.mini_project}
-            <section class="first-step" aria-labelledby="first-step-title">
-              <h3 id="first-step-title" class="mono-label first-step-label">
-                Bu haftanın ilk adımı
-              </h3>
-              <p>{result.archetype.mini_project}</p>
-            </section>
-          {/if}
+      <div class="submit-row">
+        <Button type="submit" variant="primary" loading={loading}>
+          {loading ? 'Alanın çıkarılıyor…' : 'Alanımı Bul'}
+        </Button>
+      </div>
+      <p class="form-privacy mono-meta">
+        Yazdıkların kaydedilmez; yalnızca bu analiz için kullanılır.
+      </p>
+    </form>
+  </section>
 
-          {#if result.top_matches?.length}
-            <section class="result-section" aria-labelledby="matches-title">
-              <h3 id="matches-title" class="mono-label section-label">En yakın 3 alan</h3>
-              <div class="matches">
-                {#each result.top_matches as match, index (match.category)}
-                  {@const meta = categoryMeta(match.category)}
-                  <div class="match-row">
-                    <span class="match-rank mono">{index + 1}</span>
-                    <span class="match-name" title={match.category}>
-                      <span
-                        class="match-icon"
-                        style="color: var(--cat-{meta.key}-text)"
-                        aria-hidden="true"
-                      >
-                        <CategoryIcon icon={meta.icon} size={14} />
-                      </span>
-                      {match.category}
-                    </span>
-                    <span class="match-bar" aria-hidden="true">
-                      <span
-                        class="match-fill"
-                        style="width: {Math.max(6, Math.min(100, Math.round(match.score * 100)))}%; background: var(--cat-{meta.key}-solid)"
-                      ></span>
-                    </span>
-                  </div>
-                {/each}
-              </div>
-            </section>
-          {/if}
+  {#if loading}
+    <section class="panel loading-card" role="status" aria-live="polite">
+      <span class="loading-mark" aria-hidden="true"></span>
+      <div>
+        <h2 class="headline loading-title">Alanın çıkarılıyor…</h2>
+        <p class="mono-meta">Metnindeki sinyalleri okuyup en yakın alanları sıralıyoruz.</p>
+      </div>
+    </section>
+  {:else if result}
+    <article class="panel result-card" tabindex="-1" bind:this={resultEl} aria-label="Alan analizi sonucu">
+      <header class="result-head">
+        <span class="eyebrow"><span class="kicker-sq" aria-hidden="true"></span> Alan karnesi</span>
+        {#if displayName.trim()}
+          <span class="result-name mono-meta">{displayName.trim()}</span>
+        {/if}
+      </header>
 
-          {#if reasonList.length || extraSkills.length}
-            <section class="result-section" aria-labelledby="signals-title">
-              <h3 id="signals-title" class="mono-label section-label">Öne çıkan sinyaller</h3>
-              <div class="tag-row">
-                {#each reasonList as reason}
-                  <span class="tag tag-strong">{skillLabel(reason)}</span>
-                {/each}
-                {#each extraSkills as skill}
-                  <span class="tag">{skillLabel(skill)}</span>
-                {/each}
-              </div>
-            </section>
-          {/if}
-
-          {#if result.recommended_skills?.length}
-            <section class="next-skills" aria-labelledby="next-skills-title">
-              <h3 id="next-skills-title" class="mono-label next-title">Sıradaki 3 beceri</h3>
-              <ol class="next-list">
-                {#each result.recommended_skills as skill, index}
-                  <li>
-                    <span class="next-no mono">{String(index + 1).padStart(2, '0')}</span>
-                    <span>{skillLabel(skill)}</span>
-                  </li>
-                {/each}
-              </ol>
-            </section>
-          {/if}
-
-          <footer class="result-footer">
-            <div class="result-actions-main">
-              <Button type="button" variant="ink" loading={downloading} onclick={downloadReport}>
-                {downloading ? 'Hazırlanıyor…' : 'Karneyi İndir (PNG)'}
-              </Button>
-              <Button type="button" variant="outline" loading={copying} onclick={copyResult}>
-                {shareState === 'copied'
-                  ? 'Kopyalandı'
-                  : shareState === 'shared'
-                    ? 'Paylaşıldı'
-                    : 'Paylaş / Kopyala'}
-              </Button>
-            </div>
-            <div class="result-actions-sub">
-              <button type="button" class="text-btn" onclick={retry}>Yeni bir şey dene</button>
-              <a class="apk-link mono-label" href="/downloads/tasnif.apk" download>
-                Android uygulaması
-              </a>
-            </div>
-            {#if copyError}
-              <p class="action-error mono-meta" role="alert">{copyError}</p>
-            {/if}
-            {#if downloadError}
-              <p class="action-error mono-meta" role="alert">{downloadError}</p>
-            {/if}
-            <p class="privacy-note mono-meta">
-              Yazdıkların kaydedilmez; yalnızca bu analiz için kullanılır.
-            </p>
-          </footer>
-        </article>
-      {:else}
-        <section class="promise-card" aria-labelledby="promise-title">
-          <span class="eyebrow"><span class="kicker-sq" aria-hidden="true"></span> Sana ne vereceğiz?</span>
-          <h2 id="promise-title" class="headline promise-title">
-            İki cümleden sana özel bir yol haritası.
+      <div class="result-hero">
+        <div class="result-hero-copy">
+          <span class="result-category mono-label">
+            {result.predicted_category || 'Yön aranıyor'}
+          </span>
+          <h2 class="display result-archetype">
+            {result.archetype?.title ?? 'Keşif Modunda'}
           </h2>
-          <ol class="promise-list">
-            <li>
-              <span class="promise-no display">01</span>
-              <div>
-                <h3 class="heap">Yakın olduğun alan</h3>
-                <p>Seni en iyi anlatan çalışma profili ve kısa bir açıklama.</p>
-              </div>
-            </li>
-            <li>
-              <span class="promise-no display">02</span>
-              <div>
-                <h3>Neden bu alan?</h3>
-                <p>Metninde öne çıkan sinyaller ve diğer yakın alanlar.</p>
-              </div>
-            </li>
-            <li>
-              <span class="promise-no display">03</span>
-              <div>
-                <h3>Bu hafta ilk adım</h3>
-                <p>Yapabileceğin somut bir mini proje ve sıradaki 3 beceri.</p>
-              </div>
-            </li>
-          </ol>
-          <p class="promise-foot mono-meta">
-            Sonucu PNG karne olarak indirebilir veya arkadaşlarınla paylaşabilirsin.
-          </p>
+        </div>
+        <span
+          class="result-mark"
+          data-cat={resultCategoryMeta().key}
+          aria-hidden="true"
+        >
+          <CategoryIcon icon={resultCategoryMeta().icon} size={36} />
+        </span>
+      </div>
+
+      <p class="result-summary">{result.archetype?.summary}</p>
+
+      {#if result.archetype?.mini_project}
+        <section class="first-step" aria-labelledby="first-step-title">
+          <h3 id="first-step-title" class="mono-label first-step-label">
+            Bu haftanın ilk adımı
+          </h3>
+          <p>{result.archetype.mini_project}</p>
         </section>
       {/if}
-    </aside>
-  </div>
+
+      {#if result.top_matches?.length}
+        <section class="result-section" aria-labelledby="matches-title">
+          <h3 id="matches-title" class="mono-label section-label">En yakın 3 alan</h3>
+          <div class="matches">
+            {#each result.top_matches as match, index (match.category)}
+              {@const meta = categoryMeta(match.category)}
+              <div class="match-row">
+                <span class="match-rank mono">{index + 1}</span>
+                <span class="match-name" title={match.category}>
+                  <span
+                    class="match-icon"
+                    style="color: var(--cat-{meta.key}-text)"
+                    aria-hidden="true"
+                  >
+                    <CategoryIcon icon={meta.icon} size={15} />
+                  </span>
+                  {match.category}
+                </span>
+                <span class="match-bar" aria-hidden="true">
+                  <span
+                    class="match-fill"
+                    style="width: {Math.max(6, Math.min(100, Math.round(match.score * 100)))}%; background: var(--cat-{meta.key}-solid)"
+                  ></span>
+                </span>
+              </div>
+            {/each}
+          </div>
+        </section>
+      {/if}
+
+      {#if reasonList.length || extraSkills.length}
+        <section class="result-section" aria-labelledby="signals-title">
+          <h3 id="signals-title" class="mono-label section-label">Öne çıkan sinyaller</h3>
+          <div class="tag-row">
+            {#each reasonList as reason}
+              <span class="tag tag-strong">{skillLabel(reason)}</span>
+            {/each}
+            {#each extraSkills as skill}
+              <span class="tag">{skillLabel(skill)}</span>
+            {/each}
+          </div>
+        </section>
+      {/if}
+
+      {#if result.recommended_skills?.length}
+        <section class="next-skills" aria-labelledby="next-skills-title">
+          <h3 id="next-skills-title" class="mono-label next-title">Sıradaki 3 beceri</h3>
+          <ol class="next-list">
+            {#each result.recommended_skills as skill, index}
+              <li>
+                <span class="next-no mono">{String(index + 1).padStart(2, '0')}</span>
+                <span>{skillLabel(skill)}</span>
+              </li>
+            {/each}
+          </ol>
+        </section>
+      {/if}
+
+      <footer class="result-footer">
+        <div class="result-actions-main">
+          <Button type="button" variant="ink" loading={downloading} onclick={downloadReport}>
+            {downloading ? 'Hazırlanıyor…' : downloaded ? 'Karne indirildi ✓' : 'Karneyi İndir (PNG)'}
+          </Button>
+          <Button type="button" variant="outline" loading={copying} onclick={copyResult}>
+            {shareState === 'copied'
+              ? 'Kopyalandı ✓'
+              : shareState === 'shared'
+                ? 'Paylaşıldı ✓'
+                : 'Paylaş / Kopyala'}
+          </Button>
+        </div>
+        <div class="result-actions-sub">
+          <Button type="button" variant="outline" onclick={retry}>Yeni bir şey dene</Button>
+          <a class="apk-link mono-label" href="/downloads/tasnif.apk" download>
+            Android uygulaması ↓
+          </a>
+        </div>
+        {#if copyError}
+          <p class="action-error mono-meta" role="alert">{copyError}</p>
+        {/if}
+        {#if downloadError}
+          <p class="action-error mono-meta" role="alert">{downloadError}</p>
+        {/if}
+        <p class="privacy-note mono-meta">
+          Bu karne cihazında oluşturuldu; yazdıkların sunucuda saklanmaz.
+        </p>
+      </footer>
+    </article>
+  {:else}
+    <section class="how-section" aria-labelledby="how-title">
+      <span id="how-title" class="mono-label section-eyebrow">Sana ne vereceğiz?</span>
+      <div class="how-grid">
+        <div class="how-step">
+          <span class="how-no display">01</span>
+          <h3>Yakın olduğun alan</h3>
+          <p>Seni en iyi anlatan çalışma profili ve kısa bir açıklama.</p>
+        </div>
+        <div class="how-step">
+          <span class="how-no display">02</span>
+          <h3>Neden bu alan?</h3>
+          <p>Metninde öne çıkan sinyaller ve diğer yakın alanlar.</p>
+        </div>
+        <div class="how-step">
+          <span class="how-no display">03</span>
+          <h3>Bu hafta ilk adım</h3>
+          <p>Yapabileceğin somut bir mini proje ve sıradaki 3 beceri.</p>
+        </div>
+      </div>
+    </section>
+  {/if}
 </div>
 
 <style>
   .discover {
-    max-width: 1120px;
+    max-width: 820px;
     margin: 0 auto;
+    padding: 12px 0 56px;
   }
 
-  .page-head {
-    margin-bottom: var(--space-5);
+  .discover-head {
+    margin-bottom: 32px;
   }
 
   .eyebrow {
@@ -928,84 +938,80 @@
   }
 
   .page-title {
-    font-size: clamp(38px, 5vw, 54px);
-    margin: var(--space-2) 0 var(--space-2);
+    font-size: clamp(40px, 6vw, 58px);
+    line-height: 1;
+    letter-spacing: -0.01em;
+    margin: 12px 0 14px;
   }
 
   .page-sub {
     color: var(--muted);
     margin: 0;
-    max-width: 64ch;
-    font-size: 16px;
-    line-height: 1.6;
+    max-width: 58ch;
+    font-size: 17px;
+    line-height: 1.65;
   }
 
-  .hero-points {
+  .hero-meta {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2) var(--space-4);
-    list-style: none;
-    padding: 0;
-    margin: var(--space-3) 0 0;
+    gap: 6px 10px;
+    margin: 16px 0 0;
     color: var(--muted);
-    font-family: var(--font-mono);
     font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0.02em;
+    line-height: 1.5;
   }
 
-  .hero-points li {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-  }
-
-  .hero-points li::before {
-    content: '';
-    width: 5px;
-    height: 5px;
-    background: var(--ink);
-    display: inline-block;
-  }
-
-  .discover-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
-    gap: var(--space-5);
-    align-items: start;
+  .panel {
+    border: 1px solid var(--hairline);
+    background: var(--card);
+    padding: clamp(22px, 4vw, 34px);
   }
 
   .form-panel {
-    scroll-margin-top: 76px;
-    border: 1px solid var(--hairline);
     border-top: 3px solid var(--ink);
-    background: var(--card);
-    padding: var(--space-5);
   }
 
   .panel-heading {
     display: flex;
-    align-items: baseline;
+    align-items: flex-end;
     justify-content: space-between;
     gap: var(--space-3);
-    padding-bottom: var(--space-3);
-    margin-bottom: var(--space-4);
+    flex-wrap: wrap;
+    padding-bottom: 18px;
+    margin-bottom: 26px;
     border-bottom: 1px solid var(--hairline);
   }
 
-  .panel-title {
-    font-size: 22px;
+  .step-tag {
+    display: block;
+    color: var(--signal-text);
+    margin-bottom: 6px;
   }
 
-  .panel-step {
+  .panel-title {
+    font-size: 24px;
+    margin: 0;
+    line-height: 1.1;
+  }
+
+  .panel-help {
+    margin: 0;
     color: var(--muted);
-    letter-spacing: 0.04em;
+    font-size: 13px;
+    line-height: 1.45;
+    max-width: 34ch;
+  }
+
+  .field {
+    margin-bottom: 22px;
   }
 
   .field-label {
     display: block;
     color: var(--ink);
-    margin-bottom: 7px;
+    margin-bottom: 8px;
+    line-height: 1.4;
   }
 
   .field-optional {
@@ -1022,11 +1028,11 @@
     border-radius: 0;
     background: var(--paper);
     color: var(--ink);
-    padding: 12px 14px;
+    padding: 13px 15px;
+    font-family: var(--font-body);
     font-size: 16px;
-    line-height: 1.5;
-    margin-bottom: var(--space-4);
-    transition: border-color 0.12s ease;
+    line-height: 1.55;
+    transition: border-color 0.12s ease, box-shadow 0.12s ease;
   }
 
   .text-input:hover {
@@ -1045,39 +1051,52 @@
   }
 
   .textarea {
-    min-height: 138px;
+    min-height: 160px;
     resize: vertical;
   }
 
   .preset-block {
-    margin-bottom: var(--space-4);
+    margin-bottom: 24px;
   }
 
   .preset-row {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2);
+    gap: 8px;
   }
 
   .preset-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
     border: 1px solid var(--hairline);
     background: var(--paper);
     color: var(--ink);
     border-radius: 0;
-    min-height: 44px;
-    padding: 0 12px;
-    font-family: var(--font-mono);
-    font-size: 10.5px;
+    min-height: 46px;
+    padding: 0 14px;
+    font-family: var(--font-body);
+    font-size: 13px;
     font-weight: 600;
-    letter-spacing: 0.035em;
     line-height: 1.25;
     text-align: left;
-    transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+    transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
+  }
+
+  .preset-check {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--signal-text);
+    line-height: 1;
   }
 
   .preset-chip:hover {
     border-color: var(--ink);
     background: var(--card);
+  }
+
+  .preset-chip:active {
+    transform: translateY(1px);
   }
 
   .preset-chip.selected {
@@ -1086,15 +1105,19 @@
     color: var(--paper);
   }
 
+  .preset-chip.selected .preset-check {
+    color: var(--brass);
+  }
+
   .upload-wrap {
     position: relative;
     display: flex;
     align-items: stretch;
     gap: var(--space-2);
-    margin-bottom: var(--space-4);
+    margin-bottom: 22px;
     border: 1px dashed var(--hairline);
     background: var(--paper);
-    padding: 8px;
+    padding: 10px;
     transition: border-color 0.12s ease, background-color 0.12s ease;
   }
 
@@ -1122,21 +1145,21 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    min-height: 56px;
-    padding: 6px 10px;
+    min-height: 64px;
+    padding: 8px 12px;
     cursor: pointer;
   }
 
   .file-input:focus-visible + .upload-box {
-    outline: 2px solid var(--ink);
+    outline: 2px solid var(--signal);
     outline-offset: 2px;
   }
 
   .upload-plus {
     display: inline-grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
     flex: 0 0 auto;
     border: 1px solid var(--ink);
     color: var(--ink);
@@ -1148,7 +1171,7 @@
   .upload-copy {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
     min-width: 0;
   }
 
@@ -1176,6 +1199,7 @@
     color: var(--ink);
     font-size: 20px;
     line-height: 1;
+    transition: background-color 0.12s ease, color 0.12s ease;
   }
 
   .file-clear:hover {
@@ -1188,87 +1212,32 @@
     margin-bottom: var(--space-3);
   }
 
-  .submit-row {
-    margin-top: var(--space-2);
-  }
-
   .submit-row :global(.btn) {
     width: 100%;
-    min-height: 50px;
+    min-height: 52px;
+    font-size: 13px;
   }
 
-  .side-panel {
-    min-width: 0;
-  }
-
-  .promise-card {
-    border: 1px solid var(--hairline);
-    background: var(--card);
-    padding: var(--space-5);
-    position: relative;
-    overflow: hidden;
-  }
-
-  .promise-title {
-    font-size: clamp(23px, 2.4vw, 30px);
-    margin: var(--space-2) 0 var(--space-4);
-    max-width: 20ch;
-    line-height: 1.18;
-  }
-
-  .promise-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .promise-list li {
-    display: flex;
-    gap: var(--space-3);
-    padding: var(--space-3) 0;
-    border-top: 1px solid var(--hairline);
-  }
-
-  .promise-no {
-    flex: 0 0 auto;
-    width: 34px;
-    font-size: 18px;
-    color: var(--signal-text);
-    line-height: 1.3;
-  }
-
-  .promise-list h3 {
-    font-size: 15px;
-    font-weight: 700;
-    margin: 0 0 3px;
-    font-stretch: 108%;
-  }
-
-  .promise-list p {
-    margin: 0;
+  .form-privacy {
+    margin: 12px 0 0;
     color: var(--muted);
-    font-size: 13.5px;
+    font-size: 11px;
     line-height: 1.5;
-  }
-
-  .promise-foot {
-    margin: var(--space-3) 0 0;
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--hairline);
-    color: var(--muted);
-    line-height: 1.55;
+    text-align: center;
   }
 
   .loading-card {
-    min-height: 260px;
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: var(--space-2);
+    align-items: center;
+    gap: var(--space-4);
+    margin-top: 28px;
     border-top: 3px solid var(--ink);
+    min-height: 150px;
+  }
+
+  .loading-title {
+    font-size: 24px;
+    margin: 0 0 4px;
   }
 
   .loading-card p {
@@ -1276,33 +1245,68 @@
     color: var(--muted);
   }
 
-  .loading-title {
-    font-size: 24px;
-    margin: 0;
-  }
-
   .loading-mark {
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
+    flex: 0 0 auto;
     background: var(--signal);
     animation: loading-step 1.4s steps(4) infinite;
   }
 
   @keyframes loading-step {
-    0% {
-      transform: rotate(0deg);
-    }
-    100% {
-      transform: rotate(360deg);
-    }
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+
+  .how-section {
+    margin-top: 40px;
+    padding-top: 28px;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .section-eyebrow {
+    color: var(--muted);
+    display: block;
+    margin-bottom: 20px;
+  }
+
+  .how-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+
+  .how-step {
+    min-width: 0;
+  }
+
+  .how-no {
+    display: block;
+    color: var(--signal-text);
+    font-size: 22px;
+    line-height: 1;
+    margin-bottom: 10px;
+  }
+
+  .how-step h3 {
+    margin: 0 0 6px;
+    font-size: 16px;
+    font-weight: 800;
+    font-stretch: 108%;
+  }
+
+  .how-step p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.55;
   }
 
   .result-card {
-    scroll-margin-top: 76px;
-    border: 1px solid var(--hairline);
+    scroll-margin-top: 88px;
+    margin-top: 28px;
     border-top: 3px solid var(--ink);
-    background: var(--card);
-    padding: var(--space-5);
+    padding: clamp(24px, 4vw, 38px);
     overflow-wrap: anywhere;
     animation: rise 0.35s var(--ease-out-expo);
   }
@@ -1316,7 +1320,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
-    margin-bottom: var(--space-4);
+    margin-bottom: 24px;
   }
 
   .result-name {
@@ -1332,7 +1336,7 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: var(--space-3);
+    gap: var(--space-4);
   }
 
   .result-hero-copy {
@@ -1342,19 +1346,19 @@
   .result-category {
     display: block;
     color: var(--muted);
-    margin-bottom: 6px;
+    margin-bottom: 8px;
   }
 
   .result-archetype {
-    font-size: clamp(30px, 4vw, 42px);
+    font-size: clamp(32px, 5vw, 46px);
     line-height: 1.06;
     margin: 0;
   }
 
   .result-mark {
     flex: 0 0 auto;
-    width: 70px;
-    height: 70px;
+    width: 76px;
+    height: 76px;
     display: grid;
     place-items: center;
     border: 2px solid var(--cat-color-solid, var(--ink));
@@ -1363,51 +1367,52 @@
   }
 
   .result-summary {
-    margin: var(--space-3) 0 var(--space-4);
+    margin: 22px 0 28px;
     color: var(--muted);
-    font-size: 15px;
-    line-height: 1.6;
+    font-size: 16px;
+    line-height: 1.65;
   }
 
   .first-step {
     border: 1px solid var(--hairline);
     border-left: 4px solid var(--signal);
     background: var(--paper);
-    padding: var(--space-3) var(--space-4);
-    margin-bottom: var(--space-5);
+    padding: 18px 20px;
+    margin-bottom: 30px;
   }
 
   .first-step-label {
     color: var(--signal-text);
-    margin-bottom: 5px;
+    margin-bottom: 6px;
   }
 
   .first-step p {
     margin: 0;
-    line-height: 1.55;
+    line-height: 1.6;
     font-weight: 500;
+    font-size: 15px;
   }
 
   .result-section {
-    margin-bottom: var(--space-4);
+    margin-bottom: 28px;
   }
 
   .section-label {
     color: var(--muted);
-    margin: 0 0 var(--space-2);
+    margin: 0 0 12px;
   }
 
   .matches {
     display: flex;
     flex-direction: column;
-    gap: 9px;
+    gap: 12px;
   }
 
   .match-row {
     display: grid;
-    grid-template-columns: 18px minmax(0, 1.15fr) minmax(82px, 1.2fr);
+    grid-template-columns: 20px minmax(0, 1.1fr) minmax(100px, 1.3fr);
     align-items: center;
-    gap: var(--space-2);
+    gap: 12px;
   }
 
   .match-rank {
@@ -1419,9 +1424,9 @@
   .match-name {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
     min-width: 0;
-    font-size: 12.5px;
+    font-size: 13.5px;
     font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
@@ -1435,7 +1440,7 @@
 
   .match-bar {
     display: block;
-    height: 8px;
+    height: 10px;
     background: var(--hairline);
     overflow: hidden;
   }
@@ -1448,14 +1453,14 @@
   .tag-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
   }
 
   .tag {
     border: 1px solid var(--hairline);
     background: var(--paper);
     color: var(--ink);
-    padding: 4px 9px;
+    padding: 5px 10px;
     font-family: var(--font-mono);
     font-size: 11px;
     font-weight: 500;
@@ -1470,13 +1475,13 @@
   .next-skills {
     border: 1px solid var(--hairline);
     background: var(--paper);
-    padding: var(--space-3) var(--space-4);
-    margin: var(--space-4) 0 var(--space-5);
+    padding: 18px 20px;
+    margin: 0 0 30px;
   }
 
   .next-title {
     color: var(--muted);
-    margin-bottom: var(--space-2);
+    margin-bottom: 10px;
   }
 
   .next-list {
@@ -1491,10 +1496,10 @@
     display: flex;
     align-items: baseline;
     gap: var(--space-3);
-    padding: 7px 0;
+    padding: 9px 0;
     border-top: 1px solid var(--hairline);
     font-weight: 600;
-    font-size: 14px;
+    font-size: 14.5px;
   }
 
   .next-list li:first-child {
@@ -1516,51 +1521,43 @@
 
   .result-footer {
     border-top: 1px solid var(--hairline);
-    padding-top: var(--space-4);
+    padding-top: 26px;
   }
 
-  .result-actions-main {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin-bottom: var(--space-3);
-  }
-
+  .result-actions-main,
   .result-actions-sub {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-3);
-    margin-bottom: var(--space-3);
+    gap: 10px;
   }
 
-  .text-btn {
-    border: 0;
-    background: transparent;
-    padding: 6px 0;
-    min-height: 36px;
-    color: var(--ink);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    text-decoration: underline;
-    text-underline-offset: 3px;
+  .result-actions-main {
+    margin-bottom: 12px;
   }
 
-  .text-btn:hover {
-    color: var(--signal-text);
+  .result-actions-main :global(.btn) {
+    min-height: 48px;
+    flex: 1 1 200px;
+  }
+
+  .result-actions-sub {
+    margin-bottom: 18px;
+  }
+
+  .result-actions-sub :global(.btn) {
+    min-height: 44px;
   }
 
   .apk-link {
     display: inline-flex;
     align-items: center;
-    min-height: 36px;
+    min-height: 44px;
+    padding: 0 4px;
     color: var(--muted);
     text-decoration: underline;
     text-underline-offset: 3px;
-    font-size: 10.5px;
+    font-size: 11px;
   }
 
   .apk-link:hover {
@@ -1568,7 +1565,7 @@
   }
 
   .action-error {
-    margin: 0 0 var(--space-2);
+    margin: 0 0 10px;
     color: var(--error-text);
     line-height: 1.45;
   }
@@ -1580,65 +1577,72 @@
     line-height: 1.5;
   }
 
-  @media (max-width: 920px) {
-    .discover-grid {
-      grid-template-columns: 1fr;
-      gap: var(--space-4);
+  @media (max-width: 760px) {
+    .discover {
+      padding-top: 4px;
     }
 
-    .result-card,
-    .promise-card,
-    .form-panel {
-      padding: var(--space-4);
+    .discover-head {
+      margin-bottom: 24px;
     }
 
-    .result-card,
-    .form-panel {
-      scroll-margin-top: 128px;
-    }
-  }
-
-  @media (max-width: 560px) {
     .page-title {
-      font-size: 36px;
+      font-size: 42px;
     }
 
     .page-sub {
-      font-size: 15px;
+      font-size: 15.5px;
     }
 
-    .panel-heading {
-      margin-bottom: var(--space-3);
+    .how-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 18px;
     }
 
-    .match-row {
-      grid-template-columns: 16px minmax(0, 1.25fr) minmax(54px, 0.9fr);
-      gap: 6px;
+    .how-step {
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr);
+      column-gap: 10px;
     }
 
-    .match-name {
-      font-size: 11.5px;
+    .how-no {
+      grid-row: 1 / span 2;
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .how-step h3 {
+      margin-bottom: 3px;
+    }
+
+    .result-card {
+      scroll-margin-top: 76px;
+    }
+
+    .result-archetype {
+      font-size: 32px;
     }
 
     .result-mark {
-      width: 56px;
-      height: 56px;
+      width: 58px;
+      height: 58px;
+    }
+
+    .match-row {
+      grid-template-columns: 16px minmax(0, 1.25fr) minmax(64px, 0.9fr);
+      gap: 8px;
+    }
+
+    .match-name {
+      font-size: 12.5px;
     }
 
     .result-actions-main :global(.btn) {
-      flex: 1 1 150px;
-    }
-
-    .upload-wrap {
-      padding: 6px;
-    }
-
-    .upload-box {
-      padding: 4px 6px;
+      flex: 1 1 100%;
     }
   }
 
-  @media (max-width: 360px) {
+  @media (max-width: 380px) {
     .match-bar {
       display: none;
     }

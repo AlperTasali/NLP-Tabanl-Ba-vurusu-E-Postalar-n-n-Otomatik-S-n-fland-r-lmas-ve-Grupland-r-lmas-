@@ -415,3 +415,14 @@ a:hover {
     animation: none !important;
   }
 }
+
+
+/* Klavye odak halkası: tüm etkileşimli öğelerde görünür olsun */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}

@@ -14,6 +14,7 @@
   import { STATUS_LABELS } from '#lib/categories.js';
   import { buildColumns, effectiveKeyFor, groupKeyFor, metaFor, taxonomy } from '#lib/taxonomy.js';
   import { api } from '#lib/api.js';
+  import { session } from '#lib/store.js';
   import { formatDateTime, formatPercent } from '#lib/tr.js';
 
   let items = $state([]);
@@ -553,8 +554,10 @@
       {filtering || refreshing ? 'Yükleniyor…' : `${resultCount} sonuç`}
     </span>
     <div class="toolbar-actions">
-      <Button type="button" variant="outline" loading={exportBusy} onclick={exportCsv}>CSV indir</Button>
-      <Button type="button" variant="outline" loading={syncBusy} onclick={syncNow}>Senkronize et</Button>
+      {#if $session.user?.role_code === 'admin'}
+        <Button type="button" variant="outline" loading={exportBusy} onclick={exportCsv}>CSV indir</Button>
+        <Button type="button" variant="outline" loading={syncBusy} onclick={syncNow}>Senkronize et</Button>
+      {/if}
     </div>
   </div>
 </form>

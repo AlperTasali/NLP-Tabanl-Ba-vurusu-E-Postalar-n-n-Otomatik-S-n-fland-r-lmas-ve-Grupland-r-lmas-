@@ -131,7 +131,9 @@
         <a href="/applications" class:active={isActive('/applications')} aria-current={isActive('/applications') ? 'page' : undefined}>Başvurular</a>
         <a href="/test-email" class:active={isActive('/test-email')} aria-current={isActive('/test-email') ? 'page' : undefined}>Test E-postası</a>
         <a href="/logs" class:active={isActive('/logs')} aria-current={isActive('/logs') ? 'page' : undefined}>İşlem Günlüğü</a>
-        <a href="/imap" class:active={isActive('/imap')} aria-current={isActive('/imap') ? 'page' : undefined}>IMAP</a>
+        {#if $session.user.role_code === 'admin'}
+          <a href="/imap" class:active={isActive('/imap')} aria-current={isActive('/imap') ? 'page' : undefined}>IMAP</a>
+        {/if}
         <a href="/profile" class:active={isActive('/profile')} aria-current={isActive('/profile') ? 'page' : undefined}>Şirket</a>
         {#if $taxonomy.profile === 'custom'}
           <a href="/workspace" class:active={isActive('/workspace')} aria-current={isActive('/workspace') ? 'page' : undefined}>Atölye</a>
@@ -160,7 +162,7 @@
         <button type="button" class="logout-btn" onclick={handleLogout}>Çıkış</button>
       </div>
     </header>
-  {:else}
+  {:else if path === '/'}
     <button
       type="button"
       class="theme-btn theme-btn-fixed"
@@ -178,13 +180,57 @@
         {/if}
       </svg>
     </button>
+  {:else}
+    <header class="public-topbar">
+      <a class="brand" href="/" aria-label="TASNİF ana sayfa">
+        <BrandMark size={26} />
+        <span class="brand-word">TASNİF</span>
+      </a>
+      <nav class="public-nav" aria-label="Genel menü">
+        <a href="/" class:active={path === '/'} aria-current={path === '/' ? 'page' : undefined}>Ana sayfa</a>
+        <a
+          href="/discover"
+          class:active={isActive('/discover')}
+          aria-current={isActive('/discover') ? 'page' : undefined}
+        >Alanını Bul</a>
+        <a href="/downloads/tasnif.apk" download>Android APK</a>
+        {#if path !== '/login'}
+          <a href="/login">Giriş</a>
+        {/if}
+        {#if path !== '/register'}
+          <a class="public-cta" href="/register">Kayıt ol</a>
+        {/if}
+      </nav>
+      <button
+        type="button"
+        class="theme-btn"
+        onclick={toggleTheme}
+        aria-label={theme === 'dark' ? 'Açık moda geç' : 'Koyu moda geç'}
+        title={theme === 'dark' ? 'Açık mod' : 'Koyu mod'}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" />
+          {#if theme === 'dark'}
+            <rect x="5" y="5" width="14" height="14" fill="currentColor" />
+          {:else}
+            <path d="M12 3v18" stroke="currentColor" stroke-width="2" />
+            <path d="M12 3h9v18h-9z" fill="currentColor" />
+          {/if}
+        </svg>
+      </button>
+    </header>
   {/if}
 
   {#if protectedToast}
     <div class="protected-toast" role="status">{protectedToast}</div>
   {/if}
 
-  <main id="main-content" class="page" class:page-wide={$session.user} class:page-landing={path === '/'}>
+  <main
+    id="main-content"
+    class="page"
+    class:page-wide={$session.user || path === '/discover' || path === '/stand'}
+    class:page-landing={path === '/'}
+  >
     {@render children()}
   </main>
 {:else}
@@ -236,6 +282,103 @@
     }
     100% {
       transform: rotate(360deg);
+    }
+  }
+
+  .public-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: flex;
+    align-items: stretch;
+    gap: 0 var(--space-4);
+    min-height: 56px;
+    padding: 0 var(--space-5);
+    background: var(--paper);
+    border-bottom: 1px solid var(--ink);
+  }
+
+  .public-topbar .brand {
+    padding: 6px 0;
+    gap: 10px;
+    flex: 0 0 auto;
+  }
+
+  .public-topbar .brand-word {
+    font-size: 17px;
+    letter-spacing: 0.06em;
+  }
+
+  .public-nav {
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+    justify-content: flex-end;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+
+  .public-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .public-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 56px;
+    padding: 0 12px;
+    color: var(--muted);
+    text-decoration: none;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.035em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    transition: color 0.12s ease, border-color 0.12s ease;
+  }
+
+  .public-nav a:hover {
+    color: var(--ink);
+    border-bottom-color: var(--hairline);
+  }
+
+  .public-nav a.active {
+    color: var(--ink);
+    border-bottom-color: var(--signal);
+  }
+
+  .public-nav .public-cta {
+    color: var(--ink);
+    border-bottom-color: var(--ink);
+  }
+
+  .public-topbar .theme-btn {
+    align-self: center;
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--hairline);
+    flex: 0 0 auto;
+  }
+
+  @media (max-width: 720px) {
+    .public-topbar {
+      padding: 0 var(--space-3);
+      gap: 0 8px;
+    }
+
+    .public-nav a {
+      min-height: 48px;
+      padding: 0 9px;
+    }
+
+    .public-topbar .theme-btn {
+      width: 36px;
+      height: 36px;
     }
   }
 

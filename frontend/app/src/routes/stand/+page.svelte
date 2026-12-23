@@ -3,7 +3,6 @@
   import { onDestroy, onMount, tick } from 'svelte';
 
   import Banner from '#lib/components/Banner.svelte';
-  import BrandMark from '#lib/components/BrandMark.svelte';
   import Button from '#lib/components/Button.svelte';
   import CategoryIcon from '#lib/components/CategoryIcon.svelte';
   import { api } from '#lib/api.js';
@@ -202,10 +201,6 @@
 
 <div class="stand">
   <header class="stand-head">
-    <a class="stand-brand" href="/" aria-label="TASNİF ana sayfa">
-      <BrandMark size={30} />
-      <span class="stand-brand-word">TASNİF</span>
-    </a>
     <span class="eyebrow">
       <span class="kicker-sq" aria-hidden="true"></span>
       Sergi gönderimi
@@ -347,22 +342,7 @@
     min-width: 0;
   }
 
-  .stand-brand {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    color: var(--ink);
-    text-decoration: none;
-    align-self: flex-start;
-    margin-bottom: var(--space-2);
-  }
 
-  .stand-brand-word {
-    font-weight: 900;
-    font-stretch: 125%;
-    letter-spacing: 0.08em;
-    font-size: 18px;
-  }
 
   .eyebrow {
     display: inline-flex;

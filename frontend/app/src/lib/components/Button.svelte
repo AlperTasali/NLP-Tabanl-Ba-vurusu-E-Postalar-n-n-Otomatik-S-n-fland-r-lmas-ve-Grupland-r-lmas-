@@ -55,6 +55,15 @@
     background: var(--hairline);
   }
 
+  .btn:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+  }
+
+  .btn:not(:disabled):active {
+    transform: translateY(1px);
+  }
+
   .btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;

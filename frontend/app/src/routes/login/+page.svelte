@@ -55,6 +55,7 @@
   <title>Giriş yap — TASNİF</title>
 </svelte:head>
 
+<a class="back-link mono-label" href="/">← Ana sayfaya dön</a>
 <div class="login-wrap">
   <section class="hero">
     <a class="hero-link" href="/" aria-label="TASNİF ana sayfa">
@@ -109,6 +110,21 @@
 </div>
 
 <style>
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    margin-bottom: 10px;
+    color: var(--muted);
+    text-decoration: none;
+  }
+
+  .back-link:hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
   .login-wrap {
     border: var(--border);
     background: var(--card);

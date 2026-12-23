@@ -59,6 +59,7 @@
   <title>Kayıt ol — TASNİF</title>
 </svelte:head>
 
+<a class="back-link mono-label" href="/">← Ana sayfaya dön</a>
 <div class="reg-wrap">
   <div class="reg-brand">
     <a class="reg-brand-link" href="/" aria-label="TASNİF ana sayfa">
@@ -123,8 +124,22 @@
 </div>
 
 <style>
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    margin-bottom: 10px;
+    color: var(--muted);
+    text-decoration: none;
+  }
+
+  .back-link:hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
   .reg-brand {
-    padding-right: 52px;
     display: flex;
     align-items: center;
     justify-content: space-between;
