@@ -371,6 +371,10 @@
       gap: 0 8px;
     }
 
+    .public-nav {
+      justify-content: flex-start;
+    }
+
     .public-nav a {
       min-height: 48px;
       padding: 0 9px;
