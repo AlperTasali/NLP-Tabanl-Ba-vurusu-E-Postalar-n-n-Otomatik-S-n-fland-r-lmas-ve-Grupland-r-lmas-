@@ -3,7 +3,6 @@
 
   import BrandMark from '#lib/components/BrandMark.svelte';
   import Button from '#lib/components/Button.svelte';
-  import CategoryChip from '#lib/components/CategoryChip.svelte';
   import PosterEye from '#lib/components/PosterEye.svelte';
   import { login, session } from '#lib/store.js';
 
@@ -52,35 +51,6 @@
     },
   ];
 
-  const PREVIEW = [
-    {
-      key: 'frontend',
-      label: 'Frontend',
-      cards: [
-        { subject: 'Frontend Developer başvurusu', who: 'Zeynep Kaya', conf: '%95' },
-        { subject: 'React geliştirici ilanı', who: 'React ekibi', conf: '%88' },
-        { subject: 'Arayüz geliştirici stajı', who: 'Deniz Arslan', conf: '%86' },
-      ],
-    },
-    {
-      key: 'backend',
-      label: 'Backend',
-      cards: [
-        { subject: 'Backend Developer başvurusu', who: 'Mert Demir', conf: '%95' },
-        { subject: 'Django API geliştiricisi', who: 'Mert Demir', conf: '%91' },
-        { subject: 'Python backend stajı', who: 'Selin Koç', conf: '%87' },
-      ],
-    },
-    {
-      key: 'data',
-      label: 'Data',
-      cards: [
-        { subject: 'Veri bilimci başvurusu', who: 'Elif Şahin', conf: '%93' },
-        { subject: 'Makine öğrenmesi stajı', who: 'Can Aydın', conf: '%89' },
-        { subject: 'Veri görselleştirme analizi', who: 'Selin Koç', conf: '%92' },
-      ],
-    },
-  ];
 </script>
 
 <svelte:head>
@@ -136,7 +106,7 @@
         {/if}
       </div>
       <p class="mono-meta hero-note">
-        Üç demo dolu: İK · 15 CV, Öğrenci · 17 mail, Atölye · 10 mail. Girişsiz denemek için:
+        Üç hazır demo: İK, Öğrenci ve Atölye panoları. Girişsiz denemek için:
         <a href="/discover">Alanını Bul →</a>
       </p>
     </div>
@@ -145,16 +115,6 @@
       <PosterEye />
     </div>
   </section>
-
-  <div class="marquee" aria-hidden="true">
-    <div class="marquee-track">
-      {#each [0, 1] as copy}
-        <span class="marquee-chunk">
-          IMAP SENKRON + PDF METİN ÇIKARMA + MAKİNE ÖĞRENMESİ SINIFLANDIRMA + KANBAN + TÜRKÇE/İNGİLİZCE + AUDIT İZİ +&nbsp;
-        </span>
-      {/each}
-    </div>
-  </div>
 
   <section class="flow reveal" style="--d:80ms" aria-label="Nasıl çalışır">
     <h2 class="headline section-title">Dört adımda gerçekleşir</h2>
@@ -165,26 +125,6 @@
           <h3 class="headline flow-name">{step.title}</h3>
           <p class="flow-text">{step.text}</p>
         </article>
-      {/each}
-    </div>
-  </section>
-
-  <section class="preview reveal" style="--d:80ms" aria-label="Ürün önizlemesi">
-    <h2 class="headline section-title">Kanban şeritleri</h2>
-    <div class="preview-board">
-      {#each PREVIEW as lane (lane.key)}
-        <div class="preview-lane lane-{lane.key}">
-          <span class="preview-lane-name mono-label">{lane.label}</span>
-          <div class="preview-cards">
-            {#each lane.cards as card}
-              <div class="preview-card">
-                <CategoryChip categoryValue={lane.key === 'frontend' ? 'Frontend Developer' : lane.key === 'backend' ? 'Backend Developer' : 'Data Scientist'} small />
-                <span class="preview-subject">{card.subject}</span>
-                <span class="preview-meta mono-meta">{card.who} · güven {card.conf}</span>
-              </div>
-            {/each}
-          </div>
-        </div>
       {/each}
     </div>
   </section>
@@ -375,31 +315,9 @@
     justify-self: end;
   }
 
-  .marquee {
-    background: var(--ink);
-    color: var(--paper);
-    border: var(--border);
-    overflow: hidden;
-    padding: var(--space-3) 0;
-    margin-bottom: var(--space-7);
-  }
 
-  .marquee-track {
-    display: flex;
-    width: max-content;
-    animation: marquee-x 26s linear infinite;
-    font-family: var(--font-mono);
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    white-space: nowrap;
-  }
 
   /* WCAG 2.2.2: hareketli içerik hover/odakta durur */
-  .marquee:hover .marquee-track,
-  .marquee:focus-within .marquee-track {
-    animation-play-state: paused;
-  }
 
   .section-title {
     font-size: 30px;
@@ -450,73 +368,15 @@
     line-height: 1.55;
   }
 
-  .preview {
-    margin-bottom: var(--space-7);
-  }
 
-  .preview-board {
-    border: var(--border);
-    box-shadow: 8px 8px 0 var(--hard-shadow);
-    background: var(--card);
-    display: flex;
-    flex-direction: column;
-  }
 
-  .preview-lane {
-    display: grid;
-    grid-template-columns: 150px 1fr;
-    border-bottom: 1px solid var(--hairline);
-  }
 
-  .preview-lane:last-child {
-    border-bottom: 0;
-  }
 
-  .preview-lane-name {
-    padding: var(--space-3);
-    border-right: var(--border);
-    display: flex;
-    align-items: flex-start;
-  }
 
-  .lane-frontend .preview-lane-name {
-    background: var(--cat-frontend-tint);
-    color: var(--cat-frontend-text);
-  }
-  .lane-backend .preview-lane-name {
-    background: var(--cat-backend-tint);
-    color: var(--cat-backend-text);
-  }
-  .lane-data .preview-lane-name {
-    background: var(--cat-data-tint);
-    color: var(--cat-data-text);
-  }
 
-  .preview-cards {
-    display: flex;
-    gap: var(--space-3);
-    padding: var(--space-3);
-    overflow-x: auto;
-  }
 
-  .preview-card {
-    flex: 1 0 230px;
-    border: var(--border);
-    background: var(--paper);
-    padding: var(--space-3);
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    align-items: flex-start;
-  }
 
-  .preview-subject {
-    font-weight: 600;
-  }
 
-  .preview-meta {
-    color: var(--muted);
-  }
 
   .stats-band {
     display: grid;
@@ -596,14 +456,6 @@
       gap: var(--space-3);
     }
 
-    .preview-lane {
-      grid-template-columns: 1fr;
-    }
-
-    .preview-lane-name {
-      border-right: 0;
-      border-bottom: var(--border);
-    }
   }
 
   @media (max-width: 560px) {
@@ -619,5 +471,46 @@
     .section-title {
       font-size: 26px;
     }
+  }
+
+  /* sade landing */
+  .landing { max-width: 1240px; padding-bottom: 40px; }
+  .landing-bar { padding: 16px 56px 16px 0; border-bottom: 1px solid var(--ink); }
+  .brand-word { font-size: 17px; letter-spacing: 0.06em; }
+  .landing-nav { gap: 20px; }
+  .nav-link { font-size: 11px; letter-spacing: 0.04em; color: var(--muted); }
+  .nav-link:hover { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--ink); }
+  .nav-cta { border: 1px solid var(--ink); background: var(--ink); color: var(--paper); padding: 8px 12px; font-size: 11px; }
+  .nav-cta:hover { background: var(--signal); border-color: var(--signal); }
+  .hero { padding: 48px 0 40px; gap: clamp(24px, 4vw, 56px); }
+  .kicker { color: var(--muted); margin-bottom: 14px; font-size: 10.5px; }
+  .kicker-sq { width: 8px; height: 8px; background: var(--signal); border: 0; }
+  .hero-title { font-size: clamp(42px, 6.4vw, 76px); letter-spacing: 0.005em; margin-bottom: 16px; }
+  .hero-sub { font-size: 16px; line-height: 1.6; color: var(--muted); max-width: 50ch; margin-bottom: 20px; }
+  .hero-ctas { gap: 10px; }
+  .hero-note { margin-top: 14px; font-size: 11.5px; }
+  .hero-visual { max-width: 640px; }
+  .section-title { font-size: 24px; margin-bottom: 14px; }
+  .flow { margin-bottom: 36px; }
+  .flow-grid { gap: 10px; }
+  .flow-card { border: 1px solid var(--hairline); background: var(--card); padding: 16px; transition: border-color 0.12s ease; }
+  .flow-card:hover { border-color: var(--ink); transform: none; box-shadow: none; }
+  .flow-no { font-size: 22px; color: var(--muted); margin-bottom: 10px; }
+  .flow-name { font-size: 17px; margin-bottom: 6px; }
+  .flow-text { color: var(--muted); font-size: 14px; line-height: 1.5; }
+  .stats-band { border: 1px solid var(--hairline); border-top: 2px solid var(--ink); background: var(--card); padding: 20px 16px; gap: 16px; margin-bottom: 16px; }
+  .big-num { font-size: 34px; }
+  .proof-line { font-size: 11.5px; margin-bottom: 28px; }
+  .landing-foot { border-top: 1px solid var(--hairline); padding-top: 12px; font-size: 11px; }
+  @media (max-width: 720px) {
+    .landing-bar { align-items: flex-start; padding-right: 56px; gap: 10px; }
+    .landing-nav { gap: 14px; }
+    .hero { padding: 32px 0 28px; }
+    .hero-sub { font-size: 15px; }
+    .stats-band { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 480px) {
+    .stats-band { grid-template-columns: 1fr; }
+    .hero-ctas :global(.btn) { flex: 1 1 auto; }
   }
 </style>

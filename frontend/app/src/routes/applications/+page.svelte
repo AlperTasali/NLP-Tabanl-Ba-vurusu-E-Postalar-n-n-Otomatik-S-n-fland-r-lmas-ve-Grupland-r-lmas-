@@ -1,6 +1,4 @@
 <script>
-  import { onMount } from 'svelte';
-
   import Banner from '#lib/components/Banner.svelte';
   import Button from '#lib/components/Button.svelte';
   import CategoryChip from '#lib/components/CategoryChip.svelte';
@@ -47,6 +45,17 @@
   let ordering = $state(savedPrefs.ordering ?? '');
   let dateFrom = $state(savedPrefs.dateFrom ?? '');
   let dateTo = $state(savedPrefs.dateTo ?? '');
+  let refreshing = $state(false);
+  let filtering = $state(false);
+  let bulkCategory = $state('');
+  let resultCount = $state(0);
+
+  const hasActiveFilters = $derived(
+    !!(search || statusFilter || categoryFilter || dateFrom || dateTo),
+  );
+  const categoryFilterLabel = $derived(
+    categoryFilter ? metaFor($taxonomy, categoryFilter).short : '',
+  );
 
   let selectedIds = $state([]);
   let actionMessage = $state('');
@@ -70,7 +79,7 @@
     try {
       const res = await api.imap.sync();
       actionMessage = `Senkron tamamlandı: ${res.saved} yeni başvuru eklendi (${res.fetched} posta çekildi, ${res.duplicates} mükerrer atlandı, ${res.failed} hatalı).`;
-      await load();
+      await load(currentParams());
     } catch (err) {
       error = err.message || 'Senkron başarısız.';
     } finally {
@@ -119,6 +128,21 @@
     if (view === 'analitik') loadAnalytics();
   });
 
+  let loadTimer = null;
+  let loadSeq = 0;
+  let initializedNewIds = false;
+
+  function currentParams() {
+    return {
+      search: search.trim(),
+      status: statusFilter,
+      category: categoryFilter,
+      ordering,
+      date_from: dateFrom,
+      date_to: dateTo,
+    };
+  }
+
   function groupColumns(list) {
     const grouped = Object.fromEntries(columnDefs.map((c) => [c.groupKey, []]));
     for (const item of list) {
@@ -128,52 +152,106 @@
     return grouped;
   }
 
-  async function load() {
-    loading = true;
+  async function load(params = currentParams()) {
+    const seq = ++loadSeq;
     error = '';
+    if (params.date_from && params.date_to && params.date_from > params.date_to) {
+      filtering = false;
+      error = 'Başlangıç tarihi bitiş tarihinden sonra olamaz.';
+      return;
+    }
+    if (!items.length) loading = true;
+    else refreshing = true;
     try {
-      const params = {
-        search,
-        status: statusFilter,
-        category: categoryFilter,
-        ordering,
-        date_from: dateFrom,
-        date_to: dateTo,
-      };
       const [listData, summaryData] = await Promise.all([
         api.applications.listAll(params),
         api.applications.summary(),
       ]);
+      if (seq !== loadSeq) return;
       items = listData;
       summary = summaryData;
+      resultCount = listData.length;
       columns = groupColumns(listData);
       selectedIds = selectedIds.filter((id) => listData.some((i) => i.id === id));
 
-      const lastSeenRaw = localStorage.getItem(LAST_SEEN_KEY);
-      if (lastSeenRaw) {
-        const lastSeen = Number(lastSeenRaw);
-        newIds = new Set(
-          listData
-            .filter((i) => i.created_at && new Date(i.created_at).getTime() > lastSeen)
-            .map((i) => i.id),
-        );
-      } else {
-        newIds = new Set();
+      if (!initializedNewIds) {
+        initializedNewIds = true;
+        const lastSeenRaw = localStorage.getItem(LAST_SEEN_KEY);
+        if (lastSeenRaw) {
+          const lastSeen = Number(lastSeenRaw);
+          newIds = new Set(
+            listData
+              .filter((i) => i.created_at && new Date(i.created_at).getTime() > lastSeen)
+              .map((i) => i.id),
+          );
+        } else {
+          newIds = new Set();
+        }
+        localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
       }
-      localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
     } catch (err) {
+      if (seq !== loadSeq) return;
       error = err.message || 'Başvurular yüklenemedi.';
     } finally {
-      loading = false;
+      if (seq === loadSeq) {
+        loading = false;
+        refreshing = false;
+        filtering = false;
+      }
     }
   }
 
-  onMount(load);
+  function scheduleLoad() {
+    filtering = true;
+    clearTimeout(loadTimer);
+    loadTimer = setTimeout(() => load(currentParams()), 140);
+  }
+
+  // Arama yazarken kısa debounce; diğer filtreler anında bu effect üzerinden yenilenir.
+  $effect(() => {
+    const value = searchDraft.trim();
+    if (value === search) return;
+    const timer = setTimeout(() => {
+      search = value;
+    }, 280);
+    return () => clearTimeout(timer);
+  });
+
+  $effect(() => {
+    // Bağımlılıkları açıkça oku: filtre değişince istek yenilenir.
+    const params = currentParams();
+    clearTimeout(loadTimer);
+    if (params.date_from && params.date_to && params.date_from > params.date_to) {
+      error = 'Başlangıç tarihi bitiş tarihinden sonra olamaz.';
+      filtering = false;
+      return;
+    }
+    error = '';
+    scheduleLoad();
+    return () => clearTimeout(loadTimer);
+  });
+
+  $effect(() => {
+    // Taksonomi (profil) sonradan yüklendiğinde Kanban sütunlarını eşle.
+    const profile = $taxonomy.profile;
+    const categoryCount = $taxonomy.categories?.length ?? 0;
+    if (items.length) columns = groupColumns(items);
+  });
 
   function applySearch(event) {
     event.preventDefault();
-    search = searchDraft.trim();
-    load();
+    const value = searchDraft.trim();
+    if (value === search) load(currentParams());
+    else search = value;
+  }
+
+  function clearFilters() {
+    searchDraft = '';
+    search = '';
+    statusFilter = '';
+    categoryFilter = '';
+    dateFrom = '';
+    dateTo = '';
   }
 
   async function handleMove(itemId, columnKey) {
@@ -190,7 +268,7 @@
       summary = await api.applications.summary();
     } catch (err) {
       error = `Kart taşınamadı: ${err.message}`;
-      await load();
+      await load(currentParams());
     }
   }
 
@@ -261,7 +339,7 @@
       await api.applications.delete(detail.id);
       selected = null;
       detail = null;
-      await load();
+      await load(currentParams());
     } catch (err) {
       error = err.message || 'Başvuru silinemedi.';
     } finally {
@@ -276,7 +354,8 @@
       const res = await api.applications.bulk({ ids: [...selectedIds], ...payload });
       error = '';
       selectedIds = [];
-      await load();
+      bulkCategory = '';
+      await load(currentParams());
       actionMessage = `${res.updated} kayıt güncellendi${res.skipped ? `, ${res.skipped} atlandı` : ''}.`;
     } catch (err) {
       error = err.message || 'Toplu işlem başarısız.';
@@ -317,7 +396,7 @@
       // PATCH cevabı yalnızca değiştirilen alanları içerir; tam detayı yeniden çek.
       await api.applications.patch(detail.id, payload);
       detail = await api.applications.get(detail.id);
-      await load();
+      await load(currentParams());
     } catch (err) {
       error = err.message || 'Güncelleme başarısız.';
     } finally {
@@ -326,7 +405,6 @@
     await refreshDetailExtras();
   }
 
-  const totalForBar = $derived(summary?.total || 1);
 </script>
 
 <svelte:head>
@@ -353,94 +431,82 @@
       <span class="mono-label">toplam başvuru</span>
     </div>
     <div class="stat">
-      <span class="stat-num display" class:stat-alert={summary.unclassified > 0}>
-        {summary.unclassified}
-      </span>
+      <span class="stat-num display" class:stat-alert={summary.unclassified > 0}>{summary.unclassified}</span>
       <span class="mono-label">sınıflandırılmamış</span>
     </div>
-    <div class="dist" aria-label="Kategori dağılımı">
-      {#each columnDefs as col (col.groupKey)}
-        {@const count =
-          col.groupKey === 'unclassified'
-            ? (summary.unclassified ?? 0)
-            : (summary.by_category?.[col.code] ?? 0)}
-        <div class="dist-row">
-          <span class="dist-label mono-meta">
-            <CategoryIcon icon={col.icon} size={13} />
-            {col.groupKey === 'unclassified' ? 'Sınıflandırılmamış' : col.short}
-          </span>
-          <span class="dist-bar"><span class="dist-fill fill-{col.key}" style="width: {Math.round((count / totalForBar) * 100)}%"></span></span>
-          <span class="mono-meta dist-count">{count}</span>
-        </div>
-      {/each}
+    <div class="stat stat-status">
+      <span class="mono-label">Durum dağılımı</span>
+      <span class="stat-meta mono-meta">
+        {Object.entries(summary.by_status ?? {})
+          .map(([key, count]) => `${STATUS_LABELS[key] ?? key} ${count}`)
+          .join(' · ') || '—'}
+      </span>
     </div>
-    <p class="mono-meta last-sync">
-      Son senkron: {summary.last_sync_at ? formatDateTime(summary.last_sync_at) : 'henüz yok'}
-    </p>
-    {#if summary.by_status && Object.keys(summary.by_status).length}
-      <p class="mono-meta status-summary">
-        Durumlar:
-        {#each Object.entries(summary.by_status) as [value, count]}
-          <span class="status-chip">{STATUS_LABELS[value] ?? value}: {count}</span>
-        {/each}
-      </p>
-    {/if}
+    <div class="stat stat-info">
+      <span class="mono-label">Son senkron</span>
+      <span class="stat-meta mono-meta">{summary.last_sync_at ? formatDateTime(summary.last_sync_at) : 'Henüz senkron yok'}</span>
+    </div>
   </section>
 {/if}
 
 <form class="toolbar" onsubmit={applySearch} role="search">
-  <label class="search-box">
-    <span class="mono-label">Ara</span>
-    <input
-      type="search"
-      placeholder="Konu, gönderen ara…"
-      bind:value={searchDraft}
-      aria-label="Başvurularda ara"
-    />
-  </label>
-  <Button type="submit" variant="ink">Ara</Button>
-  <label class="select-box">
-    <span class="mono-label">Durum</span>
-    <select bind:value={statusFilter} onchange={load} aria-label="Duruma göre filtrele">
-      <option value="">Tümü</option>
-      {#each Object.entries(STATUS_LABELS) as [value, label]}
-        <option {value}>{label}</option>
-      {/each}
-    </select>
-  </label>
-  <label class="select-box">
-    <span class="mono-label">Kategori</span>
-    <select bind:value={categoryFilter} onchange={load} aria-label="Kategoriye göre filtrele">
-      <option value="">Tümü</option>
-      <option value="unclassified">Sınıflandırılmamış</option>
-      {#each columnDefs.filter((c) => c.groupKey !== 'unclassified') as col}
-        <option value={col.code}>{col.short}</option>
-      {/each}
-    </select>
-  </label>
-  <label class="select-box">
-    <span class="mono-label">Sırala</span>
-    <select bind:value={ordering} onchange={load} aria-label="Sıralama">
-      <option value="">Tarih (yeni→eski)</option>
-      <option value="sent_at">Tarih (eski→yeni)</option>
-      <option value="-confidence_score">Güven (yüksek→düşük)</option>
-      <option value="confidence_score">Güven (düşük→yüksek)</option>
-    </select>
-  </label>
-  <label class="select-box">
-    <span class="mono-label">Başlangıç</span>
-    <input type="date" bind:value={dateFrom} onchange={load} aria-label="Başlangıç tarihi" />
-  </label>
-  <label class="select-box">
-    <span class="mono-label">Bitiş</span>
-    <input type="date" bind:value={dateTo} onchange={load} aria-label="Bitiş tarihi" />
-  </label>
-  <Button type="button" variant="outline" loading={exportBusy} onclick={exportCsv}>
-    CSV indir
-  </Button>
-  <Button type="button" variant="ink" loading={syncBusy} onclick={syncNow}>
-    Senkronize et
-  </Button>
+  <div class="toolbar-row toolbar-primary">
+    <label class="search-box">
+      <span class="mono-label">Arama</span>
+      <input
+        type="search"
+        placeholder="Konu, gönderen veya e-posta ara…"
+        bind:value={searchDraft}
+        aria-label="Başvurularda ara"
+      />
+    </label>
+    <label class="select-box">
+      <span class="mono-label">Durum</span>
+      <select bind:value={statusFilter} aria-label="Duruma göre filtrele">
+        <option value="">Tümü</option>
+        {#each Object.entries(STATUS_LABELS) as [value, label]}
+          <option {value}>{label}</option>
+        {/each}
+      </select>
+    </label>
+    <label class="select-box">
+      <span class="mono-label">Kategori</span>
+      <select bind:value={categoryFilter} aria-label="Kategoriye göre filtrele">
+        <option value="">Tümü</option>
+        <option value="unclassified">Sınıflandırılmamış</option>
+        {#each columnDefs.filter((c) => c.groupKey !== 'unclassified') as col}
+          <option value={col.code}>{col.short}</option>
+        {/each}
+      </select>
+    </label>
+    <Button type="submit" variant="ink">Ara</Button>
+  </div>
+  <div class="toolbar-row toolbar-secondary">
+    <label class="select-box">
+      <span class="mono-label">Başlangıç</span>
+      <input type="date" bind:value={dateFrom} aria-label="Başlangıç tarihi" />
+    </label>
+    <label class="select-box">
+      <span class="mono-label">Bitiş</span>
+      <input type="date" bind:value={dateTo} aria-label="Bitiş tarihi" />
+    </label>
+    <label class="select-box">
+      <span class="mono-label">Sırala</span>
+      <select bind:value={ordering} aria-label="Sıralama">
+        <option value="">Tarih (yeni→eski)</option>
+        <option value="sent_at">Tarih (eski→yeni)</option>
+        <option value="-confidence_score">Güven (yüksek→düşük)</option>
+        <option value="confidence_score">Güven (düşük→yüksek)</option>
+      </select>
+    </label>
+    <span class="result-count mono-meta" aria-live="polite">
+      {filtering || refreshing ? 'Yükleniyor…' : `${resultCount} sonuç`}
+    </span>
+    <div class="toolbar-actions">
+      <Button type="button" variant="outline" loading={exportBusy} onclick={exportCsv}>CSV indir</Button>
+      <Button type="button" variant="outline" loading={syncBusy} onclick={syncNow}>Senkronize et</Button>
+    </div>
+  </div>
 </form>
 
 {#if actionMessage}
@@ -458,7 +524,7 @@
     </Button>
     <label class="bulk-cat">
       <span class="mono-label">Kategori</span>
-      <select id="bulk-category" aria-label="Toplu kategori">
+      <select bind:value={bulkCategory} aria-label="Toplu kategori">
         <option value="">Seç…</option>
         <option value="unclassified">Sınıflandırılmamış</option>
         {#each columnDefs.filter((c) => c.groupKey !== 'unclassified') as col}
@@ -470,10 +536,8 @@
       type="button"
       variant="primary"
       loading={bulkBusy}
-      onclick={() => {
-        const v = document.getElementById('bulk-category')?.value;
-        if (v) applyBulk({ manual_category: v });
-      }}
+      disabled={!bulkCategory}
+      onclick={() => applyBulk({ manual_category: bulkCategory })}
     >
       Uygula
     </Button>
@@ -481,35 +545,28 @@
   </div>
 {/if}
 
-{#if search || statusFilter || categoryFilter || dateFrom || dateTo}
+{#if hasActiveFilters}
   <div class="active-filters">
-    <span class="mono-label">Filtreler:</span>
+    <span class="mono-label">Aktif filtreler</span>
     {#if search}
       <FilterChip
         label={`arama: ${search}`}
         onremove={() => {
           search = '';
           searchDraft = '';
-          load();
         }}
       />
     {/if}
     {#if statusFilter}
       <FilterChip
         label={`durum: ${STATUS_LABELS[statusFilter]}`}
-        onremove={() => {
-          statusFilter = '';
-          load();
-        }}
+        onremove={() => (statusFilter = '')}
       />
     {/if}
     {#if categoryFilter}
       <FilterChip
-        label={`kategori: ${categoryFilter === 'unclassified' ? 'Sınıflandırılmamış' : categoryFilter}`}
-        onremove={() => {
-          categoryFilter = '';
-          load();
-        }}
+        label={`kategori: ${categoryFilterLabel}`}
+        onremove={() => (categoryFilter = '')}
       />
     {/if}
     {#if dateFrom || dateTo}
@@ -518,10 +575,10 @@
         onremove={() => {
           dateFrom = '';
           dateTo = '';
-          load();
         }}
       />
     {/if}
+    <button type="button" class="clear-filters" onclick={clearFilters}>Tümünü temizle</button>
   </div>
 {/if}
 
@@ -603,12 +660,16 @@
     <Skeleton rows={4} />
   {:else if items.length === 0}
     <EmptyState
-      title="Başvuru yok"
-      hint="Bu filtrelerle başvuru bulunamadı veya IMAP senkronu henüz çalışmadı. IMAP ayarlarından senkron başlatmayı dene."
+      title={hasActiveFilters ? 'Eşleşen kayıt yok' : 'Henüz başvuru yok'}
+      hint={hasActiveFilters
+        ? 'Seçili filtrelere uyan bir kayıt bulunamadı. Filtreleri temizleyip yeniden dene.'
+        : 'IMAP senkronu henüz çalışmadı ya da kutu boş. IMAP ayarlarından bağlantıyı kontrol et.'}
     >
-      <Button variant="outline" onclick={() => (window.location.href = '/imap')}>
-        IMAP ayarlarına git
-      </Button>
+      {#if hasActiveFilters}
+        <Button variant="outline" onclick={clearFilters}>Filtreleri temizle</Button>
+      {:else}
+        <Button variant="outline" onclick={() => (window.location.href = '/imap')}>IMAP ayarlarına git</Button>
+      {/if}
     </EmptyState>
   {:else if view === 'kanban'}
     {#if $taxonomy.profile === 'custom'}
@@ -1635,6 +1696,447 @@
 
     .dist {
       grid-column: 1 / -1;
+    }
+  }
+
+  /* ---- sade arayüz katmanı: odak, hiyerarşi, mobil ---- */
+  .page-head {
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .page-title {
+    font-size: clamp(26px, 3vw, 34px);
+    line-height: 1;
+  }
+  .summary-band {
+    display: flex;
+    align-items: stretch;
+    flex-wrap: wrap;
+    border: 1px solid var(--hairline);
+    background: var(--card);
+    padding: 0;
+    gap: 0;
+    margin-bottom: 12px;
+  }
+  .stat {
+    padding: 11px 18px;
+    border-right: 1px solid var(--hairline);
+    min-width: 140px;
+    gap: 2px;
+  }
+  .stat-num {
+    font-size: 30px;
+    line-height: 1;
+  }
+  .stat-alert {
+    color: var(--signal-text);
+  }
+  .stat-status {
+    flex: 1 1 220px;
+    min-width: 0;
+  }
+  .stat-info {
+    margin-left: auto;
+    border-right: 0;
+    border-left: 1px solid var(--hairline);
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .stat-meta {
+    color: var(--ink);
+    font-size: 12px;
+  }
+
+  .toolbar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--hairline);
+    background: var(--card);
+  }
+  .toolbar-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .toolbar-secondary {
+    padding-top: 10px;
+    border-top: 1px solid var(--hairline);
+  }
+  .toolbar .mono-label {
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 0.055em;
+  }
+  .search-box,
+  .select-box {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .search-box {
+    flex: 1 1 260px;
+  }
+  .search-box input,
+  .select-box select,
+  .select-box input {
+    border: 1px solid var(--hairline);
+    background: var(--paper);
+    border-radius: 0;
+    min-height: 42px;
+    padding: 0 10px;
+    font-size: 14px;
+    color: var(--ink);
+  }
+  .search-box input:focus,
+  .select-box select:focus,
+  .select-box input:focus {
+    outline: 2px solid var(--signal);
+    outline-offset: 1px;
+    border-color: var(--ink);
+  }
+  .toolbar .btn {
+    min-height: 42px;
+  }
+  .toolbar-actions {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+    flex-wrap: wrap;
+  }
+  .result-count {
+    color: var(--muted);
+    align-self: center;
+    font-size: 11px;
+    margin-left: 2px;
+  }
+  .active-filters {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .active-filters > .mono-label {
+    color: var(--muted);
+    font-size: 10px;
+  }
+  .clear-filters {
+    border: 0;
+    background: transparent;
+    padding: 6px 4px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.025em;
+    color: var(--muted);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .clear-filters:hover {
+    color: var(--ink);
+  }
+  .content {
+    gap: 10px;
+  }
+  .learn-strip {
+    border: 1px solid var(--hairline);
+    background: var(--card);
+    color: var(--muted);
+    padding: 6px 10px;
+    box-shadow: none;
+    font-size: 11px;
+  }
+  .learn-dot {
+    width: 6px;
+    height: 6px;
+    background: var(--signal);
+  }
+  .learn-toast {
+    background: var(--ink);
+    color: var(--paper);
+    border: 1px solid var(--ink);
+    box-shadow: none;
+    font-size: 11px;
+    padding: 10px 14px;
+    bottom: 16px;
+    left: 16px;
+  }
+  .kpi,
+  .analytics-panel,
+  .xray {
+    border: 1px solid var(--hairline);
+    background: var(--card);
+  }
+  .kpi-num {
+    font-size: 26px;
+  }
+  .an-table th {
+    background: var(--paper);
+    color: var(--ink);
+    border-bottom: 1px solid var(--ink);
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    padding: 6px;
+  }
+  .an-table td {
+    border-bottom: 1px solid var(--hairline);
+    padding: 5px 6px;
+    font-size: 11.5px;
+  }
+  .xray-fill {
+    display: block;
+    height: 100%;
+    background: var(--ink);
+  }
+  .xray-bar {
+    height: 8px;
+    border: 1px solid var(--hairline);
+  }
+  .feedback-flag {
+    background: var(--paper);
+    border: 1px solid var(--hairline);
+    color: var(--ink);
+    padding: 1px 6px;
+  }
+  .drag-hint {
+    font-size: 11px;
+  }
+  .meta-grid {
+    grid-template-columns: 104px 1fr;
+    gap: 6px 12px;
+    border: 1px solid var(--hairline);
+    background: var(--card);
+    padding: 12px;
+    font-size: 12px;
+  }
+  .meta-grid > span:nth-child(odd) {
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 0.05em;
+  }
+  .detail-head {
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .detail-subject {
+    font-size: 20px;
+    margin-bottom: 0;
+  }
+  .detail-body {
+    border: 1px solid var(--hairline);
+    background: var(--card);
+    padding: 12px;
+    font-size: 14px;
+    margin-bottom: 18px;
+    max-height: 280px;
+  }
+  .attachment-body {
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 13px;
+  }
+  .section-label {
+    color: var(--muted);
+    font-size: 10px;
+    margin-bottom: 6px;
+  }
+  .picker {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+  .picker-block {
+    border: 1px solid var(--hairline);
+    background: var(--card);
+    padding: 9px 11px;
+    min-height: 46px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .picker-block:hover {
+    border-color: var(--ink);
+    background: var(--paper);
+  }
+  .picker-block.active {
+    outline: 2px solid var(--ink);
+    outline-offset: -2px;
+    background: var(--paper);
+  }
+  .status-actions {
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+  .status-btn {
+    border: 1px solid var(--hairline);
+    background: var(--card);
+    min-height: 42px;
+    padding: 0 12px;
+    font-size: 11px;
+    color: var(--ink);
+  }
+  .status-btn:hover {
+    border-color: var(--ink);
+  }
+  .status-btn.active {
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+  }
+  .wedge,
+  .square-mark {
+    display: none;
+  }
+  .reason-chip {
+    border: 1px solid var(--hairline);
+    background: var(--paper);
+    padding: 1px 6px;
+    font-size: 10.5px;
+    font-weight: 500;
+  }
+  .attachment-row,
+  .note-row,
+  .history-row {
+    border: 1px solid var(--hairline);
+    background: var(--card);
+    padding: 9px 11px;
+  }
+  .note-form input {
+    border: 1px solid var(--ink);
+    background: var(--card);
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  .history-row {
+    grid-template-columns: 78px 1fr;
+    font-size: 11.5px;
+  }
+  .history-kind {
+    color: var(--muted);
+  }
+  .danger-zone {
+    margin-top: 24px;
+    border-top: 1px solid var(--hairline);
+    padding-top: 12px;
+  }
+  .danger-text {
+    color: var(--error-text);
+  }
+  .bulk-bar {
+    background: var(--ink);
+    border: 1px solid var(--ink);
+    padding: 10px 12px;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .bulk-cat select {
+    min-height: 42px;
+    border: 1px solid var(--paper);
+    font-size: 13px;
+  }
+  .bulk-bar .btn {
+    min-height: 42px;
+  }
+
+  @media (max-width: 760px) {
+    .page-head {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .summary-band {
+      flex-wrap: wrap;
+    }
+    .stat {
+      flex: 1 1 50%;
+      min-width: 0;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--hairline);
+    }
+    .stat:nth-child(2) {
+      border-right: 0;
+    }
+    .stat-status {
+      flex: 1 1 100%;
+      border-right: 0;
+      border-bottom: 1px solid var(--hairline);
+    }
+    .stat-info {
+      flex: 1 1 100%;
+      margin-left: 0;
+      border-left: 0;
+      border-bottom: 0;
+      align-items: flex-start;
+      padding: 9px 14px;
+    }
+    .stat-num {
+      font-size: 25px;
+    }
+    .toolbar {
+      padding: 10px;
+    }
+    .toolbar-row {
+      gap: 8px;
+    }
+    .toolbar-primary .search-box {
+      flex-basis: 100%;
+    }
+    .toolbar-primary .select-box,
+    .toolbar-secondary .select-box {
+      flex: 1 1 132px;
+      min-width: 0;
+    }
+    .toolbar-primary .select-box select,
+    .toolbar-secondary .select-box select,
+    .toolbar-secondary .select-box input {
+      width: 100%;
+    }
+    .toolbar-actions {
+      width: 100%;
+      margin-left: 0;
+    }
+    .toolbar-actions .btn {
+      flex: 1 1 auto;
+    }
+    .result-count {
+      align-self: flex-start;
+    }
+    .meta-grid {
+      grid-template-columns: 1fr;
+      gap: 2px;
+    }
+    .meta-grid > span:nth-child(odd) {
+      margin-top: 8px;
+    }
+    .meta-grid > span:nth-child(odd):first-child {
+      margin-top: 0;
+    }
+    .note-form {
+      flex-direction: column;
+    }
+    .history-row {
+      grid-template-columns: 1fr;
+    }
+    .history-meta {
+      grid-column: 1;
+    }
+    .bulk-bar {
+      align-items: stretch;
+    }
+    .bulk-bar .bulk-count {
+      flex-basis: 100%;
+    }
+    .bulk-cat {
+      flex: 1 1 140px;
     }
   }
 </style>

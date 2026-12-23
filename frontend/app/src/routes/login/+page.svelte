@@ -130,7 +130,7 @@
   }
 
   .hero-link :global(svg) {
-    filter: drop-shadow(4px 4px 0 var(--hard-shadow));
+    filter: none;
   }
 
   .hero-title {
@@ -144,6 +144,7 @@
     color: var(--muted);
     line-height: 1.5;
   }
+  .login-wrap { border: 1px solid var(--hairline); }
 
   .form {
     padding: var(--space-5) var(--space-4) var(--space-6);

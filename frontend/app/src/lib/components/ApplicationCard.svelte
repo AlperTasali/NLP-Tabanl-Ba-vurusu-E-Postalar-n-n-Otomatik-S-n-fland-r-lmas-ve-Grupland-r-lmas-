@@ -26,7 +26,7 @@
         applicationId={item.id}
         attachmentId={item.photo_attachment_id}
         {initials}
-        tone={`var(--cat-${catKey}-solid)`}
+        tone="var(--ink)"
       />
       <CategoryChip categoryValue={meta.unknown ? meta.short : meta.name} small />
     </span>
@@ -37,12 +37,14 @@
   <span class="card-subject">
     {item.subject || '(konusuz)'}
     {#if isNewFlag}<span class="new-badge">YENİ</span>{/if}
-    {#if learned}<span class="learned-chip">DÜZELTMENDEN ÖĞRENİLDİ</span>{/if}
+    {#if learned}<span class="learned-chip">ÖĞRENİLDİ</span>{/if}
   </span>
   <span class="card-sender mono-meta">
     {item.sender_name || item.sender_email}
   </span>
-  <span class="card-preview">{item.preview || ''}</span>
+  {#if item.preview}
+    <span class="card-preview">{item.preview}</span>
+  {/if}
   {#if item.confidence_score !== null && item.confidence_score !== undefined}
     <span class="conf-bar" aria-hidden="true">
       <span class="conf-fill" style="width: {Math.round(item.confidence_score * 100)}%"></span>
@@ -54,7 +56,7 @@
       · manuel
     {/if}
     {#if item.attachment_count > 0}
-      · <CategoryIcon icon="clip" size={12} /> {item.attachment_count} ek
+      · <CategoryIcon icon="clip" size={11} /> {item.attachment_count} ek
     {/if}
     {#if item.has_duplicate}
       · mükerrer olabilir
@@ -66,101 +68,23 @@
   .card {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 5px;
     width: 100%;
     text-align: left;
     background: var(--card);
-    border: var(--border);
-    border-top: 6px solid var(--ink);
+    border: 1px solid var(--hairline);
+    border-top: 2px solid var(--ink);
     border-radius: 0;
-    padding: var(--space-3);
+    padding: 11px 12px;
     color: var(--ink);
     min-height: 44px;
+    transition: border-color 0.12s ease, background-color 0.12s ease;
   }
 
-  .card {
-    transition:
-      transform 0.14s var(--ease-out-expo),
-      box-shadow 0.14s var(--ease-out-expo);
-  }
-
-  .card:hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 4px 4px 0 var(--hard-shadow);
-  }
-
-  .card:active {
-    transform: translate(2px, 2px);
-    box-shadow: 0 0 0 var(--hard-shadow);
-  }
-
-  .avatar {
-    width: 36px;
-    height: 36px;
-    flex: 0 0 36px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 2px solid var(--ink);
-    color: #fff;
-    font-family: var(--font-body);
-    font-weight: 900;
-    font-stretch: 115%;
-    font-size: 13px;
-    letter-spacing: 0.02em;
-  }
-
-  .card-top-main {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
-  .cat-frontend {
-    border-top-color: var(--cat-frontend-solid);
-  }
-  .cat-backend {
-    border-top-color: var(--cat-backend-solid);
-  }
-  .cat-data {
-    border-top-color: var(--cat-data-solid);
-  }
-  .cat-network {
-    border-top-color: var(--cat-network-solid);
-  }
-  .cat-unclassified {
-    border-top-color: var(--cat-unclassified-solid);
-  }
-  .cat-mobile {
-    border-top-color: var(--cat-mobile-solid);
-  }
-  .cat-devops {
-    border-top-color: var(--cat-devops-solid);
-  }
-  .cat-qa {
-    border-top-color: var(--cat-qa-solid);
-  }
-  .cat-uiux {
-    border-top-color: var(--cat-uiux-solid);
-  }
-  .cat-exam {
-    border-top-color: var(--cat-exam-solid);
-  }
-  .cat-assignment {
-    border-top-color: var(--cat-assignment-solid);
-  }
-  .cat-career {
-    border-top-color: var(--cat-career-solid);
-  }
-  .cat-club {
-    border-top-color: var(--cat-club-solid);
-  }
-  .cat-admin {
-    border-top-color: var(--cat-admin-solid);
-  }
-  .cat-noise {
-    border-top-color: var(--cat-noise-solid);
+  .card:hover,
+  .card:focus-visible {
+    border-color: var(--ink);
+    background: #fffdf8;
   }
 
   .card-top {
@@ -170,69 +94,49 @@
     gap: var(--space-2);
   }
 
+  .card-top-main {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+
   .conf {
     color: var(--muted);
+    font-size: 10.5px;
+    white-space: nowrap;
   }
 
   .card-subject {
     font-weight: 600;
-    font-size: 15px;
-    line-height: 1.35;
+    font-size: 14px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
   }
 
   .card-sender {
     color: var(--muted);
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .card-preview {
     color: var(--muted);
-    font-size: 13px;
-    line-height: 1.45;
+    font-size: 12px;
+    line-height: 1.4;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
 
-  .card-meta {
-    color: var(--muted);
-    margin-top: auto;
-  }
-
-  .card-subject {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    flex-wrap: wrap;
-  }
-
-  .new-badge {
-    background: var(--signal);
-    color: #fff;
-    font-family: var(--font-mono);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    padding: 2px 6px;
-  }
-
-  .learned-chip {
-    background: var(--brass);
-    color: var(--ink);
-    border: 2px solid var(--ink);
-    font-family: var(--font-mono);
-    font-size: 9px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    padding: 1px 4px;
-  }
-
   .conf-bar {
     display: block;
-    height: 6px;
-    border: 2px solid var(--ink);
-    background: var(--paper);
-    margin-top: 2px;
+    height: 2px;
+    background: var(--hairline);
+    margin-top: 1px;
   }
 
   .conf-fill {
@@ -241,41 +145,32 @@
     background: var(--ink);
   }
 
-  .cat-frontend .conf-fill {
-    background: var(--cat-frontend-solid);
+  .card-meta {
+    color: var(--muted);
+    font-size: 10px;
+    margin-top: 1px;
   }
-  .cat-backend .conf-fill {
-    background: var(--cat-backend-solid);
-  }
-  .cat-data .conf-fill {
-    background: var(--cat-data-solid);
-  }
-  .cat-network .conf-fill {
-    background: var(--cat-network-solid);
-  }
-  .cat-unclassified .conf-fill {
-    background: var(--cat-unclassified-solid);
-  }
-  .cat-frontend .avatar { background: var(--cat-frontend-solid); }
-  .cat-backend .avatar { background: var(--cat-backend-solid); }
-  .cat-mobile .avatar { background: var(--cat-mobile-solid); }
-  .cat-data .avatar { background: var(--cat-data-solid); }
-  .cat-devops .avatar { background: var(--cat-devops-solid); }
-  .cat-qa .avatar { background: var(--cat-qa-solid); }
-  .cat-uiux .avatar { background: var(--cat-uiux-solid); }
-  .cat-network .avatar { background: var(--cat-network-solid); }
-  .cat-unclassified .avatar { background: var(--cat-unclassified-solid); }
 
-  .cat-mobile .conf-fill {
-    background: var(--cat-mobile-solid);
+  .new-badge,
+  .learned-chip {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    padding: 1px 5px;
+    margin-left: 5px;
+    vertical-align: 1px;
+    line-height: 1.4;
   }
-  .cat-devops .conf-fill {
-    background: var(--cat-devops-solid);
+
+  .new-badge {
+    background: var(--signal);
+    color: #fff;
   }
-  .cat-qa .conf-fill {
-    background: var(--cat-qa-solid);
-  }
-  .cat-uiux .conf-fill {
-    background: var(--cat-uiux-solid);
+
+  .learned-chip {
+    border: 1px solid var(--ink);
+    color: var(--ink);
   }
 </style>

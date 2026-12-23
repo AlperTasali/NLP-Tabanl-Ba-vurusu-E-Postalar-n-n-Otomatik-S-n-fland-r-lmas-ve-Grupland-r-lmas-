@@ -174,6 +174,33 @@ class ApplicationApiTests(TestCase):
         res = self.client.get("/api/applications/?category=Backend+Developer")
         self.assertEqual(res.data["count"], 0)
 
+    def test_combined_filters_and_manual_override(self):
+        from django.utils import timezone
+
+        EmailApplication.objects.create(
+            company=self.company_a,
+            sender_name="Manuel Aday",
+            sender_email="manuel@ornek.com",
+            subject="Manuel düzeltilmiş kayıt",
+            predicted_category="Frontend Developer",
+            manual_category="unclassified",
+            status="accepted",
+            sent_at=timezone.now(),
+            message_id="<combined@local>",
+        )
+        res = self.client.get(
+            "/api/applications/?status=accepted&category=unclassified&search=manuel"
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.data["count"], 1)
+        # Manuel kategori tahmini ezmeli: Frontend filtresi bu kaydı döndürmemeli.
+        res = self.client.get("/api/applications/?category=Frontend+Developer")
+        self.assertEqual(res.data["count"], 1)
+        res = self.client.get("/api/applications/?status=rejected&category=unclassified")
+        self.assertEqual(res.data["count"], 0)
+        res = self.client.get("/api/applications/?date_from=not-a-date")
+        self.assertEqual(res.status_code, 400)
+
     def test_summary_counts(self):
         res = self.client.get("/api/applications/summary/")
         self.assertEqual(res.status_code, 200, res.content)
@@ -1172,7 +1199,13 @@ class WorkspaceCustomProfileTests(TestCase):
     def test_templates_and_apply_idempotent(self):
         res = self.client.get("/api/workspace/templates/")
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(len(res.data), 4)
+        self.assertEqual(len(res.data), 6)
+        keys = {row["key"] for row in res.data}
+        self.assertTrue({"gaming", "campus", "freelancer", "github"}.issubset(keys))
+        res = self.client.post("/api/workspace/templates/gaming/apply/")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(WorkspaceCategory.objects.filter(company=self.company).count(), 5)
+        self.client.post("/api/workspace/templates/freelancer/apply/")
 
         res = self.client.post("/api/workspace/templates/freelancer/apply/")
         self.assertEqual(res.status_code, 200, res.content)

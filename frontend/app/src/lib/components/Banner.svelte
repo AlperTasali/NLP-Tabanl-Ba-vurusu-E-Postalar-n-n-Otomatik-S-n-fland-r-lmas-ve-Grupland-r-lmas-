@@ -13,37 +13,43 @@
   .banner {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    border: var(--border);
+    gap: 3px;
+    border: 1px solid var(--hairline);
+    border-left: 3px solid var(--ink);
     border-radius: 0;
-    padding: var(--space-3) var(--space-4);
+    background: var(--card);
+    padding: 10px 14px;
     font-size: 14px;
+    line-height: 1.45;
   }
 
   .banner-title {
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 600;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
   }
 
   .banner-success {
-    background: var(--success-bg);
+    border-left-color: var(--success-text);
     color: var(--success-text);
+    background: var(--card);
   }
 
   .banner-warning {
-    background: var(--warning-bg);
+    border-left-color: var(--warning-text);
     color: var(--warning-text);
+    background: var(--card);
   }
 
   .banner-error {
-    background: var(--error-bg);
+    border-left-color: var(--error-text);
     color: var(--error-text);
+    background: var(--card);
   }
 
   .banner-info {
-    background: var(--card);
+    color: var(--ink);
   }
 </style>

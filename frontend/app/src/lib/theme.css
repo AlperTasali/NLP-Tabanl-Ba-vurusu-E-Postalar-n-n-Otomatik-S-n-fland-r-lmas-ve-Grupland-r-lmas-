@@ -267,7 +267,7 @@ h3 {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--signal);
   outline-offset: 2px;
 }
 
@@ -366,7 +366,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 input[type='range']:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--signal);
   outline-offset: 2px;
 }
 
@@ -377,4 +377,53 @@ a {
 a:hover {
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
+}
+
+:root, [data-theme='dark'] {
+  /* Sadeleştirilmiş kategori paleti: renk yerine etiket + ikon + tipografi hiyerarşisi */
+  --cat-frontend-text: var(--ink);
+  --cat-frontend-tint: var(--paper);
+  --cat-frontend-solid: var(--ink);
+  --cat-backend-text: var(--ink);
+  --cat-backend-tint: var(--paper);
+  --cat-backend-solid: var(--ink);
+  --cat-mobile-text: var(--ink);
+  --cat-mobile-tint: var(--paper);
+  --cat-mobile-solid: var(--ink);
+  --cat-data-text: var(--ink);
+  --cat-data-tint: var(--paper);
+  --cat-data-solid: var(--ink);
+  --cat-devops-text: var(--ink);
+  --cat-devops-tint: var(--paper);
+  --cat-devops-solid: var(--ink);
+  --cat-qa-text: var(--ink);
+  --cat-qa-tint: var(--paper);
+  --cat-qa-solid: var(--ink);
+  --cat-uiux-text: var(--ink);
+  --cat-uiux-tint: var(--paper);
+  --cat-uiux-solid: var(--ink);
+  --cat-network-text: var(--ink);
+  --cat-network-tint: var(--paper);
+  --cat-network-solid: var(--ink);
+  --cat-exam-text: var(--ink);
+  --cat-exam-tint: var(--paper);
+  --cat-exam-solid: var(--ink);
+  --cat-assignment-text: var(--ink);
+  --cat-assignment-tint: var(--paper);
+  --cat-assignment-solid: var(--ink);
+  --cat-career-text: var(--ink);
+  --cat-career-tint: var(--paper);
+  --cat-career-solid: var(--ink);
+  --cat-club-text: var(--ink);
+  --cat-club-tint: var(--paper);
+  --cat-club-solid: var(--ink);
+  --cat-admin-text: var(--ink);
+  --cat-admin-tint: var(--paper);
+  --cat-admin-solid: var(--ink);
+  --cat-noise-text: var(--ink);
+  --cat-noise-tint: var(--paper);
+  --cat-noise-solid: var(--ink);
+  --cat-unclassified-text: var(--signal-text);
+  --cat-unclassified-tint: var(--paper);
+  --cat-unclassified-solid: var(--signal);
 }

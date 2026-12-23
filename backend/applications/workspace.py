@@ -183,6 +183,30 @@ TEMPLATES = {
         ],
         "settings": {"allowed_domains": ["github.com", "noreply.github.com"], "blocked_patterns": [], "require_attachment": False, "confidence_threshold": 0.35},
     },
+    "gaming": {
+        "name": "Oyun & Dijital Mağaza",
+        "description": "Steam, Epic Games ve benzeri platformların kampanya, fatura, güvenlik ve destek mailleri.",
+        "categories": [
+            {"label": "Kampanya & İndirim", "description": "Hafta sonu indirimi, ücretsiz oyun ve sezon kampanyaları", "color_key": "data", "keywords": ["indirim", "kampanya", "ücretsiz oyun", "steam", "epic games", "fırsat", "sale", "promo"], "sender_patterns": ["steampowered", "epicgames", "humble"]},
+            {"label": "Fatura & Makbuz", "description": "Satın alma, fatura, makbuz ve ödeme bildirimleri", "color_key": "backend", "keywords": ["fatura", "makbuz", "satın alma", "receipt", "purchase", "ödeme", "invoice"], "sender_patterns": ["steampowered", "epicgames"]},
+            {"label": "Hesap & Güvenlik", "description": "Giriş kodu, şifre sıfırlama ve hesap güvenliği", "color_key": "qa", "keywords": ["doğrulama", "giriş kodu", "şifre", "güvenlik", "verification", "security", "sign in"], "sender_patterns": []},
+            {"label": "Destek & İade", "description": "Destek talepleri, iade ve oyun anahtarı sorunları", "color_key": "uiux", "keywords": ["destek", "iade", "refund", "support", "bilet", "talep"], "sender_patterns": []},
+            {"label": "Topluluk & Etkinlik", "description": "Turnuva, beta, etkinlik ve duyurular", "color_key": "club", "keywords": ["turnuva", "etkinlik", "topluluk", "beta", "duyuru", "event"], "sender_patterns": []},
+        ],
+        "settings": {"allowed_domains": [], "blocked_patterns": ["unsubscribe", "newsletter"], "require_attachment": False, "confidence_threshold": 0.35},
+    },
+    "campus": {
+        "name": "Kampüs & Öğrenci İşleri",
+        "description": "Sınav, ödev, staj, kulüp ve idari duyurular için öğrenci çalışma düzeni.",
+        "categories": [
+            {"label": "Sınav & Not", "description": "Vize, final, büt ve not duyuruları", "color_key": "exam", "keywords": ["vize", "final", "büt", "sınav", "not girişi", "obs"], "sender_patterns": ["@uni.edu.tr"]},
+            {"label": "Ödev & Proje", "description": "Ödev, proje, laboratuvar ve teslim tarihleri", "color_key": "assignment", "keywords": ["ödev", "proje", "teslim", "laboratuvar", "rapor", "github"], "sender_patterns": []},
+            {"label": "Staj & Kariyer", "description": "Staj, burs, kariyer fuarı ve iş fırsatları", "color_key": "career", "keywords": ["staj", "burs", "kariyer", "iş ilanı", "mülakat"], "sender_patterns": []},
+            {"label": "Kulüp & Etkinlik", "description": "Kulüp, hackathon, seminer ve etkinlik duyuruları", "color_key": "club", "keywords": ["kulüp", "etkinlik", "hackathon", "seminer", "konser"], "sender_patterns": []},
+            {"label": "İdari Duyuru", "description": "Ders kayıt, harç, tatil ve kampüs duyuruları", "color_key": "admin", "keywords": ["ders kayıt", "harç", "tatil", "yemekhane", "rektörlük", "öğrenci işleri"], "sender_patterns": []},
+        ],
+        "settings": {"allowed_domains": [], "blocked_patterns": ["unsubscribe", "newsletter"], "require_attachment": False, "confidence_threshold": 0.35},
+    },
 }
 
 

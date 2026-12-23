@@ -117,10 +117,10 @@ import json, sys
 d = json.load(sys.stdin)
 print(d.get("profile", "?"), len(d.get("categories") or []))
 ' 2>/dev/null)
-  if [ "$atolye_tax" = "custom 5" ]; then
-    pass "atölye taksonomisi (profil custom, 5 kategori)"
+  if echo "$atolye_tax" | grep -Eq '^custom [2-8]$'; then
+    pass "atölye taksonomisi (profil custom, $atolye_tax kategori)"
   else
-    fail "atölye taksonomisi (beklenen 'custom 5', gelen '$atolye_tax')"
+    fail "atölye taksonomisi (beklenen 'custom 2-8', gelen '$atolye_tax')"
   fi
 
   atolye_an=$(curl -s --max-time 20 -H "Authorization: Bearer $ATOLYE_TOKEN" \

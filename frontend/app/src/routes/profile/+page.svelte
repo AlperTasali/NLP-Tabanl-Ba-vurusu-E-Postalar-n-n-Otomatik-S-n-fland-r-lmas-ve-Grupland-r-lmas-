@@ -298,9 +298,9 @@
   }
 
   .profile-hero {
-    border: var(--border);
+    border: 1px solid var(--hairline);
     background: var(--card);
-    border-bottom: 6px solid var(--brass);
+    border-bottom: 1px solid var(--hairline);
     text-align: center;
     padding: var(--space-4) var(--space-4) var(--space-5);
     margin-bottom: var(--space-4);
@@ -318,9 +318,9 @@
   }
 
   .emblem {
-    background: var(--navy);
+    background: var(--paper);
     border: var(--border);
-    box-shadow: 5px 5px 0 var(--hard-shadow);
+    box-shadow: none;
     width: fit-content;
     margin: 0 auto var(--space-3);
     padding: 10px 22px 12px;
@@ -361,7 +361,7 @@
   }
 
   .panel {
-    border: var(--border);
+    border: 1px solid var(--hairline);
     background: var(--card);
     min-width: 0;
   }
@@ -443,7 +443,7 @@
   }
 
   .workspace-block select {
-    border: var(--border);
+    border: 1px solid var(--hairline);
     background: var(--card);
     color: var(--ink);
     border-radius: 0;

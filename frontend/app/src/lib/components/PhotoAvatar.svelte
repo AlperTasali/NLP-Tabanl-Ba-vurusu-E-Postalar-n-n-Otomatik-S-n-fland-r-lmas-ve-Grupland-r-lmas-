@@ -41,13 +41,12 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 2px solid var(--ink);
-    color: #fff;
-    font-weight: 900;
-    font-stretch: 115%;
-    font-size: 13px;
+    border: 1px solid var(--ink);
+    color: var(--paper);
+    font-weight: 700;
+    font-size: 12px;
     letter-spacing: 0.02em;
-    background: var(--cat-unclassified-solid);
+    background: var(--ink);
   }
 
   .photo {
@@ -55,7 +54,7 @@
     height: 36px;
     flex: 0 0 36px;
     object-fit: cover;
-    border: 2px solid var(--ink);
+    border: 1px solid var(--ink);
     display: block;
   }
 

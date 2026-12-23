@@ -20,26 +20,32 @@
 <style>
   .segmented {
     display: inline-flex;
-    border: var(--border);
-    border-radius: 0;
+    border: 1px solid var(--ink);
     background: var(--card);
+    max-width: 100%;
+    overflow-x: auto;
   }
 
   .seg {
     border: 0;
     background: transparent;
-    color: var(--ink);
+    color: var(--muted);
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
-    padding: 0 var(--space-4);
-    min-height: 48px;
+    padding: 0 14px;
+    min-height: 40px;
+    white-space: nowrap;
   }
 
   .seg + .seg {
-    border-left: 2px solid var(--ink);
+    border-left: 1px solid var(--hairline);
+  }
+
+  .seg:hover {
+    color: var(--ink);
   }
 
   .seg.active {

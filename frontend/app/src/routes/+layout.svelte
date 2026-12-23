@@ -104,6 +104,7 @@
 </svelte:head>
 
 {#if $session.ready}
+  <a class="skip-link" href="#main-content">İçeriğe geç</a>
   {#if $session.user}
     <header class="topbar">
       <a class="brand" href="/" aria-label="Ana sayfa">
@@ -124,14 +125,15 @@
         </span>
       </a>
       <nav class="topnav" aria-label="Ana menü">
-        <a href="/applications" class:active={isActive('/applications')}>Başvurular</a>
-        <a href="/profile" class:active={isActive('/profile')}>Şirket</a>
-        <a href="/imap" class:active={isActive('/imap')}>IMAP</a>
-        <a href="/test-email" class:active={isActive('/test-email')}>Test E-postası</a>
-        <a href="/logs" class:active={isActive('/logs')}>İşlem Günlüğü</a>
-        <a href="/exhibition" class:active={isActive('/exhibition')}>Sergi Modu</a>
-        <a href="/discover" class:active={isActive('/discover')}>Alanını Bul</a>
-        <a href="/workspace" class:active={isActive('/workspace')}>Atölye</a>
+        <a href="/applications" class:active={isActive('/applications')} aria-current={isActive('/applications') ? 'page' : undefined}>Başvurular</a>
+        <a href="/test-email" class:active={isActive('/test-email')} aria-current={isActive('/test-email') ? 'page' : undefined}>Test E-postası</a>
+        <a href="/logs" class:active={isActive('/logs')} aria-current={isActive('/logs') ? 'page' : undefined}>İşlem Günlüğü</a>
+        <a href="/imap" class:active={isActive('/imap')} aria-current={isActive('/imap') ? 'page' : undefined}>IMAP</a>
+        <a href="/profile" class:active={isActive('/profile')} aria-current={isActive('/profile') ? 'page' : undefined}>Şirket</a>
+        {#if $taxonomy.profile === 'custom'}
+          <a href="/workspace" class:active={isActive('/workspace')} aria-current={isActive('/workspace') ? 'page' : undefined}>Atölye</a>
+        {/if}
+        <a href="/exhibition" class:active={isActive('/exhibition')} aria-current={isActive('/exhibition') ? 'page' : undefined}>Sergi</a>
       </nav>
       <div class="topbar-user">
         <span class="mono-meta user-mail">{$session.user.email}</span>
@@ -179,7 +181,7 @@
     <div class="protected-toast" role="status">{protectedToast}</div>
   {/if}
 
-  <main class="page" class:page-wide={$session.user} class:page-landing={path === '/'}>
+  <main id="main-content" class="page" class:page-wide={$session.user} class:page-landing={path === '/'}>
     {@render children()}
   </main>
 {:else}
@@ -466,5 +468,185 @@
   .page-landing {
     max-width: 1560px;
     padding-inline: var(--space-5);
+  }
+
+  /* --- sade üst bar --- */
+  .topbar {
+    gap: 0 var(--space-4);
+    padding: 0 var(--space-5);
+    min-height: 56px;
+    border-bottom: 1px solid var(--ink);
+  }
+  .brand {
+    gap: 10px;
+    padding: 6px 0;
+  }
+  .brand-word {
+    font-size: 17px;
+    letter-spacing: 0.06em;
+  }
+  .profile-badge {
+    font-size: 9.5px;
+    letter-spacing: 0.07em;
+    border: 1px solid var(--hairline);
+    background: transparent;
+    color: var(--muted);
+    padding: 2px 7px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .profile-badge::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    background: var(--muted);
+    display: inline-block;
+  }
+  .badge-hr { background: transparent; color: var(--muted); }
+  .badge-hr::before { background: var(--signal); }
+  .badge-student { background: transparent; color: var(--muted); }
+  .badge-student::before { background: var(--navy); }
+  .badge-custom { background: transparent; color: var(--muted); }
+  .badge-custom::before { background: var(--gold); }
+  .topnav {
+    gap: 0;
+    align-items: stretch;
+  }
+  .topnav a {
+    min-height: 56px;
+    padding: 0 11px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.035em;
+    color: var(--muted);
+    border-bottom: 2px solid transparent;
+  }
+  .topnav a:hover {
+    background: transparent;
+    color: var(--ink);
+    border-bottom-color: var(--hairline);
+  }
+  .topnav a.active {
+    color: var(--ink);
+    border-bottom-color: var(--signal);
+  }
+  .topbar-user {
+    gap: 12px;
+  }
+  .user-mail {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .theme-btn {
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--hairline);
+    background: transparent;
+  }
+  .theme-btn:hover {
+    background: var(--card);
+    box-shadow: none;
+    transform: none;
+  }
+  .theme-btn:active {
+    transform: none;
+    box-shadow: none;
+  }
+  .logout-btn {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    min-height: 38px;
+    padding: 0 4px;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+  .logout-btn:hover {
+    background: transparent;
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .logout-btn:active {
+    transform: none;
+  }
+  .page {
+    padding: 24px 24px 56px;
+  }
+  .page-wide {
+    max-width: 1280px;
+  }
+  .page-landing {
+    max-width: 1440px;
+    padding-inline: 24px;
+  }
+  .protected-toast {
+    border: var(--border);
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: none;
+    font-size: 11px;
+    padding: 10px 14px;
+  }
+  @media (max-width: 1100px) {
+    .topnav {
+      order: 3;
+      flex-basis: 100%;
+      border-top: 1px solid var(--hairline);
+      margin: 0 calc(-1 * var(--space-5));
+      padding: 0 var(--space-4);
+    }
+    .topnav a {
+      min-height: 44px;
+      padding: 0 10px;
+    }
+  }
+  @media (max-width: 720px) {
+    .topbar {
+      padding: 0 var(--space-3);
+      gap: 0 8px;
+    }
+    .topnav {
+      margin: 0 -12px;
+      padding: 0 8px;
+    }
+    .brand-word {
+      font-size: 16px;
+    }
+    .profile-badge {
+      display: none;
+    }
+    .theme-btn {
+      width: 36px;
+      height: 36px;
+    }
+    .logout-btn {
+      min-height: 36px;
+      padding: 0 2px;
+    }
+    .page {
+      padding: 16px 12px 40px;
+    }
+    .page-landing {
+      padding-inline: 12px;
+    }
+  }
+
+  .skip-link {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 200;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 10px 14px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    text-decoration: none;
+    transform: translateY(-200%);
+  }
+  .skip-link:focus {
+    transform: translateY(0);
   }
 </style>

@@ -33,6 +33,8 @@
         {required}
         {disabled}
         autocomplete={autocomplete}
+        aria-invalid={error ? 'true' : undefined}
+        aria-describedby={error ? `${inputId}-error` : undefined}
       ></textarea>
     {:else}
       <input
@@ -43,6 +45,8 @@
         {required}
         {disabled}
         autocomplete={autocomplete}
+        aria-invalid={error ? 'true' : undefined}
+        aria-describedby={error ? `${inputId}-error` : undefined}
       />
     {/if}
     {#if type === 'password' && !disabled}
@@ -57,7 +61,7 @@
     {/if}
   </div>
   {#if error}
-    <p class="error-text" role="alert">{error}</p>
+    <p class="error-text" id={`${inputId}-error`} role="alert">{error}</p>
   {/if}
 </div>
 
@@ -65,22 +69,22 @@
   .field {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
-    margin-bottom: var(--space-4);
+    gap: 5px;
+    margin-bottom: var(--space-3);
     min-width: 0;
   }
 
   .input-row {
     display: flex;
     align-items: stretch;
-    background: var(--paper);
-    border: var(--border);
+    background: var(--card);
+    border: 1px solid var(--ink);
     border-radius: 0;
   }
 
   .input-row:focus-within {
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
+    outline: 2px solid var(--signal);
+    outline-offset: 1px;
   }
 
   .input-row.has-error {
@@ -95,8 +99,8 @@
     background: transparent;
     color: var(--ink);
     font-size: 16px;
-    padding: var(--space-3) var(--space-4);
-    min-height: 48px;
+    padding: 10px 12px;
+    min-height: 44px;
   }
 
   input::placeholder,
@@ -123,24 +127,22 @@
 
   .toggle {
     border: 0;
-    border-left: 2px solid var(--ink);
+    border-left: 1px solid var(--ink);
     border-radius: 0;
-    background: var(--card);
-    color: var(--signal-text);
+    background: transparent;
+    color: var(--ink);
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
-    padding: 0 var(--space-3);
-    min-height: 48px;
-    min-width: 72px;
-    transition: background 0.12s ease, color 0.12s ease;
+    padding: 0 12px;
+    min-height: 44px;
+    min-width: 64px;
   }
 
   .toggle:hover {
-    background: var(--ink);
-    color: var(--paper);
+    background: var(--paper);
   }
 
   .error-text {

@@ -7,17 +7,6 @@
   import { api } from '#lib/api.js';
   import { taxonomy } from '#lib/taxonomy.js';
 
-  const COLOR_OPTIONS = [
-    { key: 'frontend', label: 'Kobalt' },
-    { key: 'backend', label: 'Vermilyon' },
-    { key: 'mobile', label: 'Mor' },
-    { key: 'data', label: 'Hardal' },
-    { key: 'devops', label: 'Turkuaz' },
-    { key: 'qa', label: 'Pembe' },
-    { key: 'uiux', label: 'Turuncu' },
-    { key: 'network', label: 'Yeşil' },
-    { key: 'unclassified', label: 'Nötr' },
-  ];
 
   let categories = $state([]);
   let settings = $state({
@@ -31,7 +20,7 @@
   let error = $state('');
   let message = $state('');
 
-  let draft = $state({ label: '', description: '', color_key: 'frontend', keywords: '', sender_patterns: '' });
+  let draft = $state({ label: '', description: '', keywords: '', sender_patterns: '' });
   let adding = $state(false);
   let editingId = $state(null);
   let domainsDraft = $state('');
@@ -76,11 +65,10 @@
       await api.workspace.createCategory({
         label: draft.label.trim(),
         description: draft.description.trim(),
-        color_key: draft.color_key,
         keywords: toList(draft.keywords),
         sender_patterns: toList(draft.sender_patterns),
       });
-      draft = { label: '', description: '', color_key: 'frontend', keywords: '', sender_patterns: '' };
+      draft = { label: '', description: '', keywords: '', sender_patterns: '' };
       adding = false;
       message = 'Yeni şerit eklendi.';
       await loadAll();
@@ -94,7 +82,6 @@
     draft = {
       label: category.label,
       description: category.description ?? '',
-      color_key: category.color_key,
       keywords: (category.keywords ?? []).join(', '),
       sender_patterns: (category.sender_patterns ?? []).join(', '),
     };
@@ -106,7 +93,6 @@
       await api.workspace.updateCategory(editingId, {
         label: draft.label.trim(),
         description: draft.description.trim(),
-        color_key: draft.color_key,
         keywords: toList(draft.keywords),
         sender_patterns: toList(draft.sender_patterns),
       });
@@ -194,7 +180,7 @@
           <h3 class="template-name">{template.name.replace(' & ', ' ve ')}</h3>
           <p class="template-desc">{template.description}</p>
           <p class="mono-meta template-cats">{template.categories.join(' · ')}</p>
-          <Button variant="ink" onclick={() => applyTemplate(template.key, template.name.replace(' & ', ' ve '))}>
+          <Button variant="outline" onclick={() => applyTemplate(template.key, template.name.replace(' & ', ' ve '))}>
             Uygula
           </Button>
         </article>
@@ -214,17 +200,6 @@
       <form class="cat-form" onsubmit={editingId ? saveEdit : addCategory}>
         <TextInput label="Şerit adı" bind:value={draft.label} required />
         <TextInput label="Açıklama (model için)" bind:value={draft.description} />
-        <div class="form-row">
-          <label class="select-field">
-            <span class="mono-label">Renk</span>
-            <select bind:value={draft.color_key}>
-              {#each COLOR_OPTIONS as option}
-                <option value={option.key}>{option.label}</option>
-              {/each}
-            </select>
-          </label>
-          <span class="color-preview cat-{draft.color_key}" aria-hidden="true"></span>
-        </div>
         <TextInput label="Anahtar kelimeler (virgülle)" bind:value={draft.keywords} />
         <TextInput label="Gönderen kalıpları (virgülle, ör. @spotify.com)" bind:value={draft.sender_patterns} />
         <Button type="submit" variant="primary">{editingId ? 'Güncelle' : 'Ekle'}</Button>
@@ -584,4 +559,26 @@
   .slider-row input[type='range'] {
     width: 100%;
   }
+
+  /* sade atölye görünümü */
+  .page-title { font-size: clamp(26px, 3vw, 34px); line-height: 1; }
+  .page-sub { max-width: 620px; margin-bottom: 16px; }
+  .profile-line { border: 1px solid var(--hairline); background: var(--card); margin-bottom: 20px; }
+  .profile-badge { background: var(--ink); color: var(--paper); }
+  .section { margin-bottom: 28px; }
+  .section-title { font-size: 20px; margin-bottom: 12px; }
+  .template-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .template-card, .cat-form, .settings-form, .cat-card {
+    border: 1px solid var(--hairline);
+    background: var(--card);
+  }
+  .template-card { padding: 14px; min-height: 100%; }
+  .template-name { font-size: 16px; }
+  .template-desc { font-size: 13px; }
+  .cat-card { border-left: 3px solid var(--ink); padding: 14px; }
+  .cat-name { font-size: 17px; }
+  .kw-chip { border: 1px solid var(--hairline); background: var(--paper); font-size: 10.5px; padding: 1px 6px; }
+  .select-field select { border: 1px solid var(--ink); min-height: 44px; background: var(--card); }
+  @media (max-width: 960px) { .template-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .template-grid { grid-template-columns: 1fr; } .cat-grid { grid-template-columns: 1fr; } }
 </style>

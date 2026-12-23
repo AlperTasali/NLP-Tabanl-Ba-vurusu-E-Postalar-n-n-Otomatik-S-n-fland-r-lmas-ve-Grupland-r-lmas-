@@ -19,6 +19,16 @@
   function toggleAll() {
     selectedIds = allSelected ? [] : items.map((i) => i.id);
   }
+
+  function initialsFor(item) {
+    return (item.sender_name || item.sender_email || '?')
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join('')
+      .toLocaleUpperCase('tr-TR');
+  }
 </script>
 
 <div class="list" role="list">
@@ -32,7 +42,7 @@
     <span class="mono-meta header-meta">Durum</span>
   </div>
   {#each items as item (item.id)}
-    <div class="row cat-{effectiveKeyFor($taxonomy, item)}" class:selected={selectedIds.includes(item.id)}>
+    <div class="row" class:selected={selectedIds.includes(item.id)} role="listitem">
       <label class="select-cell" aria-label={`${item.subject || 'Başvuru'} seç`}>
         <input
           type="checkbox"
@@ -44,14 +54,8 @@
         <PhotoAvatar
           applicationId={item.id}
           attachmentId={item.photo_attachment_id}
-          tone={`var(--cat-${effectiveKeyFor($taxonomy, item)}-solid)`}
-          initials={(item.sender_name || item.sender_email || '?')
-            .trim()
-            .split(/\s+/)
-            .slice(0, 2)
-            .map((w) => w[0])
-            .join('')
-            .toLocaleUpperCase('tr-TR')}
+          tone="var(--ink)"
+          initials={initialsFor(item)}
         />
         <CategoryChip
           categoryValue={item.manual_category === 'unclassified'
@@ -67,10 +71,10 @@
           <span class="row-sender mono-meta">
             {item.sender_name || item.sender_email}
             {#if item.attachment_count > 0}
-              · <CategoryIcon icon="clip" size={12} /> {item.attachment_count} ek
+              · <CategoryIcon icon="clip" size={11} /> {item.attachment_count} ek
             {/if}
             {#if item.has_duplicate}
-              · <span class="dup-badge">mükerrer olabilir</span>
+              · <span class="dup-badge">mükerrer</span>
             {/if}
           </span>
         </span>
@@ -93,7 +97,7 @@
   .list {
     display: flex;
     flex-direction: column;
-    border: var(--border);
+    border: 1px solid var(--hairline);
     background: var(--card);
   }
 
@@ -101,7 +105,6 @@
     display: flex;
     align-items: stretch;
     border-bottom: 1px solid var(--hairline);
-    border-left: 8px solid var(--ink);
   }
 
   .row:last-child {
@@ -114,47 +117,58 @@
 
   .header-row {
     align-items: center;
-    border-left-color: var(--ink);
     background: var(--paper);
-    min-height: 44px;
+    min-height: 40px;
+    border-bottom: 1px solid var(--ink);
   }
 
   .header-label {
     flex: 1;
     padding-left: var(--space-2);
+    color: var(--muted);
+    font-size: 10.5px;
   }
 
   .header-meta {
     color: var(--muted);
-    padding-right: var(--space-4);
+    width: 132px;
+    text-align: right;
+    padding-right: 16px;
     text-transform: uppercase;
-    font-size: 11px;
-    letter-spacing: 0.06em;
+    font-size: 10px;
+    letter-spacing: 0.05em;
+  }
+
+  .header-meta:nth-last-child(2) {
+    width: 56px;
+  }
+
+  .header-meta:last-child {
+    width: 96px;
+    padding-right: 16px;
   }
 
   .select-cell {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-width: 52px;
+    min-width: 48px;
     cursor: pointer;
   }
 
   .select-cell input {
-    width: 22px;
-    height: 22px;
-    accent-color: var(--signal);
-    cursor: pointer;
+    width: 18px;
+    height: 18px;
   }
 
   .row-main-btn {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: 10px;
     flex: 1;
     min-width: 0;
-    min-height: 64px;
-    padding: var(--space-3) var(--space-4) var(--space-3) 0;
+    min-height: 62px;
+    padding: 10px 16px 10px 0;
     background: transparent;
     border: 0;
     color: var(--ink);
@@ -162,123 +176,133 @@
     border-radius: 0;
   }
 
-  .cat-frontend { border-left-color: var(--cat-frontend-solid); }
-  .cat-backend { border-left-color: var(--cat-backend-solid); }
-  .cat-data { border-left-color: var(--cat-data-solid); }
-  .cat-network { border-left-color: var(--cat-network-solid); }
-  .cat-unclassified { border-left-color: var(--cat-unclassified-solid); }
-  .cat-mobile { border-left-color: var(--cat-mobile-solid); }
-
-  .avatar {
-    width: 34px;
-    height: 34px;
-    flex: 0 0 34px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 2px solid var(--ink);
-    color: #fff;
-    font-weight: 900;
-    font-stretch: 115%;
-    font-size: 12px;
+  .row-main-btn:hover .row-subject {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
-
-  .cat-frontend .avatar { background: var(--cat-frontend-solid); }
-  .cat-backend .avatar { background: var(--cat-backend-solid); }
-  .cat-mobile .avatar { background: var(--cat-mobile-solid); }
-  .cat-data .avatar { background: var(--cat-data-solid); }
-  .cat-devops .avatar { background: var(--cat-devops-solid); }
-  .cat-qa .avatar { background: var(--cat-qa-solid); }
-  .cat-uiux .avatar { background: var(--cat-uiux-solid); }
-  .cat-network .avatar { background: var(--cat-network-solid); }
-  .cat-unclassified .avatar { background: var(--cat-unclassified-solid); }
-  .cat-devops { border-left-color: var(--cat-devops-solid); }
-  .cat-qa { border-left-color: var(--cat-qa-solid); }
-  .cat-uiux { border-left-color: var(--cat-uiux-solid); }
-  .cat-exam { border-left-color: var(--cat-exam-solid); }
-  .cat-assignment { border-left-color: var(--cat-assignment-solid); }
-  .cat-career { border-left-color: var(--cat-career-solid); }
-  .cat-club { border-left-color: var(--cat-club-solid); }
-  .cat-admin { border-left-color: var(--cat-admin-solid); }
-  .cat-noise { border-left-color: var(--cat-noise-solid); }
 
   .row-main {
     display: flex;
     flex-direction: column;
+    gap: 2px;
     min-width: 0;
     flex: 1;
   }
 
   .row-subject {
     font-weight: 600;
+    font-size: 14px;
+    line-height: 1.3;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     display: inline-flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: 6px;
+  }
+
+  .row-sender {
+    color: var(--muted);
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .row-date,
+  .row-conf {
+    color: var(--muted);
+    font-size: 11px;
+    white-space: nowrap;
+    text-align: right;
+  }
+
+  .row-date {
+    width: 132px;
+    flex: 0 0 132px;
+    padding-right: 16px;
+  }
+
+  .row-conf {
+    width: 56px;
+    flex: 0 0 56px;
+    padding-right: 16px;
+  }
+
+  .row-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    width: 96px;
+    flex: 0 0 96px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 10px;
+    font-weight: 600;
+  }
+
+  .status-mark {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .status-accepted {
+    color: var(--success-text);
+  }
+
+  .status-rejected {
+    color: var(--error-text);
   }
 
   .new-badge {
     background: var(--signal);
     color: #fff;
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 9px;
     font-weight: 600;
-    letter-spacing: 0.06em;
-    padding: 2px 6px;
+    letter-spacing: 0.05em;
+    padding: 1px 5px;
+    flex: 0 0 auto;
   }
 
   .dup-badge {
-    border: 2px solid var(--warning-text);
-    background: var(--warning-bg);
     color: var(--warning-text);
-    padding: 0 4px;
-    font-size: 10px;
-    font-weight: 600;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
 
-  .row-sender,
-  .row-date,
-  .row-conf {
-    color: var(--muted);
-    white-space: nowrap;
-  }
-
-  .row-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    font-size: 11px;
-    font-weight: 600;
-    min-width: 96px;
-    justify-content: flex-end;
-  }
-
-  .status-mark {
-    width: 0;
-    height: 0;
-    border-left: 6px solid transparent;
-    border-right: 6px solid transparent;
-    border-bottom: 10px solid var(--muted);
-  }
-
-  .status-accepted .status-mark {
-    border-bottom-color: var(--signal);
-  }
-
-  .status-rejected .status-mark {
-    border-bottom-color: var(--ink);
-  }
-
-  @media (max-width: 720px) {
+  @media (max-width: 860px) {
     .row-date,
+    .row-conf,
     .header-meta {
       display: none;
+    }
+
+    .row-subject {
+      white-space: normal;
+      display: block;
+    }
+
+    .row-status {
+      width: auto;
+      flex: 0 0 auto;
+      min-width: 0;
+      font-size: 9px;
+    }
+
+    .row-main-btn {
+      padding-right: 10px;
+      gap: 8px;
+    }
+
+    .select-cell {
+      min-width: 42px;
     }
   }
 </style>

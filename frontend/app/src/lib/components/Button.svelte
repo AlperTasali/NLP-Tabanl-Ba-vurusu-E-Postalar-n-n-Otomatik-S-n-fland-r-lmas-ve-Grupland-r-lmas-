@@ -16,6 +16,7 @@
   {type}
   class="btn btn-{variant}"
   disabled={disabledState}
+  aria-busy={loading ? 'true' : undefined}
   onclick={onclick}
   {...rest}
 >
@@ -31,81 +32,88 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-2);
-    min-height: 48px;
-    padding: 0 var(--space-5);
-    border: 2px solid var(--ink);
+    min-height: 44px;
+    padding: 0 var(--space-4);
+    border: var(--border);
     border-radius: 0;
     font-family: var(--font-mono);
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
+    line-height: 1.1;
     background: var(--card);
     color: var(--ink);
-  }
-
-  .btn {
-    transition:
-      transform 0.12s var(--ease-out-expo),
-      box-shadow 0.12s var(--ease-out-expo),
-      background-color 0.12s ease,
-      color 0.12s ease;
+    transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
   }
 
   .btn:hover:not(:disabled) {
-    box-shadow: 4px 4px 0 var(--hard-shadow);
-    transform: translate(-1px, -1px);
+    background: var(--paper);
   }
 
   .btn:active:not(:disabled) {
-    transform: translate(2px, 2px);
-    box-shadow: 0 0 0 var(--hard-shadow);
+    background: var(--hairline);
   }
 
   .btn:disabled {
-    opacity: 0.55;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 
   .btn-primary {
     background: var(--signal);
+    border-color: var(--signal);
     color: #fff;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: #b91f14;
+    border-color: #b91f14;
+  }
+
+  .btn-primary:active:not(:disabled) {
+    background: #9a1b10;
+    border-color: #9a1b10;
   }
 
   .btn-ink {
     background: var(--ink);
+    border-color: var(--ink);
     color: var(--paper);
+  }
+
+  .btn-ink:hover:not(:disabled) {
+    background: #2c2620;
+    border-color: #2c2620;
   }
 
   .btn-outline {
     background: transparent;
+    border-color: var(--ink);
     color: var(--ink);
+  }
+
+  .btn-outline:hover:not(:disabled) {
+    background: var(--card);
   }
 
   .btn-ghost {
     background: transparent;
     border-color: transparent;
-    color: var(--signal-text);
-    padding: 0 var(--space-3);
+    color: var(--ink);
+    padding: 0 var(--space-2);
   }
 
   .btn-ghost:hover:not(:disabled) {
-    box-shadow: none;
-    transform: none;
-    background: var(--card);
+    background: transparent;
     text-decoration: underline;
     text-decoration-thickness: 2px;
     text-underline-offset: 4px;
   }
 
-  .btn-ghost:active:not(:disabled) {
-    transform: translate(2px, 2px);
-    box-shadow: none;
-  }
-
   .spinner {
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
     border: 2px solid currentColor;
     border-top-color: transparent;
     border-radius: 50%;

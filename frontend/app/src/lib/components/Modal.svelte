@@ -1,14 +1,53 @@
 <script>
   let { open = false, title = '', onclose = () => {}, children } = $props();
+  let panel = $state(null);
+  let previousFocus = null;
+
+  function focusable() {
+    if (!panel) return [];
+    return [...panel.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+      .filter((el) => !el.disabled && el.offsetParent !== null);
+  }
 
   function handleKey(event) {
-    if (event.key === 'Escape') onclose();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onclose();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const list = focusable();
+    if (!list.length) return;
+    const first = list[0];
+    const last = list[list.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   }
 
   $effect(() => {
-    if (!open) return;
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    if (typeof document === 'undefined') return;
+    if (!open) {
+      if (previousFocus && typeof previousFocus.focus === 'function') {
+        previousFocus.focus();
+      }
+      previousFocus = null;
+      document.body.style.removeProperty('overflow');
+      return;
+    }
+    previousFocus = document.activeElement;
+    document.body.style.overflow = 'hidden';
+    queueMicrotask(() => {
+      const target = panel?.querySelector('.close-btn') ?? panel;
+      target?.focus();
+    });
+    return () => {
+      document.body.style.removeProperty('overflow');
+    };
   });
 </script>
 
@@ -17,19 +56,19 @@
     class="backdrop"
     role="presentation"
     onclick={(e) => e.target === e.currentTarget && onclose()}
-    onkeydown={handleKey}
   >
-    <div class="panel" role="dialog" aria-modal="true" aria-label={title}>
+    <div
+      bind:this={panel}
+      class="panel"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      tabindex="-1"
+      onkeydown={handleKey}
+    >
       <div class="panel-head">
         <span class="mono-label">{title}</span>
-        <button
-          type="button"
-          class="close-btn"
-          onclick={onclose}
-          aria-label="Kapat"
-        >
-          ×
-        </button>
+        <button type="button" class="close-btn" onclick={onclose} aria-label="Kapat">×</button>
       </div>
       <div class="panel-body">
         {@render children()}
@@ -42,44 +81,55 @@
   .backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(23, 20, 16, 0.55);
+    background: rgba(23, 20, 16, 0.5);
     display: flex;
     align-items: flex-end;
     justify-content: center;
     z-index: 50;
+    padding: 0;
   }
 
   .panel {
     background: var(--paper);
-    border-top: var(--border);
-    border-left: var(--border);
-    border-right: var(--border);
-    width: min(720px, 100%);
+    border: 1px solid var(--ink);
+    border-bottom: 0;
+    width: min(760px, 100%);
     max-height: 92dvh;
     overflow-y: auto;
     border-radius: 0;
+    outline: none;
   }
 
   .panel-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    border-bottom: var(--border);
-    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--ink);
+    padding: 10px 16px;
     background: var(--card);
     position: sticky;
     top: 0;
+    z-index: 1;
+  }
+
+  .panel-head .mono-label {
+    color: var(--muted);
   }
 
   .close-btn {
-    border: var(--border);
-    background: var(--card);
+    border: 1px solid var(--hairline);
+    background: transparent;
     color: var(--ink);
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
     font-size: 22px;
     line-height: 1;
     border-radius: 0;
+  }
+
+  .close-btn:hover {
+    background: var(--card);
+    border-color: var(--ink);
   }
 
   .panel-body {
@@ -93,7 +143,7 @@
     }
 
     .panel {
-      border: var(--border);
+      border-bottom: 1px solid var(--ink);
     }
   }
 </style>

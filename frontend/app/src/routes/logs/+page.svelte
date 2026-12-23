@@ -816,4 +816,20 @@
   .step-classified .step-label {
     color: var(--signal-text);
   }
+
+  /* sade günlük görünümü */
+  .page-title { font-size: clamp(26px, 3vw, 34px); line-height: 1; }
+  .page-sub { max-width: 620px; margin-bottom: 16px; }
+  .model-card, .system-band, .system-card { border: 1px solid var(--hairline); }
+  .active-card { border-top: 2px solid var(--signal); }
+  .muted-card { border-top: 2px solid var(--hairline); }
+  .system-band, .system-card { border-top: 2px solid var(--ink); }
+  .model-name { font-size: 22px; }
+  .model-name-small { font-size: 18px; }
+  .reason-chip { border: 1px solid var(--hairline); background: var(--paper); font-weight: 500; padding: 1px 6px; }
+  .sys-sq { width: 8px; height: 8px; border: 0; background: var(--signal); }
+  .sys-marker { width: 6px; height: 6px; background: var(--ink); }
+  .dist-row { grid-template-columns: 120px 1fr 34px; }
+  .dist-bar { height: 6px; border: 0; background: var(--hairline); }
+  .dist-fill { background: var(--ink); }
 </style>

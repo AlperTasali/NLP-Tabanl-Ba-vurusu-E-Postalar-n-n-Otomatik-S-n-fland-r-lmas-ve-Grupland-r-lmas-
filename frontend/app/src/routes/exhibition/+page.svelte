@@ -5,6 +5,7 @@
   import CategoryChip from '#lib/components/CategoryChip.svelte';
   import CategoryIcon from '#lib/components/CategoryIcon.svelte';
   import { api } from '#lib/api.js';
+  import { templatesForProfile } from '#lib/mailTemplates.js';
   import { buildColumns, metaFor, taxonomy } from '#lib/taxonomy.js';
   import { terminalLine, timeOf } from '#lib/processing.js';
   import { formatDateTime, formatPercent } from '#lib/tr.js';
@@ -44,20 +45,6 @@
   let standBusy = $state(false);
   let lastStatusAt = 0;
 
-  const STAND_SAMPLES = {
-    student: [
-      { subject: 'Vize sınavı ne zaman?', body: 'BIL 201 vize sınavı tarihi belli oldu mu? A-201 salonunda olacağını duydum.' },
-      { subject: 'Hackathon kayıtları açıldı mı?', body: '36 saatlik hackathon için takım arıyorum, kayıt linki nedir?' },
-      { subject: 'Yaz stajı duyurusu', body: 'Staj başvuru formu ve evraklar nerede yayınlanıyor?' },
-      { subject: 'Bu hafta sonu %40 indirim!', body: 'Tüm ürünlerde kampanya var, kod: HAFTA40.' },
-    ],
-    hr: [
-      { subject: 'Frontend Developer başvurusu', body: 'React, TypeScript ve CSS ile arayüz geliştirdim.' },
-      { subject: 'Backend Developer başvurusu', body: 'Django ve PostgreSQL ile REST API yazdım.' },
-      { subject: 'Data Scientist başvurusu', body: 'Python, pandas ve makine öğrenmesi ile model eğittim.' },
-      { subject: 'DevOps Engineer başvurusu', body: 'Docker, Kubernetes ve CI/CD deneyimim var.' },
-    ],
-  };
   let sampleCursor = 0;
 
   // Oto vitrin (attract mode): 25 sn'de bir örnek fırlat; ziyaretçi mesajı gelince durur
@@ -154,13 +141,14 @@
 
   async function launchSample() {
     const profile = $taxonomy.profile === 'student' ? 'student' : 'hr';
-    const samples = STAND_SAMPLES[profile];
+    const samples = templatesForProfile(profile);
     const sample = samples[sampleCursor % samples.length];
     sampleCursor += 1;
     try {
       await api.testEmail.send({
-        name: 'Sergi Örneği',
-        email: 'ornek@sergi.local',
+        name: sample.name || 'Sergi Örneği',
+        email: sample.email || 'ornek@sergi.local',
+        position: sample.position || '',
         subject: sample.subject,
         body: sample.body,
       });

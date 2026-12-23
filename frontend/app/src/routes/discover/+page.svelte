@@ -834,4 +834,16 @@
       font-size: 11px;
     }
   }
+
+  /* sade discover görünümü */
+  .preset-chip:hover, .file-btn:hover { box-shadow: none; transform: none; background: var(--card); color: var(--ink); }
+  .preset-chip:active, .file-btn:active { transform: none; box-shadow: none; }
+  .preset-chip, .file-btn { border: 1px solid var(--hairline); background: var(--paper); }
+  .result-card { border: 1px solid var(--hairline); border-top: 3px solid var(--ink); }
+  .result-archetype { color: var(--ink); }
+  .mini-project { border: 1px solid var(--hairline); background: var(--paper); }
+  .match-bar { height: 6px; border: 0; background: var(--hairline); }
+  .match-fill { background: var(--ink); }
+  .form-card { border: 1px solid var(--hairline); }
+  .match-name { font-weight: 600; }
 </style>
