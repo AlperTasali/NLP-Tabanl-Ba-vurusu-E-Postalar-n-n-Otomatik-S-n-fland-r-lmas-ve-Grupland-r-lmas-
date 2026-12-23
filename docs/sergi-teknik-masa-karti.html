@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>TASNİF · Teknik Föy (A4 · 2 Sayfa)</title>
+<title>TASNİF · Teknik Föy (A4 · Tek Sayfa)</title>
 <style>
   @font-face {
     font-family: "Archivo";
@@ -61,119 +61,160 @@
     height: 297mm;
     margin: 8mm auto;
     background: var(--paper);
-    padding: 8.5mm 10mm 7.5mm;
+    padding: 8mm 10mm 7mm;
     display: flex;
     flex-direction: column;
-    gap: 3.2mm;
+    gap: 3mm;
     overflow: hidden;
-    position: relative;
-    page-break-after: always;
   }
-  .sheet:last-child { page-break-after: auto; }
   @media print {
     html, body { background: #fff; }
     .sheet { margin: 0; }
   }
 
-  /* ---------- ortak ---------- */
   .topline {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 4mm;
-    font-family: var(--mono);
-    font-size: 2.55mm;
-    letter-spacing: 0.11em;
-    text-transform: uppercase;
     border-top: 1mm solid var(--ink);
-    border-bottom: 0.45mm solid var(--ink);
-    padding: 1.5mm 0;
-    flex: 0 0 auto;
-  }
-  .topline .sep { color: var(--red); }
-  .mono { font-family: var(--mono); }
-
-  .brand-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 5mm;
-    flex: 0 0 auto;
-  }
-  .brand {
-    margin: 0;
-    font-weight: 900;
-    font-stretch: 126%;
-    font-size: 24.5mm;
-    line-height: 0.82;
-    letter-spacing: 0.004em;
-    text-transform: uppercase;
-    color: var(--ink);
-    text-shadow: 2mm 2mm 0 var(--red);
-  }
-  .brand-meta {
-    text-align: right;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 1.1mm;
-    padding-bottom: 0.8mm;
-  }
-  .brand-meta .kicker {
-    font-family: var(--mono);
-    font-size: 2.9mm;
-    font-weight: 600;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-  }
-  .brand-meta .sub {
+    border-bottom: 0.4mm solid var(--ink);
+    padding: 1.4mm 0;
     font-family: var(--mono);
     font-size: 2.35mm;
-    line-height: 1.35;
-    letter-spacing: 0.035em;
-    color: var(--muted);
+    letter-spacing: 0.105em;
     text-transform: uppercase;
-    max-width: 92mm;
-    text-align: right;
+    flex: 0 0 auto;
   }
-  .brand-meta .chips {
-    display: flex;
-    gap: 1.5mm;
-    margin-top: 1mm;
-  }
-  .chip {
-    font-family: var(--mono);
-    font-size: 2.25mm;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    border: 0.45mm solid var(--ink);
-    padding: 0.55mm 1.7mm;
-    background: var(--card);
-  }
-  .chip.red { background: var(--red); color: var(--paper); border-color: var(--red); }
+  .topline .red { color: var(--red); }
 
   .hero {
     display: flex;
-    flex-direction: column;
-    gap: 1.4mm;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 4mm;
     flex: 0 0 auto;
   }
-  .hero h2 {
+  .brand-lockup {
+    display: flex;
+    align-items: center;
+    gap: 4mm;
+  }
+  .logo-lock {
+    width: 23mm;
+    height: 23mm;
+    flex: 0 0 auto;
+    display: block;
+  }
+  .brand-text {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2mm;
+  }
+  .brand-word {
+    margin: 0;
+    font-weight: 900;
+    font-stretch: 126%;
+    font-size: 22.5mm;
+    line-height: 0.8;
+    letter-spacing: 0.004em;
+    text-transform: uppercase;
+    text-shadow: 1.8mm 1.8mm 0 var(--red);
+  }
+  .brand-sub {
+    margin: 0;
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 2.6mm;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .hero-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1.5mm;
+    padding-bottom: 0.5mm;
+  }
+  .hero-chip-row {
+    display: flex;
+    gap: 1.4mm;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .chip {
+    font-family: var(--mono);
+    font-size: 2.15mm;
+    letter-spacing: 0.055em;
+    text-transform: uppercase;
+    border: 0.45mm solid var(--ink);
+    padding: 0.55mm 1.6mm;
+    background: var(--card);
+    white-space: nowrap;
+  }
+  .chip.red { background: var(--red); color: var(--paper); border-color: var(--red); }
+  .hero-right .sheet-id {
+    font-family: var(--mono);
+    font-size: 2.1mm;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .lead {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25mm;
+    flex: 0 0 auto;
+  }
+  .lead h2 {
     margin: 0;
     font-weight: 900;
     font-stretch: 112%;
-    font-size: 7.4mm;
+    font-size: 6.9mm;
     line-height: 1.02;
     letter-spacing: 0.006em;
     text-transform: uppercase;
   }
-  .hero h2 .accent { color: var(--red); }
-  .hero p {
+  .lead h2 .accent { color: var(--red); }
+  .lead p {
     margin: 0;
-    font-size: 3.25mm;
+    font-size: 3.15mm;
     line-height: 1.42;
     font-weight: 450;
+  }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: 1.08fr 1.08fr 0.9fr 1fr;
+    border: 0.5mm solid var(--ink);
+    background: var(--ink);
+    gap: 0.4mm;
+    flex: 0 0 auto;
+  }
+  .metric {
+    background: var(--card);
+    padding: 2.2mm 2.6mm 2mm;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6mm;
+  }
+  .metric .v {
+    font-weight: 900;
+    font-stretch: 118%;
+    font-size: 6.7mm;
+    line-height: 1;
     color: var(--ink);
+  }
+  .metric .v.red { color: var(--red); }
+  .metric .l {
+    font-family: var(--mono);
+    font-size: 1.95mm;
+    line-height: 1.3;
+    letter-spacing: 0.045em;
+    text-transform: uppercase;
+    color: var(--muted);
   }
 
   .section-label {
@@ -181,694 +222,504 @@
     align-items: center;
     gap: 2mm;
     font-family: var(--mono);
-    font-size: 2.65mm;
+    font-size: 2.45mm;
     font-weight: 600;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.09em;
     text-transform: uppercase;
     margin: 0;
+    flex: 0 0 auto;
   }
   .section-label .num {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 6.4mm;
-    padding: 0.45mm 1mm;
+    min-width: 6mm;
+    padding: 0.5mm 1mm;
     background: var(--ink);
     color: var(--paper);
     letter-spacing: 0.04em;
   }
-  .rule {
-    height: 0.45mm;
+  .section-label .rule {
+    height: 0.4mm;
     background: var(--ink);
     flex: 1;
   }
+  .section-label .tail {
+    color: var(--muted);
+    letter-spacing: 0.055em;
+  }
 
-  /* ---------- sayfa 1: mimari ---------- */
-  .arch-wrap {
-    border: 0.55mm solid var(--ink);
+  .arch {
+    border: 0.5mm solid var(--ink);
     background: var(--card);
-    box-shadow: 1.6mm 1.6mm 0 var(--ink);
-    padding: 3.2mm 3.2mm 3.6mm;
+    padding: 2.6mm 2.8mm 2.4mm;
     display: flex;
     flex-direction: column;
-    gap: 2.4mm;
+    gap: 2mm;
     flex: 0 0 auto;
   }
   .flow {
     display: grid;
-    grid-template-columns: 1fr 4.2mm 1fr 4.2mm 1.12fr 4.2mm 1.1fr 4.2mm 1.1fr;
-    gap: 0;
+    grid-template-columns: 1fr 3.6mm 1fr 3.6mm 1.14fr 3.6mm 1.08fr 3.6mm 1.06fr;
     align-items: stretch;
   }
-  .flow-node {
-    border: 0.45mm solid var(--ink);
+  .node {
+    border: 0.4mm solid var(--ink);
     background: var(--paper);
-    padding: 2mm 2mm 2.2mm;
+    padding: 1.8mm 1.8mm 2mm;
     display: flex;
     flex-direction: column;
-    gap: 1.15mm;
-    min-height: 40mm;
+    gap: 1mm;
+    min-height: 38mm;
   }
-  .flow-node .k {
-    font-family: var(--mono);
-    font-size: 2.15mm;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+  .node .k {
     display: flex;
     justify-content: space-between;
     gap: 1mm;
-    border-bottom: 0.45mm solid var(--ink);
-    padding-bottom: 1mm;
+    font-family: var(--mono);
+    font-size: 1.95mm;
+    letter-spacing: 0.065em;
+    text-transform: uppercase;
+    border-bottom: 0.4mm solid var(--ink);
+    padding-bottom: 0.9mm;
   }
-  .flow-node .k span:last-child { color: var(--red); }
-  .flow-node h4 {
+  .node .k span:last-child { color: var(--red); }
+  .node h4 {
     margin: 0;
     font-weight: 900;
     font-stretch: 112%;
-    font-size: 3.05mm;
-    line-height: 1.05;
+    font-size: 2.95mm;
+    line-height: 1.03;
     text-transform: uppercase;
   }
-  .flow-node ul {
+  .node ul {
     list-style: none;
     margin: 0;
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.75mm;
-    font-size: 2.45mm;
-    line-height: 1.3;
+    gap: 0.65mm;
+    font-size: 2.35mm;
+    line-height: 1.28;
   }
-  .flow-node li { padding-left: 2.4mm; position: relative; }
-  .flow-node li::before {
+  .node li { position: relative; padding-left: 2.2mm; }
+  .node li::before {
     content: "▸";
     position: absolute;
     left: 0;
     color: var(--red);
-    font-size: 2.2mm;
+    font-size: 2.05mm;
   }
-  .flow-node.n1 { border-top: 1.6mm solid var(--red); }
-  .flow-node.n2 { border-top: 1.6mm solid var(--gold); }
-  .flow-node.n3 { border-top: 1.6mm solid var(--navy); }
-  .flow-node.n4 { border-top: 1.6mm solid var(--ink); }
-  .flow-node.n5 { border-top: 1.6mm solid var(--red); }
-  .flow-arrow {
+  .node.n1 { border-top: 1.5mm solid var(--red); }
+  .node.n2 { border-top: 1.5mm solid var(--gold); }
+  .node.n3 { border-top: 1.5mm solid var(--navy); }
+  .node.n4 { border-top: 1.5mm solid var(--ink); }
+  .node.n5 { border-top: 1.5mm solid var(--red); }
+  .arrow {
     display: flex;
     align-items: center;
     justify-content: center;
     font-family: var(--mono);
-    font-size: 3.4mm;
+    font-size: 3mm;
     color: var(--ink);
   }
-  .flow-foot {
+  .arch-foot {
     display: flex;
     justify-content: space-between;
-    gap: 3mm;
+    gap: 4mm;
     font-family: var(--mono);
-    font-size: 2.3mm;
-    letter-spacing: 0.025em;
+    font-size: 2.05mm;
+    line-height: 1.35;
+    letter-spacing: 0.02em;
     color: var(--muted);
   }
-  .flow-foot strong { color: var(--ink); font-weight: 600; }
+  .arch-foot strong { color: var(--ink); font-weight: 600; }
 
   .profiles {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 3mm;
+    gap: 2.6mm;
     flex: 0 0 auto;
   }
-  .profile-card {
+  .profile {
     border: 0.5mm solid var(--ink);
     background: var(--card);
-    padding: 2.8mm 2.8mm 2.6mm;
+    padding: 2.4mm 2.5mm 2.2mm;
     display: flex;
     flex-direction: column;
-    gap: 1.25mm;
+    gap: 1mm;
     position: relative;
   }
-  .profile-card::before {
+  .profile::before {
     content: "";
     position: absolute;
     top: 0; left: 0; right: 0;
-    height: 1.5mm;
+    height: 1.35mm;
     background: var(--red);
   }
-  .profile-card.p2::before { background: var(--gold); }
-  .profile-card.p3::before { background: var(--navy); }
-  .pc-kicker {
-    margin-top: 0.9mm;
+  .profile.p2::before { background: var(--gold); }
+  .profile.p3::before { background: var(--navy); }
+  .p-kicker {
+    margin-top: 0.8mm;
     font-family: var(--mono);
-    font-size: 2.25mm;
-    letter-spacing: 0.075em;
+    font-size: 2.05mm;
+    letter-spacing: 0.07em;
     text-transform: uppercase;
     color: var(--red);
     display: flex;
     justify-content: space-between;
     gap: 2mm;
   }
-  .profile-card.p2 .pc-kicker { color: var(--ink); }
-  .profile-card.p3 .pc-kicker { color: var(--navy); }
-  .profile-card h4 {
+  .profile.p2 .p-kicker { color: var(--ink); }
+  .profile.p3 .p-kicker { color: var(--navy); }
+  .profile h4 {
     margin: 0;
     font-weight: 900;
     font-stretch: 112%;
-    font-size: 4.15mm;
+    font-size: 3.8mm;
     line-height: 1.02;
     text-transform: uppercase;
   }
-  .pc-cats {
-    font-family: var(--mono);
-    font-size: 2.22mm;
-    line-height: 1.37;
-    letter-spacing: 0.01em;
-  }
-  .pc-model {
-    font-size: 2.55mm;
-    line-height: 1.32;
-    padding-top: 1.1mm;
-    border-top: 0.35mm solid var(--ink);
-  }
-  .pc-model strong { font-weight: 800; }
-  .pc-metric {
-    margin-top: auto;
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1.5mm;
-    background: var(--ink);
-    color: var(--paper);
-    padding: 1.1mm 1.7mm;
-    font-family: var(--mono);
-    font-size: 2.35mm;
-    letter-spacing: 0.02em;
-  }
-  .pc-metric b { color: var(--gold); font-weight: 600; }
-
-  .pipeline {
-    border: 0.5mm solid var(--ink);
-    background: var(--card);
-    padding: 2.4mm 3mm 2.7mm;
-    display: flex;
-    flex-direction: column;
-    gap: 1.8mm;
-    flex: 0 0 auto;
-  }
-  .pipe-steps {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 1.5mm;
-  }
-  .pipe-step {
-    display: flex;
-    flex-direction: column;
-    gap: 0.9mm;
-    padding-right: 1.2mm;
-    border-right: 0.35mm solid #C9C2B2;
-  }
-  .pipe-step:last-child { border-right: 0; padding-right: 0; }
-  .pipe-step .n {
-    font-family: var(--mono);
-    font-size: 2.15mm;
-    color: var(--red);
-    letter-spacing: 0.06em;
-  }
-  .pipe-step h5 {
-    margin: 0;
-    font-family: var(--mono);
-    font-size: 2.35mm;
-    font-weight: 600;
-    letter-spacing: 0.035em;
-    text-transform: uppercase;
-  }
-  .pipe-step p {
-    margin: 0;
-    font-size: 2.25mm;
-    line-height: 1.3;
-    color: var(--muted);
-  }
-
-  .metrics {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    border: 0.5mm solid var(--ink);
-    background: var(--ink);
-    color: var(--paper);
-    gap: 0.45mm;
-    flex: 0 0 auto;
-  }
-  .metric {
-    background: var(--ink);
-    padding: 2.2mm 2.6mm;
-    display: flex;
-    flex-direction: column;
-    gap: 0.7mm;
-  }
-  .metric .v {
-    font-weight: 900;
-    font-stretch: 112%;
-    font-size: 5.2mm;
-    line-height: 1;
-    letter-spacing: 0.01em;
-    color: var(--gold);
-  }
-  .metric .l {
+  .p-cats {
     font-family: var(--mono);
     font-size: 2.05mm;
-    line-height: 1.3;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--paper);
-    opacity: 0.9;
-  }
-
-  .footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 4mm;
-    border-top: 0.8mm solid var(--ink);
-    padding-top: 1.6mm;
-    margin-top: auto;
-    font-family: var(--mono);
-    font-size: 2.3mm;
-    letter-spacing: 0.045em;
-    text-transform: uppercase;
-    flex: 0 0 auto;
-  }
-  .footer .red { color: var(--red); }
-
-  /* ---------- sayfa 2: model karnesi ---------- */
-  .p2-title {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 5mm;
-    flex: 0 0 auto;
-  }
-  .p2-title h2 {
-    margin: 0;
-    font-weight: 900;
-    font-stretch: 116%;
-    font-size: 9.2mm;
-    line-height: 0.98;
-    text-transform: uppercase;
-  }
-  .p2-title h2 .accent { color: var(--red); }
-  .p2-title p {
-    margin: 0;
-    max-width: 78mm;
-    text-align: right;
-    font-family: var(--mono);
-    font-size: 2.45mm;
-    line-height: 1.4;
-    letter-spacing: 0.025em;
-    color: var(--muted);
-  }
-
-  .score-grid {
-    display: grid;
-    grid-template-columns: 1.62fr 1fr;
-    gap: 3.2mm;
-    flex: 0 0 auto;
-  }
-  .table-card, .decision-card {
-    border: 0.5mm solid var(--ink);
-    background: var(--card);
-    padding: 3mm 3mm 2.8mm;
-  }
-  .table-card { box-shadow: 1.6mm 1.6mm 0 var(--ink); }
-  table.models {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 2.55mm;
-    line-height: 1.28;
-  }
-  table.models th {
-    font-family: var(--mono);
-    font-size: 2.05mm;
-    font-weight: 600;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-    text-align: left;
-    padding: 0 1.4mm 1.2mm 0;
-    border-bottom: 0.55mm solid var(--ink);
-    color: var(--muted);
-  }
-  table.models th.r, table.models td.r { text-align: right; }
-  table.models td {
-    padding: 1.55mm 1.4mm 1.55mm 0;
-    border-bottom: 0.35mm solid #CFC8B8;
-    vertical-align: top;
-  }
-  table.models tr:last-child td { border-bottom: 0; }
-  table.models .ad {
-    font-family: var(--mono);
-    font-size: 2.35mm;
-    font-weight: 600;
-    letter-spacing: 0.03em;
-    white-space: nowrap;
-  }
-  table.models .f1 {
-    font-family: var(--mono);
-    font-size: 2.85mm;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-  table.models tr.prod td { background: #F0E4C2; }
-  table.models tr.prod .ad::before {
-    content: "● ";
-    color: var(--red);
-  }
-  .pill {
-    display: inline-block;
-    font-family: var(--mono);
-    font-size: 1.95mm;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    padding: 0.35mm 1.2mm;
-    border: 0.35mm solid var(--ink);
-    white-space: nowrap;
-  }
-  .pill.solid { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-  .pill.warn { background: var(--gold); border-color: var(--ink); }
-
-  .decision-card {
-    display: flex;
-    flex-direction: column;
-    gap: 1.7mm;
-    background: var(--ink);
-    color: var(--paper);
-  }
-  .decision-card .section-label { color: var(--paper); }
-  .decision-card .section-label .num { background: var(--red); color: var(--paper); }
-  .decision-card .rule { background: #5B5447; }
-  .decision-card h3 {
-    margin: 0;
-    font-weight: 900;
-    font-stretch: 112%;
-    font-size: 4.3mm;
-    line-height: 1.03;
-    text-transform: uppercase;
-    color: var(--gold);
-  }
-  .decision-card p {
-    margin: 0;
-    font-size: 2.72mm;
-    line-height: 1.4;
-  }
-  .decision-card p strong { color: var(--paper); font-weight: 800; }
-  .decision-list {
-    display: flex;
-    flex-direction: column;
-    gap: 1.35mm;
-    margin-top: 0.5mm;
-    font-size: 2.6mm;
     line-height: 1.36;
   }
-  .decision-list .row {
-    display: grid;
-    grid-template-columns: 27mm 1fr;
-    gap: 2mm;
-    border-top: 0.3mm solid #4A443A;
-    padding-top: 1.25mm;
+  .p-model {
+    font-size: 2.4mm;
+    line-height: 1.3;
+    padding-top: 0.9mm;
+    border-top: 0.35mm solid var(--ink);
   }
-  .decision-list .k {
+  .p-model strong { font-weight: 800; }
+  .p-metric {
+    margin-top: auto;
+    display: flex;
+    justify-content: space-between;
+    gap: 1.2mm;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 0.9mm 1.5mm;
     font-family: var(--mono);
     font-size: 2.15mm;
-    letter-spacing: 0.055em;
-    text-transform: uppercase;
-    color: var(--gold);
-  }
-
-  .chart-card {
-    border: 0.5mm solid var(--ink);
-    background: var(--card);
-    padding: 2.8mm 3.2mm 3mm;
-    display: flex;
-    flex-direction: column;
-    gap: 2mm;
-    flex: 0 0 auto;
-  }
-  .chart-rows {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25mm;
-  }
-  .chart-row {
-    display: grid;
-    grid-template-columns: 42mm 1fr 14mm;
-    align-items: center;
-    gap: 2.2mm;
-    font-family: var(--mono);
-    font-size: 2.25mm;
     letter-spacing: 0.02em;
   }
-  .chart-row .lbl { white-space: nowrap; text-transform: uppercase; }
-  .chart-row .lbl b { font-weight: 600; }
-  .bar-track {
-    height: 3.5mm;
-    background: #E7E1D3;
-    border: 0.3mm solid var(--ink);
-    position: relative;
-    overflow: hidden;
-  }
-  .bar-fill {
-    height: 100%;
-    background: var(--navy);
-  }
-  .chart-row.a3 .bar-fill { background: var(--red); }
-  .chart-row.a4 .bar-fill { background: var(--gold); }
-  .chart-row.a5 .bar-fill { background: var(--ink); }
-  .chart-row .val {
-    text-align: right;
-    font-weight: 600;
-    font-size: 2.55mm;
-  }
-  .chart-note {
-    font-family: var(--mono);
-    font-size: 2.05mm;
-    line-height: 1.38;
-    color: var(--muted);
-    letter-spacing: 0.015em;
-  }
+  .p-metric b { color: var(--gold); font-weight: 600; }
 
-  .two-col {
+  .bottom {
     display: grid;
-    grid-template-columns: 1.06fr 0.94fr;
-    gap: 3.2mm;
+    grid-template-columns: 1.02fr 0.98fr;
+    gap: 2.8mm;
     flex: 0 0 auto;
   }
   .panel {
     border: 0.5mm solid var(--ink);
     background: var(--card);
-    padding: 2.9mm 3mm 2.7mm;
+    padding: 2.6mm 2.8mm 2.4mm;
     display: flex;
     flex-direction: column;
-    gap: 1.4mm;
+    gap: 1.8mm;
   }
-  .panel h3 {
-    margin: 0;
-    font-weight: 900;
-    font-stretch: 112%;
-    font-size: 3.8mm;
-    line-height: 1.04;
+  .panel .section-label { font-size: 2.3mm; }
+  .panel .section-label .num { min-width: 5.6mm; }
+  .model-row {
+    display: grid;
+    grid-template-columns: 9mm 1fr 16mm 34mm;
+    gap: 1.8mm;
+    align-items: center;
+    font-size: 2.35mm;
+    line-height: 1.25;
+  }
+  .model-row.head {
+    font-family: var(--mono);
+    font-size: 1.85mm;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 0.4mm solid var(--ink);
+    padding-bottom: 1mm;
   }
-  .panel h3 .accent { color: var(--red); }
-  .panel ul {
+  .model-id {
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 2.15mm;
+  }
+  .model-f1 {
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 2.5mm;
+    text-align: right;
+  }
+  .role {
+    font-family: var(--mono);
+    font-size: 1.85mm;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-align: right;
+  }
+  .role.prod { color: var(--red); font-weight: 600; }
+  .bars {
+    display: flex;
+    flex-direction: column;
+    gap: 1.15mm;
+    margin-top: 0.3mm;
+  }
+  .bar-row {
+    display: grid;
+    grid-template-columns: 25mm 1fr 12mm;
+    gap: 1.6mm;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 1.95mm;
+    letter-spacing: 0.02em;
+  }
+  .bar-row .l { text-transform: uppercase; white-space: nowrap; }
+  .bar-track {
+    height: 2.5mm;
+    background: #E7E1D3;
+    border: 0.3mm solid var(--ink);
+  }
+  .bar-fill { height: 100%; background: var(--navy); }
+  .bar-row.a3 .bar-fill { background: var(--ink); }
+  .bar-row.a4 .bar-fill { background: var(--gold); }
+  .bar-row.a5 .bar-fill { background: var(--red); }
+  .bar-row .val { text-align: right; font-weight: 600; }
+  .panel-note {
+    margin-top: auto;
+    padding-top: 1.2mm;
+    border-top: 0.35mm solid var(--ink);
+    font-family: var(--mono);
+    font-size: 1.95mm;
+    line-height: 1.36;
+    letter-spacing: 0.015em;
+    color: var(--muted);
+  };
+  .highlights {
     list-style: none;
     margin: 0;
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 1.35mm;
-    font-size: 2.62mm;
-    line-height: 1.37;
+    gap: 1.65mm;
+    font-size: 2.55mm;
+    line-height: 1.35;
   }
-  .panel li {
+  .highlights li {
     position: relative;
-    padding-left: 3.2mm;
+    padding-left: 3mm;
   }
-  .panel li::before {
+  .highlights li::before {
     content: "";
     position: absolute;
     left: 0;
-    top: 1.25mm;
-    width: 1.5mm;
-    height: 1.5mm;
+    top: 1.15mm;
+    width: 1.35mm;
+    height: 1.35mm;
     background: var(--red);
   }
-  .panel li b { font-weight: 800; }
-  .panel .subnote {
-    margin-top: auto;
-    padding-top: 1.4mm;
-    border-top: 0.35mm solid var(--ink);
-    font-family: var(--mono);
-    font-size: 2.15mm;
-    line-height: 1.38;
-    letter-spacing: 0.015em;
-    color: var(--muted);
-  }
-  .data-strip {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 2mm;
-    margin-top: 0.4mm;
-  }
-  .data-cell {
-    border: 0.35mm solid var(--ink);
-    padding: 1.3mm 1.6mm;
-    background: var(--paper);
-  }
-  .data-cell .v {
-    display: block;
-    font-family: var(--mono);
-    font-size: 2.7mm;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-  }
-  .data-cell .l {
-    display: block;
-    margin-top: 0.4mm;
-    font-family: var(--mono);
-    font-size: 1.95mm;
-    line-height: 1.3;
-    text-transform: uppercase;
-    letter-spacing: 0.035em;
-    color: var(--muted);
-  }
+  .highlights b { font-weight: 800; }
+  .highlights .mono { font-family: var(--mono); font-size: 2.2mm; letter-spacing: 0.015em; }
+
   .live-bar {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 4mm;
-    background: var(--red);
+    gap: 3mm;
+    background: var(--ink);
     color: var(--paper);
-    padding: 2mm 3mm;
+    padding: 1.9mm 2.8mm;
     font-family: var(--mono);
-    font-size: 2.55mm;
-    letter-spacing: 0.05em;
+    font-size: 2.25mm;
+    letter-spacing: 0.055em;
     text-transform: uppercase;
     flex: 0 0 auto;
   }
-  .live-bar b { font-weight: 600; color: var(--paper); }
-  .live-bar .big { font-weight: 900; font-family: "Archivo", sans-serif; font-stretch: 112%; font-size: 4.1mm; letter-spacing: 0.015em; }
+  .live-bar b { color: var(--gold); font-weight: 600; }
+  .live-bar .big {
+    font-family: "Archivo", sans-serif;
+    font-weight: 900;
+    font-stretch: 112%;
+    font-size: 3.7mm;
+    letter-spacing: 0.015em;
+  }
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 3mm;
+    border-top: 0.75mm solid var(--ink);
+    padding-top: 1.3mm;
+    font-family: var(--mono);
+    font-size: 2.05mm;
+    letter-spacing: 0.045em;
+    text-transform: uppercase;
+    margin-top: auto;
+    flex: 0 0 auto;
+  }
+  .footer .red { color: var(--red); }
 
-  /* ---- sayfa 2 sıkıştırma ---- */
-  .p2sheet { gap: 2.35mm; padding: 8mm 10mm 7mm; }
-  .p2sheet .p2-title h2 { font-size: 7.7mm; line-height: 1; white-space: nowrap; }
-  .p2sheet .p2-title p { max-width: 66mm; font-size: 2.18mm; line-height: 1.34; }
-  .p2sheet .score-grid { gap: 2.6mm; }
-  .p2sheet .table-card { padding: 2.4mm 2.6mm 2.2mm; }
-  .p2sheet .decision-card { padding: 2.4mm 2.6mm 2.3mm; gap: 1.15mm; }
-  .p2sheet .decision-card h3 { font-size: 3.75mm; }
-  .p2sheet .decision-card p { font-size: 2.48mm; line-height: 1.32; }
-  .p2sheet .decision-list { gap: 0.95mm; font-size: 2.34mm; line-height: 1.31; }
-  .p2sheet .decision-list .row { grid-template-columns: 24mm 1fr; gap: 1.6mm; padding-top: 0.95mm; }
-  .p2sheet .decision-list .k { font-size: 1.98mm; }
-  .p2sheet table.models { font-size: 2.42mm; line-height: 1.24; }
-  .p2sheet table.models th { font-size: 1.95mm; padding-bottom: 1mm; }
-  .p2sheet table.models td { padding: 1.0mm 1.2mm 1.0mm 0; }
-  .p2sheet table.models .ad { font-size: 2.2mm; }
-  .p2sheet table.models .f1 { font-size: 2.62mm; }
-  .p2sheet .pill { font-size: 1.82mm; padding: 0.28mm 1.05mm; }
-  .p2sheet .chart-card { padding: 2.3mm 2.8mm 2.4mm; gap: 1.3mm; }
-  .p2sheet .chart-rows { gap: 0.85mm; }
-  .p2sheet .chart-row { font-size: 2.08mm; grid-template-columns: 39mm 1fr 13mm; gap: 1.8mm; }
-  .p2sheet .bar-track { height: 2.8mm; }
-  .p2sheet .chart-row .val { font-size: 2.35mm; }
-  .p2sheet .chart-note { font-size: 1.92mm; line-height: 1.32; }
-  .p2sheet .two-col { gap: 2.6mm; }
-  .p2sheet .panel { padding: 2.35mm 2.6mm 2.25mm; gap: 1.15mm; }
-  .p2sheet .panel h3 { font-size: 3.3mm; }
-  .p2sheet .panel ul { font-size: 2.36mm; line-height: 1.31; gap: 1.0mm; }
-  .p2sheet .panel li { padding-left: 2.8mm; }
-  .p2sheet .panel li::before { top: 1.05mm; width: 1.3mm; height: 1.3mm; }
-  .p2sheet .data-strip { gap: 1.6mm; margin-top: 0.2mm; }
-  .p2sheet .data-cell { padding: 1mm 1.4mm; }
-  .p2sheet .data-cell .v { font-size: 2.45mm; }
-  .p2sheet .data-cell .l { font-size: 1.82mm; }
-  .p2sheet .subnote { padding-top: 1mm; font-size: 1.98mm; line-height: 1.32; }
-  .p2sheet .panel .two-col { gap: 4mm; }
-  .p2sheet .panel .two-col ul { font-size: 2.3mm; line-height: 1.3; gap: 0.9mm; }
-  .p2sheet .live-bar { padding: 1.55mm 2.8mm; font-size: 2.35mm; }
-  .p2sheet .live-bar .big { font-size: 3.8mm; }
-  .p2sheet .footer { padding-top: 1.2mm; font-size: 2.08mm; }
-
-  .p2sheet .p2-title { display: flex; flex-direction: column; align-items: flex-start; gap: 1.1mm; }
-  .p2sheet .p2-title h2 { font-size: 9.0mm; line-height: 0.98; white-space: nowrap; }
-  .p2sheet .source-line { margin: 0; max-width: none; text-align: left; font-family: var(--mono); font-size: 2.15mm; line-height: 1.35; letter-spacing: 0.035em; color: var(--muted); text-transform: uppercase; }
-  .p2sheet .source-line b { color: var(--ink); font-weight: 600; }
+  /* dengeli tek sayfa düzeni */
+  .sheet { padding: 8mm 10mm 7mm; gap: 3mm; }
+  .logo-lock { width: 22.5mm; height: 22.5mm; }
+  .brand-word { font-size: 22mm; }
+  .brand-sub { font-size: 2.55mm; }
+  .chip { font-size: 2.1mm; padding: 0.52mm 1.55mm; }
+  .hero-right .sheet-id { font-size: 2.05mm; }
+  .lead { gap: 1.2mm; }
+  .lead h2 { font-size: 6.8mm; white-space: normal; }
+  .lead p { font-size: 3.12mm; line-height: 1.42; }
+  .metric { padding: 2.15mm 2.5mm 2.0mm; }
+  .metric .v { font-size: 6.5mm; }
+  .metric .l { font-size: 1.92mm; }
+  .section-label { font-size: 2.4mm; }
+  .arch { padding: 2.55mm 2.75mm 2.35mm; gap: 1.95mm; }
+  .node { min-height: 37mm; padding: 1.75mm 1.8mm 1.85mm; gap: 0.95mm; }
+  .node .k { font-size: 1.93mm; padding-bottom: 0.85mm; }
+  .node h4 { font-size: 2.9mm; }
+  .node ul { font-size: 2.32mm; line-height: 1.27; gap: 0.62mm; }
+  .node li { padding-left: 2.2mm; }
+  .node li::before { font-size: 2.02mm; }
+  .arch-foot { font-size: 2.02mm; line-height: 1.34; }
+  .profiles { gap: 2.5mm; }
+  .profile { padding: 2.35mm 2.45mm 2.15mm; gap: 0.95mm; }
+  .p-kicker { font-size: 2.0mm; margin-top: 0.8mm; }
+  .profile h4 { font-size: 3.72mm; }
+  .p-cats { font-size: 2.02mm; line-height: 1.34; }
+  .p-model { font-size: 2.36mm; line-height: 1.29; padding-top: 0.9mm; }
+  .p-metric { font-size: 2.1mm; padding: 0.9mm 1.45mm; }
+  .bottom { gap: 2.7mm; }
+  .panel { padding: 2.5mm 2.7mm 2.35mm; gap: 1.75mm; }
+  .panel .section-label { font-size: 2.26mm; }
+  .model-row { font-size: 2.32mm; line-height: 1.25; gap: 1.7mm; grid-template-columns: 8.8mm 1fr 15.5mm 33mm; }
+  .model-row.head { font-size: 1.82mm; padding-bottom: 0.95mm; }
+  .model-id { font-size: 2.12mm; }
+  .model-f1 { font-size: 2.46mm; }
+  .role { font-size: 1.82mm; }
+  .bars { gap: 1.05mm; margin-top: 0.2mm; }
+  .bar-row { font-size: 1.92mm; grid-template-columns: 24mm 1fr 11.5mm; gap: 1.5mm; }
+  .bar-track { height: 2.35mm; }
+  .panel-note { font-size: 1.9mm; line-height: 1.34; padding-top: 1.1mm; }
+  .highlights { font-size: 2.5mm; line-height: 1.34; gap: 1.55mm; }
+  .highlights li { padding-left: 2.9mm; }
+  .highlights li::before { top: 1.1mm; width: 1.32mm; height: 1.32mm; }
+  .highlights .mono { font-size: 2.16mm; }
+  .live-bar { padding: 1.85mm 2.75mm; font-size: 2.2mm; }
+  .live-bar .big { font-size: 3.6mm; }
+  .footer { font-size: 2.0mm; padding-top: 1.25mm; }
 </style>
 </head>
 <body>
-
-<!-- ================= SAYFA 1 ================= -->
 <main class="sheet">
   <div class="topline">
-    <span>TASNİF <span class="sep">//</span> TEKNİK FÖY <span class="sep">//</span> MASABAŞI İNCELEME NÜSHASI</span>
-    <span>01 / 02 <span class="sep">//</span> A4 · WEB + ANDROID</span>
+    <span>TASNİF <span class="red">//</span> TEKNİK FÖY</span>
+    <span>ÇALIŞAN SİSTEM ÖZETİ <span class="red">//</span> SERGİ MASASI</span>
+    <span>01 <span class="red">//</span> A4</span>
   </div>
 
-  <div class="brand-row">
-    <h1 class="brand">TASNİF</h1>
-    <div class="brand-meta">
-      <span class="kicker">Çok profilli yapay zekâ e-posta motoru</span>
-      <span class="sub">NLP tabanlı başvuru e-postalarının otomatik sınıflandırılması ve gruplandırılması</span>
-      <div class="chips">
+  <header class="hero">
+    <div class="brand-lockup">
+      <svg class="logo-lock" viewBox="9 9 46 46" role="img" aria-label="TASNİF logosu">
+        <defs>
+          <clipPath id="tasnif-card-mark-inner">
+            <rect x="12.3" y="12.3" width="39.4" height="39.4" />
+          </clipPath>
+        </defs>
+        <rect x="11.45" y="11.45" width="41.1" height="41.1" fill="#F4F0E6" stroke="#171410" stroke-width="1.9" />
+        <g clip-path="url(#tasnif-card-mark-inner)">
+          <path d="M 12.2 14.5 L 21.6 24.2" fill="none" stroke="#171410" stroke-width="2" />
+          <path d="M 51.8 14.3 L 37.6 28.6" fill="none" stroke="#171410" stroke-width="2" />
+          <polygon points="20.7,28.5 25.4,28.5 45.5,51.7 40.3,51.7" fill="#16233F" stroke="#171410" stroke-width="2.6" />
+          <polygon points="27.5,28.5 33.1,28.5 51.7,48.8 51.7,51.7 48.2,51.7" fill="#E0A800" stroke="#171410" stroke-width="2.6" />
+          <polygon points="35.1,28.5 40.4,28.5 51.7,40.3 51.7,45.7" fill="#D92B1F" stroke="#171410" stroke-width="2.6" />
+          <path d="M 15.4 26.5 Q 20.5 20.9 26.8 20.3 Q 33.2 20.5 38.2 26.9 Q 33 32.5 26.4 33 Q 19.8 32.6 15.4 26.5 Z" fill="#F4F0E6" stroke="#171410" stroke-width="2.5" stroke-linejoin="round" />
+          <circle cx="27.1" cy="26.55" r="5.45" fill="#D92B1F" stroke="#171410" stroke-width="1.35" />
+          <circle cx="27.1" cy="26.55" r="2.15" fill="#171410" />
+          <polygon points="27.45,25.95 29.45,24.65 29.95,26.55" fill="#F4F0E6" />
+        </g>
+        <rect x="11.45" y="11.45" width="41.1" height="41.1" fill="none" stroke="#171410" stroke-width="1.9" />
+      </svg>
+      <div class="brand-text">
+        <h1 class="brand-word">TASNİF</h1>
+        <p class="brand-sub">Çok profilli yapay zekâ e-posta motoru</p>
+      </div>
+    </div>
+    <div class="hero-right">
+      <div class="hero-chip-row">
         <span class="chip red">Django REST</span>
         <span class="chip">SvelteKit</span>
         <span class="chip">PostgreSQL</span>
         <span class="chip">Android</span>
       </div>
+      <span class="sheet-id">SİSTEM MİMARİSİ &amp; MODEL BAŞARIMI</span>
     </div>
+  </header>
+
+  <div class="lead">
+    <h2>POSTA KUTUSUNDAN KANBANA: <span class="accent">UÇTAN UCA ÇALIŞAN NLP MOTORU.</span></h2>
+    <p>TASNİF; IMAP kutusundan çektiği mailleri MIME ayrıştırır, PDF eklerinden CV metnini çıkarır, profil bazlı modeliyle sınıflandırır ve gerekçeli kartlar olarak Kanban panosuna yazar. Üç profil, tek veri modeli: Yazılım İK, Üniversite Gelen Kutusu ve Özel Atölye.</p>
   </div>
 
-  <div class="hero">
-    <h2>E-POSTA KAOSUNU DÜZENLİ, GEREKÇELİ VE <span class="accent">YÖNETİLEBİLİR BİR AKIŞA</span> ÇEVİRİR.</h2>
-    <p>TASNİF; IMAP kutusundan çektiği mailleri MIME ayrıştırır, PDF eklerinden CV metnini çıkarır, Türkçe/İngilizce sinyalleri temizler ve seçili profile göre sınıflandırır. Düşük güvenli kayıtlar zorlanmaz; “Sınıflandırılmamış” kuyruğuna düşer. Her tahmin güven skoru, gerekçe terimleri ve karar iziyle PostgreSQL’e yazılır; SvelteKit arayüzü bu veriyi Kanban panosunda yönetilebilir hâle getirir.</p>
-  </div>
+  <section class="metrics" aria-label="Öne çıkan sonuçlar">
+    <div class="metric">
+      <span class="v red">0.917</span>
+      <span class="l">Macro-F1 · Adapter-3<br>9.600 örnekli gerçek test seti</span>
+    </div>
+    <div class="metric">
+      <span class="v">0.943</span>
+      <span class="l">Macro-F1 · Adapter-5<br>eğitime girmeyen 18 altın mail</span>
+    </div>
+    <div class="metric">
+      <span class="v">3</span>
+      <span class="l">profil · tek motor<br>İK · Öğrenci · Atölye</span>
+    </div>
+    <div class="metric">
+      <span class="v">145</span>
+      <span class="l">otomatik test<br>13/13 canlı smoke</span>
+    </div>
+  </section>
 
-  <section class="arch-wrap" aria-label="Sistem mimarisi">
-    <div class="section-label"><span class="num">01</span><span>Sistem Mimarisi</span><span class="rule"></span><span>Uçtan uca akış</span></div>
+  <section class="arch" aria-label="Sistem mimarisi">
+    <div class="section-label">
+      <span class="num">01</span><span>Sistem Mimarisi</span><span class="rule"></span><span class="tail">Uçtan uca akış</span>
+    </div>
     <div class="flow">
-      <div class="flow-node n1">
+      <div class="node n1">
         <div class="k"><span>01 // Kaynak</span><span>Giriş</span></div>
         <h4>Posta &amp; temas</h4>
         <ul>
           <li>IMAP (SSL) / Gmail uygulama şifresi</li>
           <li>Test e-postası simülatörü</li>
-          <li>Sergi / stant köprüsü (token)</li>
+          <li>Sergi / stant köprüsü</li>
           <li>Başvuru formu ve manuel kayıt</li>
         </ul>
       </div>
-      <div class="flow-arrow">→</div>
-      <div class="flow-node n2">
+      <div class="arrow">→</div>
+      <div class="node n2">
         <div class="k"><span>02 // İşleme</span><span>Veri</span></div>
         <h4>Çek &amp; ayrıştır</h4>
         <ul>
-          <li>UID tabanlı artımlı çekim · 100 posta/çalıştırma</li>
-          <li>Bağlantı retry 3× üstel geri çekilme</li>
-          <li>MIME + HTML→metin + Türkçe İ/ı normalizasyonu</li>
+          <li>UID artımlı çekim · 100 posta/çalıştırma</li>
+          <li>Retry 3× üstel geri çekilme</li>
+          <li>MIME + HTML→metin + TR/EN normalize</li>
           <li>PDF/TXT ek → pypdf · maks. 5 MB</li>
           <li>Dil algılama (TR / EN)</li>
         </ul>
       </div>
-      <div class="flow-arrow">→</div>
-      <div class="flow-node n3">
+      <div class="arrow">→</div>
+      <div class="node n3">
         <div class="k"><span>03 // Sınıflandırma</span><span>Profil</span></div>
         <h4>Profil yönlendirici</h4>
         <ul>
           <li><b>İK:</b> Adapter-3 TF-IDF + LR (8 rol)</li>
           <li><b>Öğrenci:</b> Adapter-5 TF-IDF + LR (6 tür)</li>
           <li><b>Atölye:</b> Adapter-6 kural + centroid (2–8 şerit)</li>
-          <li>Eşik altı (0.35) → Sınıflandırılmamış</li>
-          <li>Top-3 aday + gerekçe terimleri + karar izi</li>
+          <li>Eşik altı → Sınıflandırılmamış (0.35)</li>
+          <li>Top-3 aday + gerekçe + karar izi</li>
         </ul>
       </div>
-      <div class="flow-arrow">→</div>
-      <div class="flow-node n4">
+      <div class="arrow">→</div>
+      <div class="node n4">
         <div class="k"><span>04 // Kayıt</span><span>Audit</span></div>
         <h4>PostgreSQL</h4>
         <ul>
@@ -879,8 +730,8 @@
           <li>Ekler, notlar, geri bildirim, çalışma alanı</li>
         </ul>
       </div>
-      <div class="flow-arrow">→</div>
-      <div class="flow-node n5">
+      <div class="arrow">→</div>
+      <div class="node n5">
         <div class="k"><span>05 // Sunum</span><span>İstemci</span></div>
         <h4>API + arayüz</h4>
         <ul>
@@ -892,215 +743,89 @@
         </ul>
       </div>
     </div>
-    <div class="flow-foot">
-      <span><strong>Yeniden kullanılabilir model arayüzü:</strong> hata durumunda bir sonraki adapter’a, en sonda kural tabanlı Adapter-1’e düşer.</span>
-      <span><strong>Güvenlik:</strong> IMAP şifreleri Fernet ile şifreli saklanır · demo kalkanı ve kiracı izolasyonu testli.</span>
+    <div class="arch-foot">
+      <span><strong>Model arayüzü:</strong> hata durumunda bir sonraki adapter’a, en sonda kural tabanlı Adapter-1’e düşer.</span>
+      <span><strong>Güvenlik:</strong> IMAP şifreleri Fernet ile şifreli · demo kalkanı ve kiracı izolasyonu testli.</span>
     </div>
   </section>
 
-  <div class="section-label"><span class="num">02</span><span>Üç Profil, Tek Motor</span><span class="rule"></span><span>Aynı kanonik veri modeli</span></div>
+  <div class="section-label">
+    <span class="num">02</span><span>Üç Profil, Tek Motor</span><span class="rule"></span><span class="tail">Aynı kanonik veri modeli</span>
+  </div>
   <section class="profiles" aria-label="Üç profil">
-    <article class="profile-card p1">
-      <div class="pc-kicker"><span>01 // Yazılım İK</span><span>Varsayılan</span></div>
+    <article class="profile p1">
+      <div class="p-kicker"><span>01 // Yazılım İK</span><span>Varsayılan</span></div>
       <h4>8 rol + sınıflandırılmamış</h4>
-      <div class="pc-cats">Frontend · Backend · Mobile · Data · DevOps · QA · UI/UX · Network</div>
-      <div class="pc-model"><strong>Adapter-3</strong> · TF-IDF (word 1–2) + LogisticRegression · 8 sınıf · top-5 TF-IDF gerekçe terimi · model ~3 MB.</div>
-      <div class="pc-metric"><span>Macro-F1 <b>0.917</b></span><span>TR prob <b>0.769</b></span></div>
+      <div class="p-cats">Frontend · Backend · Mobile · Data · DevOps · QA · UI/UX · Network</div>
+      <div class="p-model"><strong>Adapter-3</strong> · TF-IDF (word 1–2) + LogisticRegression · 8 sınıf · top-5 gerekçe terimi · ~3 MB.</div>
+      <div class="p-metric"><span>Macro-F1 <b>0.917</b></span><span>TR prob <b>0.769</b></span></div>
     </article>
-    <article class="profile-card p2">
-      <div class="pc-kicker"><span>02 // Üniversite Gelen Kutusu</span><span>6 tür</span></div>
+    <article class="profile p2">
+      <div class="p-kicker"><span>02 // Üniversite Gelen Kutusu</span><span>6 tür</span></div>
       <h4>Sınav, ödev, kariyer, kulüp, idari, gürültü</h4>
-      <div class="pc-cats">Sınav &amp; Notlar · Ödev &amp; Proje · Staj &amp; Kariyer · Kulüp &amp; Etkinlik · İdari Duyuru · Bülten &amp; Gürültü</div>
-      <div class="pc-model"><strong>Adapter-5</strong> · TF-IDF (word 1–2 + char_wb 3–5) + LR · 432 sentetik TR mail (72×6) · 80/20 bölme · ~734 KB artifact.</div>
-      <div class="pc-metric"><span>Altın set (18) <b>0.943</b></span><span>Rastgele 1.000*</span></div>
+      <div class="p-cats">Sınav &amp; Notlar · Ödev &amp; Proje · Staj &amp; Kariyer · Kulüp &amp; Etkinlik · İdari Duyuru · Bülten &amp; Gürültü</div>
+      <div class="p-model"><strong>Adapter-5</strong> · TF-IDF (word 1–2 + char_wb 3–5) + LR · 432 sentetik TR mail (72×6) · 80/20 bölme · ~734 KB.</div>
+      <div class="p-metric"><span>Altın set (18) <b>0.943</b></span><span>Rastgele 1.000</span></div>
     </article>
-    <article class="profile-card p3">
-      <div class="pc-kicker"><span>03 // Özel Atölye</span><span>Custom</span></div>
+    <article class="profile p3">
+      <div class="p-kicker"><span>03 // Özel Atölye</span><span>Custom</span></div>
       <h4>2–8 kullanıcı şeridi</h4>
-      <div class="pc-cats">Şablonlar: Freelancer &amp; Müşteri · E-Ticaret &amp; Finans · … · kendi etiketlerin, anahtar kelimelerin ve gönderen kalıpların.</div>
-      <div class="pc-model"><strong>Adapter-6</strong> · Kural (kelime + gönderen) yetmezse TF-IDF centroid · her sürükle-düzelt geri bildirimi modeli anında yeniler · eşik 0.20–0.80.</div>
-      <div class="pc-metric"><span>Geri bildirimle <b>canlı öğrenme</b></span><span>Milisaniye</span></div>
+      <div class="p-cats">Freelancer &amp; Müşteri · E-Ticaret &amp; Finans · Oyun &amp; Dijital Mağaza · Kampüs &amp; Öğrenci İşleri · GitHub &amp; Geliştirici Akışı.</div>
+      <div class="p-model"><strong>Adapter-6</strong> · kural (kelime + gönderen) + TF-IDF centroid · sürükle-düzelt modeli anında günceller · eşik 0.20–0.80.</div>
+      <div class="p-metric"><span>Geri bildirimle <b>canlı öğrenme</b></span><span>Milisaniye</span></div>
     </article>
   </section>
 
-  <section class="pipeline" aria-label="Canlı pipeline adımları">
-    <div class="section-label"><span class="num">03</span><span>Canlı Pipeline // İşlem Günlüğü</span><span class="rule"></span><span>Her adım UI’da izlenebilir</span></div>
-    <div class="pipe-steps">
-      <div class="pipe-step"><span class="n">01</span><h5>Fetched</h5><p>IMAP UID, artımlı çekim, retry 3×</p></div>
-      <div class="pipe-step"><span class="n">02</span><h5>Parsed</h5><p>MIME, HTML→metin, başlık/gönderen</p></div>
-      <div class="pipe-step"><span class="n">03</span><h5>Attachment</h5><p>PDF ek → pypdf metni (CV), ≤5 MB</p></div>
-      <div class="pipe-step"><span class="n">04</span><h5>Cleaned</h5><p>Türkçe İ/ı, boşluk/gürültü temizliği</p></div>
-      <div class="pipe-step"><span class="n">05</span><h5>Classified</h5><p>Profil modeli, güven, top-3 + gerekçe</p></div>
-      <div class="pipe-step"><span class="n">06</span><h5>Extracted</h5><p>Telefon, beceri listesi, deneyim yılı</p></div>
-      <div class="pipe-step"><span class="n">07</span><h5>Recorded</h5><p>Kart, audit geçmişi, işlem günlüğü</p></div>
-    </div>
-  </section>
-
-  <section class="metrics" aria-label="Sayılarla sistem">
-    <div class="metric"><span class="v">144</span><span class="l">Otomatik backend testi<br>accounts 13 · applications 102 · mailbox 25 · companies 4</span></div>
-    <div class="metric"><span class="v">~14 ms</span><span class="l">API yanıtı (summary / liste)<br>206 başvuru, yerel compose ölçümü</span></div>
-    <div class="metric"><span class="v">9.600</span><span class="l">Eşlenmiş örnek<br>7.680 eğitim / 1.920 test · 8 × 1.200</span></div>
-    <div class="metric"><span class="v">60 dk / 7 gün</span><span class="l">JWT access / refresh ömrü<br>refresh rotasyonu açık · çok kiracılı</span></div>
-  </section>
-
-  <footer class="footer">
-    <span>tasnif.yilmazcs.xyz <span class="red">//</span> Canlı sistem · 3 profil · Web + Android</span>
-    <span>Teknik Föy <span class="red">//</span> 01</span>
-  </footer>
-</main>
-
-<!-- ================= SAYFA 2 ================= -->
-<main class="sheet p2sheet">
-  <div class="topline">
-    <span>TASNİF <span class="sep">//</span> TEKNİK FÖY <span class="sep">//</span> MODEL KARNESİ &amp; MÜHENDİSLİK KARARLARI</span>
-    <span>02 / 02 <span class="sep">//</span> A4 · ÇİFT YÖNLÜ</span>
-  </div>
-
-  <div class="p2-title">
-    <h2>MODEL KARNESİ <span class="accent">//</span> ÖLÇÜM &amp; KARAR</h2>
-    <p class="source-line">KAYNAK: <b>ml/EVALUATION.json</b> · <b>student_inbox_metrics.json</b> · tüm modeller aynı arayüzün arkasında, birbirine yedek.</p>
-  </div>
-
-  <section class="score-grid" aria-label="Adapter karşılaştırması">
-    <div class="table-card">
-      <div class="section-label"><span class="num">04</span><span>Adapter Karşılaştırması</span><span class="rule"></span><span>9.600 örnekli eşlenmiş set</span></div>
-      <table class="models">
-        <thead>
-          <tr>
-            <th>Adapter / yaklaşım</th>
-            <th>Test</th>
-            <th class="r">Macro-F1</th>
-            <th class="r">TR prob</th>
-            <th>Rol</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><span class="ad">A1</span> · Kural tabanlı anahtar kelime</td>
-            <td>1.920</td>
-            <td class="r f1">0.229</td>
-            <td class="r">—</td>
-            <td><span class="pill">Fallback</span></td>
-          </tr>
-          <tr>
-            <td><span class="ad">A2</span> · mDeBERTa-v3 zero-shot</td>
-            <td>240 alt küme</td>
-            <td class="r f1">0.304</td>
-            <td class="r">—</td>
-            <td><span class="pill">Değerlendirildi</span></td>
-          </tr>
-          <tr class="prod">
-            <td><span class="ad">A3</span> · TF-IDF + LogisticRegression</td>
-            <td>1.920</td>
-            <td class="r f1">0.917</td>
-            <td class="r">0.769</td>
-            <td><span class="pill solid">Üretim · İK</span></td>
-          </tr>
-          <tr>
-            <td><span class="ad">A4</span> · DistilBERT çok dilli fine-tune</td>
-            <td>1.920</td>
-            <td class="r f1">0.940</td>
-            <td class="r">0.462</td>
-            <td><span class="pill warn">Opsiyonel</span></td>
-          </tr>
-          <tr class="prod">
-            <td><span class="ad">A5</span> · Öğrenci TF-IDF + LR</td>
-            <td>87 + 18 altın</td>
-            <td class="r f1">0.943<span style="font-size:2mm"> altın</span></td>
-            <td class="r">TR doğal</td>
-            <td><span class="pill solid">Üretim · Öğrenci</span></td>
-          </tr>
-          <tr class="prod">
-            <td><span class="ad">A6</span> · Atölye: kural + centroid</td>
-            <td>canlı geri bildirim</td>
-            <td class="r f1">—</td>
-            <td class="r">—</td>
-            <td><span class="pill solid">Üretim · Custom</span></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <aside class="decision-card">
-      <div class="section-label"><span class="num">!</span><span>Üretim Kararı</span><span class="rule"></span></div>
-      <h3>Neden Adapter-3, neden A4 değil?</h3>
-      <p>A4 test F1’de önde olsa da <strong>TR probda 0.462 &lt; 0.769</strong> kalıyor, <strong>520 MB + torch</strong> bağımlılığı getiriyor. A3 hafif (~3 MB), açıklanabilir ve iki dilde dengeli.</p>
-      <div class="decision-list">
-        <div class="row"><span class="k">Eşik</span><span>0.35 altındaki güven zorlanmaz → Sınıflandırılmamış kuyruğu.</span></div>
-        <div class="row"><span class="k">Açıklanabilirlik</span><span>Top-5 TF-IDF terimi + karar izi (adapter, süre, dil, top-3 olasılık).</span></div>
-        <div class="row"><span class="k">Dayanıklılık</span><span>A4 → A3 → A1 fallback zinciri; artifact yoksa kural devreye girer.</span></div>
-        <div class="row"><span class="k">Geri bildirim</span><span>Manuel düzeltme PredictionHistory’ye audit olarak yazılır; Custom’da anında öğrenilir.</span></div>
+  <div class="bottom">
+    <section class="panel" aria-label="Model karnesi">
+      <div class="section-label">
+        <span class="num">03</span><span>Model Karnesi</span><span class="rule"></span><span class="tail">Ölçülmüş başarı</span>
       </div>
-    </aside>
-  </section>
-
-  <section class="chart-card" aria-label="Macro-F1 grafiği">
-    <div class="section-label"><span class="num">05</span><span>Macro-F1 Karşılaştırması</span><span class="rule"></span><span>Ölçek 0–1</span></div>
-    <div class="chart-rows">
-      <div class="chart-row a1"><span class="lbl"><b>A1</b> Kural tabanlı</span><div class="bar-track"><div class="bar-fill" style="width:22.9%"></div></div><span class="val">0.229</span></div>
-      <div class="chart-row a2"><span class="lbl"><b>A2</b> mDeBERTa zero-shot</span><div class="bar-track"><div class="bar-fill" style="width:30.4%"></div></div><span class="val">0.304</span></div>
-      <div class="chart-row a3"><span class="lbl"><b>A3</b> TF-IDF + LR · İK</span><div class="bar-track"><div class="bar-fill" style="width:91.7%"></div></div><span class="val">0.917</span></div>
-      <div class="chart-row a4"><span class="lbl"><b>A4</b> DistilBERT fine-tune</span><div class="bar-track"><div class="bar-fill" style="width:94.0%"></div></div><span class="val">0.940</span></div>
-      <div class="chart-row a5"><span class="lbl"><b>A5</b> Öğrenci · altın set</span><div class="bar-track"><div class="bar-fill" style="width:94.3%"></div></div><span class="val">0.943</span></div>
-    </div>
-    <div class="chart-note">A3/A4 eşlenmiş lang-uk test setinde (1.920 örnek). A2 240 örneklik alt kümede. A5 altın set: eğitime girmeyen elle yazılmış 18 Türkçe üniversite maili; rastgele 80/20 bölmede 1.000 iyimser, altın set 0.943 asıl referans. A4’ün düşük TR probu nedeniyle üretimde A3 tercih edildi.</div>
-  </section>
-
-  <div class="two-col">
-    <section class="panel" aria-label="Veri seti ve değerlendirme">
-      <h3>VERİ SETİ &amp; <span class="accent">DEĞERLENDİRME DİSİPLİNİ</span></h3>
-      <ul>
-        <li><b>Kaynak:</b> <span class="mono">lang-uk/recruitment-dataset-job-descriptions-english</span> (MIT) · 141.897 iş ilanı satırı → 8 sınıfa eşlenmiş 9.600 örnek (sınıf başına 1.200).</li>
-        <li><b>Bölme:</b> Stratified 7.680 eğitim / 1.920 test; sınıf dengesi tam 1.200 × 8. Model: TF-IDF (word 1–2) + LogisticRegression.</li>
-        <li><b>Şeffaf sınır:</b> Eğitim metinleri İngilizce iş ilanı dili; CV diline transfer sınırı raporda açıkça not edilir. TR prob yalnızca 13 örnek (A3 0.769 / A4 0.462) — küçük örnek, yön göstergesi.</li>
-        <li><b>Öğrenci külliyatı:</b> 432 sentetik TR mail (72 × 6 kategori); rastgele bölme 1.000 iyimser, eğitime girmeyen 18 altın mailde <b>Macro-F1 0.943</b>. Gerçek üniversite postalarıyla yeniden değerlendirme yol haritasında.</li>
-      </ul>
-      <div class="data-strip">
-        <div class="data-cell"><span class="v">7.680 / 1.920</span><span class="l">Eğitim / test · stratified</span></div>
-        <div class="data-cell"><span class="v">1.200 × 8</span><span class="l">Dengeli sınıf dağılımı</span></div>
-        <div class="data-cell"><span class="v">0.35</span><span class="l">Varsayılan güven eşiği</span></div>
+      <div class="model-row head"><span>Kod</span><span>Yaklaşım</span><span style="text-align:right">Macro-F1</span><span style="text-align:right">Rol</span></div>
+      <div class="model-row">
+        <span class="model-id">A3</span><span>TF-IDF + LogisticRegression</span><span class="model-f1">0.917</span><span class="role prod">Üretim · İK</span>
       </div>
+      <div class="model-row">
+        <span class="model-id">A4</span><span>DistilBERT çok dilli fine-tune</span><span class="model-f1">0.940</span><span class="role">Araştırma kıyası</span>
+      </div>
+      <div class="model-row">
+        <span class="model-id">A5</span><span>Öğrenci TF-IDF + LR</span><span class="model-f1">0.943</span><span class="role prod">Üretim · Öğrenci</span>
+      </div>
+      <div class="model-row">
+        <span class="model-id">A6</span><span>Atölye: kural + TF-IDF centroid</span><span class="model-f1">canlı</span><span class="role prod">Üretim · Atölye</span>
+      </div>
+      <div class="bars">
+        <div class="bar-row a3"><span class="l">A3 · İK</span><span class="bar-track"><span class="bar-fill" style="width:91.7%"></span></span><span class="val">0.917</span></div>
+        <div class="bar-row a4"><span class="l">A4 · fine-tune</span><span class="bar-track"><span class="bar-fill" style="width:94.0%"></span></span><span class="val">0.940</span></div>
+        <div class="bar-row a5"><span class="l">A5 · Öğrenci altın</span><span class="bar-track"><span class="bar-fill" style="width:94.3%"></span></span><span class="val">0.943</span></div>
+      </div>
+      <p class="panel-note">A3/A4: 9.600 örnekli test seti (7.680/1.920). A5: eğitime girmeyen 18 altın mail. Tüm modeller aynı arayüzün arkasında, birbirine yedek.</p>
     </section>
 
-    <section class="panel" aria-label="Mimari kararlar ve sınırlar">
-      <h3>MİMARİ, GÜVENLİK &amp; <span class="accent">BİLİNEN SINIRLAR</span></h3>
-      <ul>
-        <li><b>Kanonik model:</b> <span class="mono">EmailApplication</span> (şirket FK, gönderen, konu, gövde, temiz metin, ek metni, tahmin/manuel kategori, güven, gerekçe, karar izi, çıkarılan alanlar, durum, kaynak, IMAP UID/message-id) + <span class="mono">PredictionHistory</span>, <span class="mono">ProcessingEvent</span>, ekler, notlar, çalışma alanı.</li>
-        <li><b>Çok kiracılılık:</b> Her sorgu <span class="mono">request.user.company</span> ile sınırlı; ek indirme ve detay uçları dahil kiracı izolasyonu testli. Demo kalkanı profil değişimini 403 ile keser.</li>
-        <li><b>Güvenlik:</b> JWT access 60 dk / refresh 7 gün (rotasyon açık); IMAP parolaları Fernet ile şifreli; CORS allowlist + trusted proxy; SSL IMAP; pypdf ek boyutu ≤5 MB.</li>
-        <li><b>Kapasite / sınırlar:</b> Sayfalama 20 kayıt/sayfa, arayüz ilk 200 kartı çeker; IMAP senkron 100 yeni posta/çalıştırma; OAuth2 yok (Gmail uygulama şifresi); görsel/PDF OCR yok, metin tabanlı PDF okunur.</li>
+    <section class="panel" aria-label="Öne çıkan mühendislik">
+      <div class="section-label">
+        <span class="num">04</span><span>Öne Çıkan Mühendislik</span><span class="rule"></span><span class="tail">Çalışan yetenekler</span>
+      </div>
+      <ul class="highlights">
+        <li><b>Açıklanabilir sınıflandırma:</b> top-5 TF-IDF gerekçe terimi, top-3 aday olasılığı, adapter/gecikme/dil karar izi kart detayında.</li>
+        <li><b>İnsan-döngüde öğrenme:</b> manuel düzeltmeler audit’e yazılır; Atölye’de sürükle-düzelt modeli anında günceller.</li>
+        <li><b>7 adımlı canlı pipeline:</b> <span class="mono">fetched → parsed → attachment → cleaned → classified → extracted → recorded</span>; işlem günlüğü ve sergi terminalinde izlenir.</li>
+        <li><b>Çok kiracılı güvenlik:</b> şirket kapsamlı sorgular; JWT access 60 dk / refresh 7 gün rotasyonlu; Fernet şifreli IMAP; demo kalkanı.</li>
+        <li><b>Web + Android:</b> aynı SvelteKit build’i Capacitor ile imzalı APK’ya dönüşür; ~14 ms API yanıtı (206 başvuru).</li>
       </ul>
-      <div class="subnote">REST uçları: <span class="mono">/api/auth/*</span> · <span class="mono">/api/applications/*</span> · <span class="mono">/api/mailbox/*</span> · <span class="mono">/api/applications/discover/</span> · <span class="mono">/api/applications/activity/</span> · <span class="mono">/api/stand/*</span></div>
     </section>
   </div>
-
-  <section class="panel" aria-label="Mühendislik özeti">
-    <div class="section-label"><span class="num">06</span><span>Neden Bu Mimari?</span><span class="rule"></span><span>Ürün odaklı kararlar</span></div>
-    <div class="two-col" style="gap:4mm">
-      <ul>
-        <li><b>Tek sözleşme, üç profil:</b> Aynı veri modeli ve API; İK, üniversite ve özel atölye profilleri yalnızca taksonomi + adapter değiştirir. Yeni profil yeni bir altyapı gerektirmez.</li>
-        <li><b>İnsan denetimi:</b> Manuel düzeltme, durum aksiyonları ve notlar audit geçmişine yazılır; Sınıflandırılmamış kuyruğu belirsizliği gizlemek yerine görünür kılar.</li>
-        <li><b>Gözlemlenebilirlik + dayanıklılık:</b> 7 adımlı <span class="mono">ProcessingEvent</span> zinciri, gerekçe terimleri, top-3 aday, adaptör/gecikme/dil; IMAP retry 3×, adapter fallback zinciri, eşik altı kuyruk.</li>
-      </ul>
-      <ul>
-        <li><b>Performans:</b> Statik SvelteKit SPA + Django REST; ölçülen ~14 ms API yanıtı (summary/liste, 206 başvuru); hafif TF-IDF modelleri CPU’da çalışır, ek servis gerektirmez.</li>
-        <li><b>Mobil + web:</b> Aynı build’den Capacitor ile imzalı Android APK; API göreli yollarla hem web hem mobilde aynı sözleşmeyi kullanır.</li>
-        <li><b>Sonraki adımlar:</b> Türkçe CV/başvuru veri setiyle A3/A5 yeniden eğitimi, OAuth2 IMAP, kuyruk tabanlı senkron, 200 kart üstü sanal liste.</li>
-      </ul>
-    </div>
-  </section>
 
   <div class="live-bar">
-    <span>CANLI DENEME</span>
+    <span>CANLI SİSTEM</span>
     <span class="big">tasnif.yilmazcs.xyz</span>
     <span>3 PROFİL <b>//</b> İK · ÖĞRENCİ · ATÖLYE <b>//</b> WEB + ANDROID</span>
   </div>
 
   <footer class="footer">
     <span>NLP Tabanlı Başvuru E-Postalarının Otomatik Sınıflandırılması ve Gruplandırılması</span>
-    <span>Teknik Föy <span class="red">//</span> 02</span>
+    <span>TEKNİK FÖY <span class="red">//</span> 01</span>
   </footer>
 </main>
-
 </body>
 </html>
