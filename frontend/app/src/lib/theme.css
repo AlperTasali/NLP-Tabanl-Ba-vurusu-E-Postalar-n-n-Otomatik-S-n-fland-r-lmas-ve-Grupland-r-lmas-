@@ -395,3 +395,23 @@ a:hover {
 [data-cat='club'] { --cat-color-text: var(--cat-club-text); --cat-color-tint: var(--cat-club-tint); --cat-color-solid: var(--cat-club-solid); }
 [data-cat='admin'] { --cat-color-text: var(--cat-admin-text); --cat-color-tint: var(--cat-admin-tint); --cat-color-solid: var(--cat-admin-solid); }
 [data-cat='noise'] { --cat-color-text: var(--cat-noise-text); --cat-color-tint: var(--cat-noise-tint); --cat-color-solid: var(--cat-noise-solid); }
+
+
+@media (prefers-reduced-motion: reduce) {
+  html:focus-within {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  img[src$='.gif'] {
+    animation: none !important;
+  }
+}

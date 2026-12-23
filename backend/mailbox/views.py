@@ -16,6 +16,7 @@ from .imap_service import (
     fetch_new_emails,
 )
 from .models import ImapCompanyConfig
+from .security import InvalidImapHost, validate_imap_host
 from .serializers import (
     EmailApplicationDetailSerializer,
     EmailApplicationListSerializer,
@@ -60,17 +61,40 @@ def _get_config_or_none(request):
     return ImapCompanyConfig.objects.filter(company=company).first()
 
 
+def _require_admin(request):
+    role_code = getattr(request.user.role, "code", None) if request.user.role else None
+    if role_code != "admin":
+        return Response(
+            {"detail": "IMAP ayarları yalnızca şirket yöneticisine açıktır."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    return None
+
+
 def _build_imap_config(company_config, overrides=None):
     overrides = overrides or {}
-    password = overrides.get("password") or crypto.decrypt(
+    saved_host = company_config.host if company_config else ""
+    saved_username = company_config.username if company_config else ""
+    host = (overrides.get("host") or saved_host or "").strip()
+    username = (overrides.get("username") or saved_username or "").strip()
+    port = overrides.get("port") or (company_config.port if company_config else 993)
+    stored_password = crypto.decrypt(
         company_config.password_encrypted if company_config else ""
     )
+    # Kayıtlı şifre yalnızca aynı sunucu + kullanıcı + port için yeniden kullanılır.
+    # Hedef değişince eski kimlik bilgisi yeni sunucuya gönderilmez.
+    same_target = bool(
+        company_config
+        and saved_host.strip().lower() == host.lower()
+        and saved_username.strip().lower() == username.lower()
+        and int(company_config.port or 993) == int(port or 993)
+    )
+    password = overrides.get("password") or (stored_password if same_target else "")
     return ImapConfig(
-        host=overrides.get("host") or (company_config.host if company_config else ""),
-        username=overrides.get("username")
-        or (company_config.username if company_config else ""),
+        host=host,
+        username=username,
         password=password,
-        port=overrides.get("port") or (company_config.port if company_config else 993),
+        port=port,
         mailbox=overrides.get("folder")
         or (company_config.folder if company_config else "INBOX"),
         use_ssl=overrides.get("use_ssl")
@@ -79,12 +103,24 @@ def _build_imap_config(company_config, overrides=None):
     )
 
 
+def _validated_host_response(host):
+    try:
+        return validate_imap_host(host), None
+    except InvalidImapHost as exc:
+        return None, Response(
+            {"host": [str(exc)]}, status=status.HTTP_400_BAD_REQUEST
+        )
+
+
 class ImapSettingsView(APIView):
     """GET: kayıtlı ayarlar (şifresiz). PUT: kaydet; boş password mevcut şifreyi korur."""
 
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        denied = _require_admin(request)
+        if denied:
+            return denied
         config = _get_config_or_none(request)
         if config is None:
             return Response(
@@ -104,6 +140,9 @@ class ImapSettingsView(APIView):
     def put(self, request):
         from applications.demo import demo_guard
 
+        denied = _require_admin(request)
+        if denied:
+            return denied
         denied = demo_guard(request)
         if denied:
             return denied
@@ -117,8 +156,39 @@ class ImapSettingsView(APIView):
         serializer = ImapSettingsSerializer(config, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
 
-        password = serializer.validated_data.pop("password", "")
-        instance = serializer.save()
+        incoming = dict(serializer.validated_data)
+        password = incoming.pop("password", "")
+        new_host = incoming.get("host")
+        new_username = incoming.get("username")
+        if new_host is not None:
+            validated, error = _validated_host_response(new_host)
+            if error:
+                return error
+            incoming["host"] = validated
+        host_changed = (
+            new_host is not None
+            and (new_host or "").strip().lower()
+            != (config.host or "").strip().lower()
+        )
+        username_changed = (
+            new_username is not None
+            and (new_username or "").strip().lower()
+            != (config.username or "").strip().lower()
+        )
+        if (
+            (host_changed or username_changed)
+            and not password
+            and config.password_encrypted
+        ):
+            return Response(
+                {
+                    "password": [
+                        "Sunucu veya kullanıcı adı değişti; güvenlik için yeni şifreyi girin."
+                    ]
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        instance = serializer.save(**incoming)
         if password:
             instance.password_encrypted = crypto.encrypt(password)
             instance.save(update_fields=["password_encrypted", "updated_at"])
@@ -132,6 +202,14 @@ class ImapTestConnectionView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        from applications.demo import demo_guard
+
+        denied = _require_admin(request)
+        if denied:
+            return denied
+        denied = demo_guard(request)
+        if denied:
+            return denied
         serializer = ImapTestConnectionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         overrides = {
@@ -146,6 +224,15 @@ class ImapTestConnectionView(APIView):
                 {"detail": "Host ve kullanıcı adı zorunludur."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if not imap_config.password:
+            return Response(
+                {"password": ["IMAP şifresi zorunludur."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        validated_host, error = _validated_host_response(imap_config.host)
+        if error:
+            return error
+        imap_config.host = validated_host
 
         conn = None
         try:
@@ -192,6 +279,14 @@ class ImapSyncView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        from applications.demo import demo_guard
+
+        denied = _require_admin(request)
+        if denied:
+            return denied
+        denied = demo_guard(request)
+        if denied:
+            return denied
         config_model = _get_config_or_none(request)
         if config_model is None or not config_model.host:
             return Response(
@@ -200,6 +295,15 @@ class ImapSyncView(APIView):
             )
 
         imap_config = _build_imap_config(config_model)
+        if not imap_config.password:
+            return Response(
+                {"password": ["Kayıtlı IMAP şifresi yok; ayarları yeniden kaydedin."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        validated_host, error = _validated_host_response(imap_config.host)
+        if error:
+            return error
+        imap_config.host = validated_host
         try:
             summary = fetch_new_emails(request.user.company, imap_config)
         except ImapAuthenticationError:

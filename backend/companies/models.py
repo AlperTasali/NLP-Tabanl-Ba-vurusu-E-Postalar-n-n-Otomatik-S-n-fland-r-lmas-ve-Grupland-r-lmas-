@@ -14,6 +14,11 @@ class Company(models.Model):
         default=WorkspaceProfile.HR,
     )
 
+    # Özel çalışma alanı kategori kodu sayacı: silinen kod asla yeniden kullanılmaz
+    workspace_category_seq = models.PositiveSmallIntegerField(
+        "kategori kod sayacı", default=0
+    )
+
     # Sergi standı: ziyaretçi QR köprüsü (admin açar/kapatır, token döndürür)
     stand_enabled = models.BooleanField("stant açık", default=False)
     stand_token = models.CharField(

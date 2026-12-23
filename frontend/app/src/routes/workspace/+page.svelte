@@ -10,7 +10,7 @@
     colorFamilyKey,
     colorFamilyLabel,
   } from '#lib/categories.js';
-  import { taxonomy } from '#lib/taxonomy.js';
+  import { loadTaxonomy, taxonomy } from '#lib/taxonomy.js';
 
   let categories = $state([]);
   let settings = $state({
@@ -32,6 +32,7 @@
   let domainsDraft = $state('');
   let blockedDraft = $state('');
   let savingSettings = $state(false);
+  let actionBusy = $state(false);
 
   function toList(value) {
     return String(value ?? '')
@@ -63,8 +64,14 @@
 
   onMount(loadAll);
 
+  async function refreshAfterMutation() {
+    await Promise.all([loadAll(), loadTaxonomy()]);
+  }
+
   async function addCategory(event) {
     event.preventDefault();
+    if (actionBusy) return;
+    actionBusy = true;
     error = '';
     message = '';
     try {
@@ -79,9 +86,11 @@
       colorChoice = 'frontend';
       adding = false;
       message = 'Yeni şerit eklendi.';
-      await loadAll();
+      await refreshAfterMutation();
     } catch (err) {
       error = err.message || 'Şerit eklenemedi.';
+    } finally {
+      actionBusy = false;
     }
   }
 
@@ -99,6 +108,10 @@
 
   async function saveEdit(event) {
     event.preventDefault();
+    if (actionBusy) return;
+    actionBusy = true;
+    error = '';
+    message = '';
     try {
       const keepOriginal = colorChoice === colorFamilyKey(editingOriginalColor);
       await api.workspace.updateCategory(editingId, {
@@ -112,24 +125,35 @@
       editingOriginalColor = '';
       colorChoice = 'frontend';
       message = 'Şerit güncellendi.';
-      await loadAll();
+      await refreshAfterMutation();
     } catch (err) {
       error = err.message || 'Güncellenemedi.';
+    } finally {
+      actionBusy = false;
     }
   }
 
   async function removeCategory(category) {
+    if (actionBusy) return;
+    if (!window.confirm(`"${category.label}" şeridi silinsin mi? Eski kartlardaki kayıtlar korunur.`))
+      return;
+    actionBusy = true;
+    error = '';
+    message = '';
     try {
       await api.workspace.deleteCategory(category.id);
       message = `${category.label} silindi.`;
-      await loadAll();
+      await refreshAfterMutation();
     } catch (err) {
       error = err.message || 'Silinemedi.';
+    } finally {
+      actionBusy = false;
     }
   }
 
   async function saveSettings(event) {
     event.preventDefault();
+    if (savingSettings || actionBusy) return;
     savingSettings = true;
     error = '';
     try {
@@ -150,12 +174,23 @@
   }
 
   async function applyTemplate(key, name) {
+    if (actionBusy) return;
+    if (
+      categories.length &&
+      !window.confirm(`"${name}" şablonu mevcut şeritleri değiştirir. Devam edilsin mi?`)
+    )
+      return;
+    actionBusy = true;
+    error = '';
+    message = '';
     try {
       await api.workspace.applyTemplate(key);
       message = `"${name}" şablonu uygulandı.`;
-      await loadAll();
+      await refreshAfterMutation();
     } catch (err) {
       error = err.message || 'Şablon uygulanamadı.';
+    } finally {
+      actionBusy = false;
     }
   }
 </script>
@@ -194,7 +229,7 @@
           <h3 class="template-name">{template.name.replace(' & ', ' ve ')}</h3>
           <p class="template-desc">{template.description}</p>
           <p class="mono-meta template-cats">{template.categories.join(' · ')}</p>
-          <Button variant="outline" onclick={() => applyTemplate(template.key, template.name.replace(' & ', ' ve '))}>
+          <Button variant="outline" disabled={actionBusy} onclick={() => applyTemplate(template.key, template.name.replace(' & ', ' ve '))}>
             Uygula
           </Button>
         </article>
@@ -207,7 +242,7 @@
       <h2 class="headline section-title">Şeritler ve kurallar ({categories.length}/8)</h2>
       <Button
         variant="primary"
-        disabled={categories.length >= 8}
+        disabled={categories.length >= 8 || actionBusy}
         onclick={() => {
           adding = !adding;
           editingId = null;
@@ -252,7 +287,7 @@
         </div>
         <TextInput label="Anahtar kelimeler (virgülle)" bind:value={draft.keywords} />
         <TextInput label="Gönderen kalıpları (virgülle, ör. @spotify.com)" bind:value={draft.sender_patterns} />
-        <Button type="submit" variant="primary">{editingId ? 'Güncelle' : 'Ekle'}</Button>
+        <Button type="submit" variant="primary" loading={actionBusy}>{editingId ? 'Güncelle' : 'Ekle'}</Button>
       </form>
     {/if}
 
@@ -276,8 +311,8 @@
             <p class="mono-meta">Gönderen: {category.sender_patterns.join(', ')}</p>
           {/if}
           <div class="cat-actions">
-            <Button variant="outline" onclick={() => startEdit(category)}>Düzenle</Button>
-            <Button variant="ghost" onclick={() => removeCategory(category)}>Sil</Button>
+            <Button variant="outline" disabled={actionBusy} onclick={() => startEdit(category)}>Düzenle</Button>
+            <Button variant="ghost" disabled={actionBusy} onclick={() => removeCategory(category)}>Sil</Button>
           </div>
         </article>
       {:else}
@@ -308,7 +343,7 @@
       </label>
 
       <div class="form-actions">
-        <Button type="submit" variant="ink" loading={savingSettings}>Ayarları kaydet</Button>
+        <Button type="submit" variant="ink" loading={savingSettings} disabled={actionBusy}>Ayarları kaydet</Button>
       </div>
     </form>
   </section>

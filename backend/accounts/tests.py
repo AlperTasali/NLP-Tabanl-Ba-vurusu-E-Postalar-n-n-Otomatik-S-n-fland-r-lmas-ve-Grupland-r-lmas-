@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from rest_framework.test import APITestCase
 
 from companies.models import Company
@@ -10,6 +11,7 @@ User = get_user_model()
 
 class AuthFlowTests(APITestCase):
     def setUp(self):
+        cache.clear()
         self.company = Company.objects.create(name='Mevcut A.S.', email='info@test.com')
         self.admin_role = Role.objects.create(code='admin', name='Admin')
         self.user_role = Role.objects.create(code='user', name='User')
@@ -165,3 +167,61 @@ class AuthFlowTests(APITestCase):
         )
         self.assertEqual(res.status_code, 200, res.content)
         self.assertIn('access', res.data)
+
+    def test_refresh_token_is_rotated_and_old_token_blacklisted(self):
+        reg = self.client.post(self.register_url, self.user_payload, format='json')
+        old_refresh = reg.data['refresh']
+        res = self.client.post(self.refresh_url, {'refresh': old_refresh}, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertIn('refresh', res.data)
+        self.assertNotEqual(res.data['refresh'], old_refresh)
+        again = self.client.post(self.refresh_url, {'refresh': old_refresh}, format='json')
+        self.assertEqual(again.status_code, 401)
+
+    def test_inactive_company_cannot_login_or_use_token(self):
+        reg = self.client.post(self.register_url, self.user_payload, format='json')
+        access = reg.data['access']
+        refresh = reg.data['refresh']
+        user = User.objects.get(email='ik@test.com')
+        user.company.is_active = False
+        user.company.save(update_fields=['is_active'])
+
+        login = self.client.post(
+            self.login_url,
+            {'email': 'ik@test.com', 'password': 'GucluParola123!'},
+            format='json',
+        )
+        self.assertEqual(login.status_code, 401)
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {access}')
+        me = self.client.get(self.me_url)
+        self.assertEqual(me.status_code, 401)
+        self.client.credentials()
+
+        renewed = self.client.post(self.refresh_url, {'refresh': refresh}, format='json')
+        self.assertEqual(renewed.status_code, 401)
+
+    def test_password_change_revokes_existing_tokens(self):
+        reg = self.client.post(self.register_url, self.user_payload, format='json')
+        access = reg.data['access']
+        refresh = reg.data['refresh']
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {access}')
+        changed = self.client.post(
+            '/api/auth/change-password/',
+            {'current_password': 'GucluParola123!', 'new_password': 'YeniGucluParola456!'},
+            format='json',
+        )
+        self.assertEqual(changed.status_code, 200, changed.content)
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {access}')
+        self.assertEqual(self.client.get(self.me_url).status_code, 401)
+        self.client.credentials()
+        renewed = self.client.post(self.refresh_url, {'refresh': refresh}, format='json')
+        self.assertEqual(renewed.status_code, 401)
+
+        relogin = self.client.post(
+            self.login_url,
+            {'email': 'ik@test.com', 'password': 'YeniGucluParola456!'},
+            format='json',
+        )
+        self.assertEqual(relogin.status_code, 200, relogin.content)

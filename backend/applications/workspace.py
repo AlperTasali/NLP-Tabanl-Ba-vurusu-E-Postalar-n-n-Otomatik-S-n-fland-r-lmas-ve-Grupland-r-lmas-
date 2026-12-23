@@ -1,12 +1,54 @@
 """Özel çalışma alanı atölyesi: şerit/kural CRUD, filtre ayarları, şablonlar."""
 
-from django.shortcuts import get_object_or_404
+from django.db import transaction
 from rest_framework import generics, serializers, status
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from companies.models import Company
+
 from .models import WorkspaceCategory, WorkspaceSettings
+
+
+class IsWorkspaceAdmin(BasePermission):
+    """Kiracı mutasyonları (şerit/kural/ayar/şablon) yalnızca şirket admini."""
+
+    def has_permission(self, request, view):
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return True
+        role = getattr(request.user, "role", None)
+        return getattr(role, "code", None) == "admin"
+
+
+def _require_admin(request):
+    role = getattr(request.user, "role", None)
+    if getattr(role, "code", None) != "admin":
+        return Response(
+            {"detail": "Bu işlem yalnızca şirket yöneticisine açıktır."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    return None
+
+
+def _allocate_code(company):
+    """Şirket sayacını kilitleyip hiç kullanılmamış CUSTOM_n kodu üretir."""
+    Company.objects.select_for_update().get(pk=company.pk)
+    seq = (
+        Company.objects.filter(pk=company.pk)
+        .values_list("workspace_category_seq", flat=True)
+        .first()
+        or 0
+    )
+    number = seq + 1
+    used = set(
+        WorkspaceCategory.objects.filter(company=company).values_list("code", flat=True)
+    )
+    while f"CUSTOM_{number}" in used:
+        number += 1
+    Company.objects.filter(pk=company.pk).update(workspace_category_seq=number)
+    company.workspace_category_seq = number
+    return f"CUSTOM_{number}"
 
 MAX_CATEGORIES = 8
 COLOR_KEYS = [
@@ -81,28 +123,27 @@ def _company(request):
 
 class WorkspaceCategoriesView(generics.ListCreateAPIView):
     serializer_class = WorkspaceCategorySerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsWorkspaceAdmin]
 
     def get_queryset(self):
         return WorkspaceCategory.objects.filter(company=_company(self.request))
 
     def perform_create(self, serializer):
         company = _company(self.request)
-        existing = WorkspaceCategory.objects.filter(company=company)
-        if existing.count() >= MAX_CATEGORIES:
-            raise serializers.ValidationError(
-                {"detail": f"En fazla {MAX_CATEGORIES} şerit tanımlanabilir."}
-            )
-        used = set(existing.values_list("code", flat=True))
-        number = next(n for n in range(1, MAX_CATEGORIES + 1) if f"CUSTOM_{n}" not in used)
-        serializer.save(
-            company=company, code=f"CUSTOM_{number}", position=number
-        )
+        with transaction.atomic():
+            existing = WorkspaceCategory.objects.filter(company=company)
+            if existing.count() >= MAX_CATEGORIES:
+                raise serializers.ValidationError(
+                    {"detail": f"En fazla {MAX_CATEGORIES} şerit tanımlanabilir."}
+                )
+            code = _allocate_code(company)
+            position = existing.count() + 1
+            serializer.save(company=company, code=code, position=position)
 
 
 class WorkspaceCategoryDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = WorkspaceCategorySerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsWorkspaceAdmin]
 
     def get_queryset(self):
         return WorkspaceCategory.objects.filter(company=_company(self.request))
@@ -130,6 +171,9 @@ class WorkspaceSettingsView(APIView):
         return Response(WorkspaceSettingsSerializer(settings).data)
 
     def patch(self, request):
+        denied = _require_admin(request)
+        if denied:
+            return denied
         settings, _ = WorkspaceSettings.objects.get_or_create(company=_company(request))
         serializer = WorkspaceSettingsSerializer(settings, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
@@ -228,21 +272,29 @@ class WorkspaceTemplatesView(APIView):
 
 
 class WorkspaceTemplateApplyView(APIView):
-    """POST: şablonu uygular (mevcut özel şeritleri değiştirir, ayarları yazar)."""
+    """POST: şablonu uygular (mevcut özel şeritleri değiştirir, ayarları yazar).
+
+    Yeni şeritler hiç kullanılmamış kodlar alır; eski başvuru/geri bildirim
+    kayıtları yeni şerit adlarıyla yanlış eşleşmez.
+    """
 
     permission_classes = [IsAuthenticated]
 
     def post(self, request, key):
+        denied = _require_admin(request)
+        if denied:
+            return denied
         template = TEMPLATES.get(key)
         if template is None:
             return Response({"detail": "Şablon bulunamadı."}, status=status.HTTP_404_NOT_FOUND)
         company = _company(request)
-        with __import__("django.db", fromlist=["transaction"]).transaction.atomic():
+        with transaction.atomic():
             WorkspaceCategory.objects.filter(company=company).delete()
             for index, item in enumerate(template["categories"], start=1):
+                code = _allocate_code(company)
                 WorkspaceCategory.objects.create(
                     company=company,
-                    code=f"CUSTOM_{index}",
+                    code=code,
                     label=item["label"],
                     description=item.get("description", ""),
                     color_key=item.get("color_key", "unclassified"),

@@ -17,6 +17,24 @@
   let loading = $state(true);
   let logLoading = $state(false);
   let error = $state('');
+  let logSeq = 0;
+
+  function adapterStatusLabel(status) {
+    switch (status) {
+      case 'production':
+        return 'üretimde';
+      case 'production-en':
+        return "İngilizce'de üretimde (otomatik yönlendirme)";
+      case 'production-student':
+        return 'öğrenci profilinde üretimde';
+      case 'available-student-profile':
+        return 'öğrenci profili için mevcut';
+      case 'fallback':
+        return 'yedek katman';
+      default:
+        return 'değerlendirildi, üretimde değil';
+    }
+  }
 
   const STEP_ICONS = {
     fetched: '01',
@@ -33,15 +51,20 @@
 
 
   async function selectApplication(id) {
+    const seq = ++logSeq;
     selectedId = id;
     logLoading = true;
     events = [];
+    error = '';
     try {
-      events = await api.applications.processingLog(id);
+      const data = await api.applications.processingLog(id);
+      if (seq !== logSeq) return;
+      events = data;
     } catch (err) {
+      if (seq !== logSeq) return;
       error = err.message || 'Günlük yüklenemedi.';
     } finally {
-      logLoading = false;
+      if (seq === logSeq) logLoading = false;
     }
   }
 
@@ -132,16 +155,10 @@
       </p>
     </section>
 
-    {#each info.adapters.slice(1) as adapter (adapter.name)}
+    {#each info.adapters.filter((adapter) => adapter.name !== info.model.adapter) as adapter (adapter.name)}
       <section class="model-card muted-card" aria-label={adapter.name}>
         <p class="mono-label card-tag">
-          {adapter.name} · {adapter.status === 'production'
-            ? 'üretimde'
-            : adapter.status === 'production-en'
-              ? "İngilizce'de üretimde"
-              : adapter.status === 'fallback'
-                ? 'yedek katman'
-                : 'üretimde değil'}
+          {adapter.name} · {adapterStatusLabel(adapter.status)}
         </p>
         <h2 class="headline model-name-small">
           {#if adapter.url}
@@ -157,15 +174,7 @@
           {#if typeof adapter.accuracy === 'number'}
             <span>Doğruluk: %{Math.round(adapter.accuracy * 100)}</span>
           {/if}
-          <span>
-            Durum: {adapter.status === 'production'
-              ? 'üretimde'
-              : adapter.status === 'production-en'
-                ? "İngilizce'de üretimde (otomatik yönlendirme)"
-                : adapter.status === 'fallback'
-                  ? 'yedek katman'
-                  : 'değerlendirildi, üretimde değil'}
-          </span>
+          <span>Durum: {adapterStatusLabel(adapter.status)}</span>
         </div>
         {#if adapter.report}
           <p class="mono-meta card-note">Rapor: {adapter.report}</p>
@@ -373,7 +382,7 @@
 
   .model-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
     gap: var(--space-4);
     margin-bottom: var(--space-6);
   }
@@ -619,7 +628,7 @@
 
   .system-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
     gap: var(--space-5);
   }
 
@@ -748,6 +757,11 @@
 
   .selector-meta {
     color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  .selector-subject {
+    overflow-wrap: anywhere;
   }
 
   .muted-text {
@@ -803,6 +817,7 @@
   }
 
   .step-line {
+    overflow-wrap: anywhere;
     margin: 2px 0 0;
     color: var(--ink);
     word-break: break-word;

@@ -8,7 +8,7 @@
 
   import BrandMark from '#lib/components/BrandMark.svelte';
   import { initSession, logout, session } from '#lib/store.js';
-  import { loadTaxonomy, taxonomy } from '#lib/taxonomy.js';
+  import { loadTaxonomy, resetTaxonomy, taxonomy } from '#lib/taxonomy.js';
 
   let { children } = $props();
 
@@ -18,13 +18,16 @@
     await initSession();
   });
 
-  // Oturum açan kullanıcı değişince taksonomiyi yükle (hr | student)
+  // Oturum açan kullanıcı değişince taksonomiyi yükle; çıkışta sıfırla.
   let taxonomyLoadedFor = null;
   $effect(() => {
     const userId = $session.user?.id ?? null;
     if (userId && userId !== taxonomyLoadedFor) {
       taxonomyLoadedFor = userId;
       loadTaxonomy();
+    } else if (!userId) {
+      taxonomyLoadedFor = null;
+      resetTaxonomy();
     }
   });
 
@@ -508,10 +511,12 @@
   .badge-student { background: transparent; color: var(--muted); }
   .badge-student::before { background: var(--navy); }
   .badge-custom { background: transparent; color: var(--muted); }
-  .badge-custom::before { background: var(--gold); }
+  .badge-custom::before { background: var(--brass); }
   .topnav {
     gap: 0;
     align-items: stretch;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
   }
   .topnav a {
     min-height: 56px;

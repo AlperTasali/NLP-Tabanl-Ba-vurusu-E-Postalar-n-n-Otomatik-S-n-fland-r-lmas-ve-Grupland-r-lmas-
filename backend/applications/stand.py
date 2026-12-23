@@ -164,7 +164,11 @@ class StandInfoView(APIView):
                 "company_name": company.name,
                 "profile": company.workspace_profile,
                 "categories": [
-                    {"code": c["code"], "label": c["label"]}
+                    {
+                        "code": c["code"],
+                        "label": c["label"],
+                        "color_key": c["color_key"],
+                    }
                     for c in categories_for_company(company)
                 ],
             }
@@ -210,7 +214,10 @@ class StandSubmitView(APIView):
         from .decision import build_decision
 
         category, confidence, reasons, decision_trace = build_decision(
-            classification_text, profile=profile, company=company
+            classification_text,
+            profile=profile,
+            company=company,
+            sender="ziyaretci@sergi.local",
         )
         if not is_valid_company_category(company, category):
             category, confidence, reasons = "", 0.0, []

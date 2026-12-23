@@ -193,33 +193,72 @@ def _filtered_queryset(request):
 
 
 def _record_history(instance, old_status, old_manual, actor):
-    """Durum/kategori değişimini history'ye tek kayıt olarak yazar."""
+    """Durum/kategori değişimini history'ye ayrı kayıtlarla yazar.
+
+    İkisi birlikte değişirse iki satır üretilir: kategori (MANUAL) ve durum
+    (STATUS). Böylece işlem günlüğünde durum değişikliği kaybolmaz.
+    """
     changed_status = instance.status != old_status
     changed_category = instance.manual_category != old_manual
-    if not (changed_status or changed_category):
+    rows = []
+    if changed_category:
+        rows.append(
+            PredictionHistory.objects.create(
+                application=instance,
+                kind=PredictionHistory.Kind.MANUAL,
+                old_category=old_manual,
+                new_category=instance.manual_category,
+                actor=actor,
+            )
+        )
+    if changed_status:
+        rows.append(
+            PredictionHistory.objects.create(
+                application=instance,
+                kind=PredictionHistory.Kind.STATUS,
+                old_status=old_status,
+                new_status=instance.status,
+                actor=actor,
+            )
+        )
+    return rows
+
+
+def _record_custom_feedback(company, application, user):
+    """Özel profilde etiketli manuel düzeltmeyi öğrenme örneği olarak kaydet."""
+    if (
+        company is None
+        or getattr(company, "workspace_profile", "hr") != "custom"
+        or not application.manual_category
+        or application.manual_category in ("", "unclassified")
+    ):
         return None
-    kind = (
-        PredictionHistory.Kind.MANUAL
-        if changed_category
-        else PredictionHistory.Kind.STATUS
-    )
-    return PredictionHistory.objects.create(
-        application=instance,
-        kind=kind,
-        old_category=old_manual,
-        new_category=instance.manual_category,
-        old_status=old_status,
-        new_status=instance.status,
-        actor=actor,
+    text = "\n".join(
+        part
+        for part in (
+            application.subject,
+            application.clean_text or application.body_text,
+            application.attachment_text,
+        )
+        if part
+    )[:5000]
+    if not text.strip():
+        return None
+    return CategoryFeedback.objects.create(
+        company=company,
+        application=application,
+        text=text,
+        category_code=application.manual_category,
+        created_by=user,
     )
 
 
-def _classify_and_extract(subject, clean, body_text, profile="hr", company=None):
+def _classify_and_extract(subject, clean, body_text, profile="hr", company=None, sender=""):
     from .decision import build_decision
 
     classification_text = f"{subject}\n{clean or body_text}"
     category, confidence, reasons, decision_trace = build_decision(
-        classification_text, profile=profile, company=company
+        classification_text, profile=profile, company=company, sender=sender
     )
     valid = (
         is_valid_company_category(company, category)
@@ -261,7 +300,12 @@ class EmailApplicationListCreateView(generics.ListCreateAPIView):
         clean = serializer.validated_data.get("clean_text", "") or clean_text(body_text)
         profile = _profile_of(self.request)
         category, confidence, reasons, extracted, decision_trace = _classify_and_extract(
-            subject, clean, body_text, profile=profile, company=self.request.user.company
+            subject,
+            clean,
+            body_text,
+            profile=profile,
+            company=self.request.user.company,
+            sender=serializer.validated_data.get("sender_email", ""),
         )
 
         application = serializer.save(
@@ -316,33 +360,12 @@ class EmailApplicationDetailView(generics.RetrieveUpdateDestroyAPIView):
         _record_history(updated, old_status, old_manual, self.request.user)
 
         # Sürükle, öğrensin: özel profilde manuel düzeltme etiketli örnek olur
-        company = getattr(self.request.user, "company", None)
-        if (
-            company is not None
-            and getattr(company, "workspace_profile", "hr") == "custom"
-            and updated.manual_category
-            and updated.manual_category not in ("", "unclassified")
-            and updated.manual_category != old_manual
-        ):
-            from .models import CategoryFeedback
-
-            text = "\n".join(
-                part
-                for part in (
-                    updated.subject,
-                    updated.clean_text or updated.body_text,
-                    updated.attachment_text,
-                )
-                if part
-            )[:5000]
-            if text.strip():
-                CategoryFeedback.objects.create(
-                    company=company,
-                    application=updated,
-                    text=text,
-                    category_code=updated.manual_category,
-                    created_by=self.request.user,
-                )
+        if updated.manual_category != old_manual:
+            _record_custom_feedback(
+                getattr(self.request.user, "company", None),
+                updated,
+                self.request.user,
+            )
 
     def destroy(self, request, *args, **kwargs):
         denied = demo_guard(request)
@@ -445,23 +468,29 @@ class ApplicationsBulkView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+        from django.db import transaction
+
         qs = _company_queryset(request).filter(id__in=data["ids"])
         updated = 0
         skipped = len(set(data["ids"])) - qs.count()
-        for application in qs:
-            old_status = application.status
-            old_manual = application.manual_category
-            changed = False
-            if "status" in data and application.status != data["status"]:
-                application.status = data["status"]
-                changed = True
-            if "manual_category" in data and application.manual_category != data["manual_category"]:
-                application.manual_category = data["manual_category"]
-                changed = True
-            if changed:
-                application.save(update_fields=["status", "manual_category", "updated_at"])
-                _record_history(application, old_status, old_manual, request.user)
-                updated += 1
+        company = request.user.company
+        with transaction.atomic():
+            for application in qs:
+                old_status = application.status
+                old_manual = application.manual_category
+                changed = False
+                if "status" in data and application.status != data["status"]:
+                    application.status = data["status"]
+                    changed = True
+                if "manual_category" in data and application.manual_category != data["manual_category"]:
+                    application.manual_category = data["manual_category"]
+                    changed = True
+                if changed:
+                    application.save(update_fields=["status", "manual_category", "updated_at"])
+                    _record_history(application, old_status, old_manual, request.user)
+                    if application.manual_category != old_manual:
+                        _record_custom_feedback(company, application, request.user)
+                    updated += 1
         return Response({"updated": updated, "skipped": skipped})
 
 
@@ -600,7 +629,10 @@ class TestEmailView(APIView):
         profile = _profile_of(request)
         company = request.user.company
         category, confidence, reasons, decision_trace = build_decision(
-            classification_text, profile=profile, company=company
+            classification_text,
+            profile=profile,
+            company=company,
+            sender=data["email"],
         )
         valid = (
             is_valid_company_category(company, category)
@@ -772,6 +804,9 @@ class ActivityFeedView(APIView):
 
         if after is not None:
             rows = list(events_qs.filter(id__gt=after).order_by("id")[:limit])
+            # Kısmi sayfa döndüyse imleç son dönen olaydır; kalanlar sonraki istekte gelir.
+            if rows:
+                latest_event_id = rows[-1].id
         else:
             # İlk yüklemede son N olayı, eski→yeni sırasıyla ver
             rows = list(events_qs.order_by("-id")[:limit])[::-1]
@@ -1130,7 +1165,7 @@ class MlInfoView(APIView):
                 "counts": {
                     "applications": total,
                     "users": User.objects.filter(company_id=request.user.company_id).count(),
-                    "companies": 1,
+                    "companies": Company.objects.filter(id=request.user.company_id).count(),
                     "attachments": ApplicationAttachment.objects.filter(
                         application__company_id=request.user.company_id
                     ).count(),
@@ -1148,7 +1183,7 @@ class MlInfoView(APIView):
             },
             "stack": [
                 {"label": "Backend", "value": "Django 6.1 + DRF 3.18 (Python)"},
-                {"label": "Kimlik", "value": "JWT (access 60 dk, refresh 7 gün, rotasyonlu)"},
+                {"label": "Kimlik", "value": "JWT (access 60 dk, refresh 7 gün, rotasyonlu ve iptal edilebilir)"},
                 {"label": "Frontend", "value": "SvelteKit (Svelte 5) + Capacitor 9"},
                 {"label": "Mobil", "value": "Android APK (imzalı release üretildi)"},
                 {"label": "Depolama", "value": "Yerel disk (media/) — CV ekleri"},

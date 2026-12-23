@@ -28,3 +28,32 @@ class ImapCompanyConfig(models.Model):
 
     def __str__(self):
         return f"{self.company.name} IMAP ({self.host or '-'})"
+
+
+class ImapCursor(models.Model):
+    """Posta kutusu başına IMAP UID imleci.
+
+    Filtrelenen/atlanan postalar da imleci ilerletir; böylece aynı postalar
+    her senkronda yeniden çekilmez. UIDVALIDITY değişince yeni satır açılır.
+    """
+
+    company = models.ForeignKey(
+        "companies.Company",
+        on_delete=models.CASCADE,
+        related_name="imap_cursors",
+    )
+    mailbox = models.CharField("posta kutusu", max_length=255, default="INBOX")
+    uid_validity = models.BigIntegerField("UIDVALIDITY")
+    last_uid = models.BigIntegerField("son işlenen UID", default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "mailbox", "uid_validity"],
+                name="uniq_imap_cursor_company_mailbox_validity",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.company_id} · {self.mailbox} · {self.uid_validity} · {self.last_uid}"

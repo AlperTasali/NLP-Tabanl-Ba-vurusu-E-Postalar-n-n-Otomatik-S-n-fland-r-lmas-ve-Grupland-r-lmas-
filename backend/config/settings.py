@@ -12,6 +12,7 @@ Backend:
 from pathlib import Path
 from datetime import timedelta
 import os
+import sys
 
 from django.core.exceptions import ImproperlyConfigured
 
@@ -34,8 +35,11 @@ SECRET_KEY = os.environ.get(
     _DEFAULT_SECRET_KEY
 )
 
+if len(sys.argv) > 1 and sys.argv[1] in ("test", "runserver"):
+    os.environ.setdefault("DJANGO_DEBUG", "True")
+
 DEBUG = os.environ.get(
-    "DJANGO_DEBUG", "True"
+    "DJANGO_DEBUG", "False"
 ).lower() == "true"
 
 if not DEBUG and (
@@ -73,6 +77,7 @@ INSTALLED_APPS = [
 
     # Third-party
     "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
 
     # Project applications
@@ -165,7 +170,7 @@ AUTH_USER_MODEL = "accounts.User"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "accounts.authentication.CompanyActiveJWTAuthentication",
     ),
 
     "DEFAULT_PERMISSION_CLASSES": (
@@ -186,6 +191,10 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "discover": "120/min",
         "stand": "60/min",
+        "auth_login": "10/min",
+        "auth_register": "5/min",
+        "auth_refresh": "30/min",
+        "auth_password": "10/min",
     },
 }
 
@@ -200,6 +209,8 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
 
     "ROTATE_REFRESH_TOKENS": True,
+
+    "BLACKLIST_AFTER_ROTATION": True,
 
     "UPDATE_LAST_LOGIN": True,
 

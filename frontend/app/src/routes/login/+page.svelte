@@ -11,8 +11,10 @@
   let password = $state('');
   let error = $state('');
   let loading = $state(false);
+  let quickBusy = $state('');
 
   async function quickLogin(kind) {
+    if (loading || quickBusy) return;
     const creds =
       kind === 'student'
         ? { email: 'ogrenci@demo.test', password: 'OgrenciDemo123!' }
@@ -22,19 +24,20 @@
     email = creds.email;
     password = creds.password;
     error = '';
-    loading = true;
+    quickBusy = kind;
     try {
       await login(creds.email, creds.password);
       goto('/applications');
     } catch (err) {
       error = err.message || 'Giriş yapılamadı.';
     } finally {
-      loading = false;
+      quickBusy = '';
     }
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (loading || quickBusy) return;
     error = '';
     loading = true;
     try {
@@ -92,9 +95,9 @@
     <div class="demo-block">
       <span class="mono-label demo-label">Hızlı demo girişi</span>
       <div class="demo-row" aria-label="Hızlı demo girişleri">
-        <Button variant="outline" onclick={() => quickLogin('hr')}>İK</Button>
-        <Button variant="outline" onclick={() => quickLogin('student')}>Öğrenci</Button>
-        <Button variant="outline" onclick={() => quickLogin('custom')}>Atölye</Button>
+        <Button variant="outline" loading={quickBusy === 'hr'} disabled={loading || !!quickBusy} onclick={() => quickLogin('hr')}>İK</Button>
+        <Button variant="outline" loading={quickBusy === 'student'} disabled={loading || !!quickBusy} onclick={() => quickLogin('student')}>Öğrenci</Button>
+        <Button variant="outline" loading={quickBusy === 'custom'} disabled={loading || !!quickBusy} onclick={() => quickLogin('custom')}>Atölye</Button>
       </div>
     </div>
 

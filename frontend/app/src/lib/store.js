@@ -6,6 +6,7 @@ import { TOKEN_KEYS, storageGet } from './storage.js';
 export const session = writable({ user: null, ready: false });
 
 setSessionExpiredHandler(() => {
+  clearUserPrefs();
   session.set({ user: null, ready: true });
 });
 
@@ -48,7 +49,16 @@ export async function refreshUser() {
   return user;
 }
 
+const USER_PREFS_KEYS = ['applications.viewprefs', 'applications.lastSeen'];
+
+function clearUserPrefs() {
+  try {
+    for (const key of USER_PREFS_KEYS) localStorage.removeItem(key);
+  } catch {}
+}
+
 export async function logout() {
   await clearTokens();
+  clearUserPrefs();
   session.set({ user: null, ready: true });
 }

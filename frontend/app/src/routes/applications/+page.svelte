@@ -89,10 +89,14 @@
   let newIds = $state(new Set());
 
   $effect(() => {
-    localStorage.setItem(
-      PREFS_KEY,
-      JSON.stringify({ search, statusFilter, categoryFilter, view, ordering, dateFrom, dateTo }),
-    );
+    try {
+      localStorage.setItem(
+        PREFS_KEY,
+        JSON.stringify({ search, statusFilter, categoryFilter, view, ordering, dateFrom, dateTo }),
+      );
+    } catch {
+      // depolama kapalı/dolu olabilir; tercih yazımı sayfayı bozmamalı
+    }
   });
 
   function isNew(item) {
@@ -110,6 +114,8 @@
   let deleteConfirm = $state(false);
   let detailLoading = $state(false);
   let actionBusy = $state(false);
+  let modalError = $state('');
+  let detailSeq = 0;
   let analytics = $state(null);
   let analyticsBusy = $state(false);
 
@@ -176,18 +182,22 @@
 
       if (!initializedNewIds) {
         initializedNewIds = true;
-        const lastSeenRaw = localStorage.getItem(LAST_SEEN_KEY);
-        if (lastSeenRaw) {
-          const lastSeen = Number(lastSeenRaw);
-          newIds = new Set(
-            listData
-              .filter((i) => i.created_at && new Date(i.created_at).getTime() > lastSeen)
-              .map((i) => i.id),
-          );
-        } else {
+        try {
+          const lastSeenRaw = localStorage.getItem(LAST_SEEN_KEY);
+          if (lastSeenRaw) {
+            const lastSeen = Number(lastSeenRaw);
+            newIds = new Set(
+              listData
+                .filter((i) => i.created_at && new Date(i.created_at).getTime() > lastSeen)
+                .map((i) => i.id),
+            );
+          } else {
+            newIds = new Set();
+          }
+          localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
+        } catch {
           newIds = new Set();
         }
-        localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
       }
     } catch (err) {
       if (seq !== loadSeq) return;
@@ -272,13 +282,26 @@
     }
   }
 
+  function closeModal() {
+    detailSeq += 1;
+    selected = null;
+    detail = null;
+    detailHistory = [];
+    detailNotes = [];
+    detailLoading = false;
+    modalError = '';
+    deleteConfirm = false;
+  }
+
   async function openDetail(item) {
+    const seq = ++detailSeq;
     selected = item;
     detail = null;
     detailHistory = [];
     detailNotes = [];
     noteText = '';
     deleteConfirm = false;
+    modalError = '';
     detailLoading = true;
     try {
       const [detailData, historyData, notesData] = await Promise.all([
@@ -286,23 +309,28 @@
         api.applications.history(item.id).catch(() => ({ results: [] })),
         api.applications.notes(item.id).catch(() => ({ results: [] })),
       ]);
+      if (seq !== detailSeq) return;
       detail = detailData;
       detailHistory = historyData.results ?? historyData;
       detailNotes = notesData.results ?? notesData;
     } catch (err) {
+      if (seq !== detailSeq) return;
       error = err.message || 'Detay açılamadı.';
       selected = null;
     } finally {
-      detailLoading = false;
+      if (seq === detailSeq) detailLoading = false;
     }
   }
 
   async function refreshDetailExtras() {
     if (!detail) return;
+    const seq = detailSeq;
+    const detailId = detail.id;
     const [historyData, notesData] = await Promise.all([
-      api.applications.history(detail.id).catch(() => ({ results: detailHistory })),
-      api.applications.notes(detail.id).catch(() => ({ results: detailNotes })),
+      api.applications.history(detailId).catch(() => ({ results: detailHistory })),
+      api.applications.notes(detailId).catch(() => ({ results: detailNotes })),
     ]);
+    if (seq !== detailSeq) return;
     detailHistory = historyData.results ?? historyData;
     detailNotes = notesData.results ?? notesData;
   }
@@ -310,38 +338,48 @@
   async function addNote() {
     const text = noteText.trim();
     if (!text || !detail) return;
+    const seq = detailSeq;
+    modalError = '';
     actionBusy = true;
     try {
       await api.applications.addNote(detail.id, text);
+      if (seq !== detailSeq) return;
       noteText = '';
       await refreshDetailExtras();
     } catch (err) {
-      error = err.message || 'Not eklenemedi.';
+      if (seq !== detailSeq) return;
+      modalError = err.message || 'Not eklenemedi.';
     } finally {
       actionBusy = false;
     }
   }
 
   async function openAttachment(attachment) {
+    const seq = detailSeq;
+    modalError = '';
     try {
       const url = await api.applications.attachmentUrl(detail.id, attachment.id);
       window.open(url, '_blank');
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch (err) {
-      error = err.message || 'CV dosyası açılamadı.';
+      if (seq !== detailSeq) return;
+      modalError = err.message || 'CV dosyası açılamadı.';
     }
   }
 
   async function deleteSelected() {
     if (!detail) return;
+    const seq = detailSeq;
+    modalError = '';
     actionBusy = true;
     try {
       await api.applications.delete(detail.id);
-      selected = null;
-      detail = null;
+      if (seq !== detailSeq) return;
+      closeModal();
       await load(currentParams());
     } catch (err) {
-      error = err.message || 'Başvuru silinemedi.';
+      if (seq !== detailSeq) return;
+      modalError = err.message || 'Başvuru silinemedi.';
     } finally {
       actionBusy = false;
     }
@@ -380,7 +418,7 @@
       a.href = url;
       a.download = 'basvurular.csv';
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
       error = '';
     } catch (err) {
       error = err.message || 'CSV indirilemedi.';
@@ -391,18 +429,30 @@
 
   async function patchSelected(payload) {
     if (!detail) return;
+    const seq = detailSeq;
+    modalError = '';
     actionBusy = true;
     try {
       // PATCH cevabı yalnızca değiştirilen alanları içerir; tam detayı yeniden çek.
       await api.applications.patch(detail.id, payload);
-      detail = await api.applications.get(detail.id);
+      const updated = await api.applications.get(detail.id);
+      if (seq !== detailSeq) return;
+      detail = updated;
       await load(currentParams());
+      await refreshDetailExtras();
     } catch (err) {
-      error = err.message || 'Güncelleme başarısız.';
+      if (seq !== detailSeq) return;
+      modalError = err.message || 'Güncelleme başarısız.';
     } finally {
       actionBusy = false;
     }
-    await refreshDetailExtras();
+  }
+
+  function categoryLabel(code) {
+    if (!code) return '-';
+    if (code === 'unclassified') return 'Sınıflandırılmamış';
+    const meta = metaFor($taxonomy, code);
+    return meta.unknown ? code : meta.short;
   }
 
 </script>
@@ -694,7 +744,10 @@
   {/if}
 </div>
 
-<Modal open={!!selected} title="Başvuru detayı" onclose={() => (selected = null)}>
+<Modal open={!!selected} title="Başvuru detayı" onclose={closeModal}>
+  {#if modalError}
+    <Banner kind="error" title="Hata">{modalError}</Banner>
+  {/if}
   {#if detailLoading}
     <Skeleton rows={3} />
   {:else if detail}
@@ -876,7 +929,7 @@
           type="button"
           class="picker-block pick-{col.key}"
           class:active={effectiveKeyFor($taxonomy, detail) === col.key}
-          disabled={actionBusy}
+          disabled={actionBusy || effectiveKeyFor($taxonomy, detail) === col.key}
           onclick={() =>
             patchSelected({
               manual_category: col.groupKey === 'unclassified' ? 'unclassified' : col.code,
@@ -895,7 +948,7 @@
           type="button"
           class="status-btn"
           class:active={detail.status === value}
-          disabled={actionBusy}
+          disabled={actionBusy || detail.status === value}
           onclick={() => patchSelected({ status: value })}
         >
           {#if value === 'accepted'}
@@ -944,7 +997,7 @@
             {#if entry.kind === 'status'}
               {STATUS_LABELS[entry.old_status] ?? entry.old_status} → {STATUS_LABELS[entry.new_status] ?? entry.new_status}
             {:else}
-              {entry.old_category || '-'} → {entry.new_category || '-'}
+              {categoryLabel(entry.old_category)} → {categoryLabel(entry.new_category)}
             {/if}
           </span>
           <span class="history-meta">{formatDateTime(entry.created_at)}{entry.actor_email ? ` · ${entry.actor_email}` : ' · sistem'}</span>
@@ -1363,6 +1416,8 @@
   .detail-subject {
     font-size: 22px;
     margin-bottom: var(--space-4);
+    overflow-wrap: anywhere;
+    min-width: 0;
   }
 
   .detail-head {
@@ -1386,6 +1441,11 @@
     margin-bottom: var(--space-4);
   }
 
+  .meta-grid > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   .meta-grid > span:nth-child(odd) {
     color: var(--muted);
     text-transform: uppercase;
@@ -1396,6 +1456,7 @@
 
   .detail-body {
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
     line-height: 1.6;
     border: var(--border);
     background: var(--card);
@@ -1444,6 +1505,7 @@
 
   .picker-block:disabled {
     opacity: 0.6;
+    cursor: not-allowed;
   }
 
   .pick-frontend { background: var(--cat-frontend-tint); color: var(--cat-frontend-text); }
@@ -1915,6 +1977,11 @@
     padding: 12px;
     font-size: 12px;
   }
+  .meta-grid > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   .meta-grid > span:nth-child(odd) {
     color: var(--muted);
     font-size: 10px;
@@ -2114,7 +2181,12 @@
       grid-template-columns: 1fr;
       gap: 2px;
     }
-    .meta-grid > span:nth-child(odd) {
+    .meta-grid > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .meta-grid > span:nth-child(odd) {
       margin-top: 8px;
     }
     .meta-grid > span:nth-child(odd):first-child {

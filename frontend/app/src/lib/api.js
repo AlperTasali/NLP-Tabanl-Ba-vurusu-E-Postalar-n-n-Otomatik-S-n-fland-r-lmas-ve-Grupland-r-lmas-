@@ -29,31 +29,42 @@ export function setSessionExpiredHandler(handler) {
   onSessionExpired = handler;
 }
 
+let refreshPromise = null;
+
 async function refreshAccessToken() {
-  const refresh = await storageGet(TOKEN_KEYS.refresh);
-  if (!refresh) return false;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  // Aynı anda düşen 401'ler tek refresh isteğine katılır.
+  if (refreshPromise) return refreshPromise;
+  refreshPromise = (async () => {
+    const refresh = await storageGet(TOKEN_KEYS.refresh);
+    if (!refresh) return false;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const res = await fetch(`${API_BASE}/auth/refresh/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh }),
+        signal: controller.signal,
+      });
+      if (!res.ok) return false;
+      const data = await res.json();
+      await storageSet(TOKEN_KEYS.access, data.access);
+      if (data.refresh) await storageSet(TOKEN_KEYS.refresh, data.refresh);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  })();
   try {
-    const res = await fetch(`${API_BASE}/auth/refresh/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh }),
-      signal: controller.signal,
-    });
-    if (!res.ok) return false;
-    const data = await res.json();
-    await storageSet(TOKEN_KEYS.access, data.access);
-    if (data.refresh) await storageSet(TOKEN_KEYS.refresh, data.refresh);
-    return true;
-  } catch {
-    return false;
+    return await refreshPromise;
   } finally {
-    clearTimeout(timer);
+    refreshPromise = null;
   }
 }
 
-async function request(path, { method = 'GET', body, auth = true, retry = true } = {}) {
+async function request(path, { method = 'GET', body, auth = true, retry = true, responseType = 'json' } = {}) {
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
   const headers = isFormData ? {} : { 'Content-Type': 'application/json' };
   if (auth) {
@@ -72,20 +83,22 @@ async function request(path, { method = 'GET', body, auth = true, retry = true }
       signal: controller.signal,
     });
   } catch {
-    throw new ApiError(0, 'Sunucuya ulaşılamadı. Backend çalışıyor mu kontrol edin.');
+    throw new ApiError(0, 'Bağlantı kurulamadı. İnternet bağlantını kontrol edip tekrar dene.');
   } finally {
     clearTimeout(timer);
   }
 
   if (res.status === 401 && auth && retry) {
     const refreshed = await refreshAccessToken();
-    if (refreshed) return request(path, { method, body, auth, retry: false });
+    if (refreshed) {
+      return request(path, { method, body, auth, retry: false, responseType });
+    }
     await clearTokens();
     onSessionExpired();
   }
 
-  const data = await res.json().catch(() => null);
   if (!res.ok) {
+    const data = await res.json().catch(() => null);
     const detail = errorDetail(res.status, data);
     // Demo hesabı koruması: arayüz kırık hata yerine temiz uyarı gösterir
     if (res.status === 403 && typeof window !== 'undefined' && String(detail).includes('korumalı')) {
@@ -93,7 +106,10 @@ async function request(path, { method = 'GET', body, auth = true, retry = true }
     }
     throw new ApiError(res.status, detail, data);
   }
-  return data;
+  if (responseType === 'blob') return res.blob();
+  if (responseType === 'text') return res.text();
+  if (res.status === 204) return null;
+  return res.json().catch(() => null);
 }
 
 function errorDetail(status, data) {
@@ -160,17 +176,19 @@ export const api = {
       return request(`/applications/${qs ? `?${qs}` : ''}`);
     },
     async listAll(params = {}) {
-      let url = '/applications/';
       const items = [];
+      const MAX_PAGES = 500;
       let page = 1;
-      // Sayfaları topla (en fazla 50 sayfa / 1000 kayıt güvenlik sınırı)
-      while (url && page <= 50) {
+      // Sayfalar tamamen bitene kadar topla; aşırı büyük veri için güvenlik sınırı 500 sayfa (10.000 kayıt).
+      while (page <= MAX_PAGES) {
         const qs = new URLSearchParams({ ...params, page: String(page) }).toString();
         const data = await request(`/applications/?${qs}`);
         items.push(...data.results);
-        url = data.next;
+        if (!data.next) break;
+        if (page === MAX_PAGES) {
+          console.warn(`Başvuru listesi ${MAX_PAGES} sayfa sınırında kesildi; sonuç eksik olabilir.`);
+        }
         page += 1;
-        if (!url) break;
       }
       return items;
     },
@@ -196,24 +214,13 @@ export const api = {
       const qs = new URLSearchParams(
         Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null),
       ).toString();
-      const token = await storageGet(TOKEN_KEYS.access);
-      const res = await fetch(`${API_BASE}/applications/export/${qs ? `?${qs}` : ''}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new ApiError(res.status, data?.detail || 'Dışa aktarma başarısız.');
-      }
-      return res.blob();
+      return request(`/applications/export/${qs ? `?${qs}` : ''}`, { responseType: 'blob' });
     },
     async attachmentUrl(applicationId, attachmentId) {
-      const token = await storageGet(TOKEN_KEYS.access);
-      const res = await fetch(
-        `${API_BASE}/applications/${applicationId}/attachments/${attachmentId}/download/`,
-        { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+      const blob = await request(
+        `/applications/${applicationId}/attachments/${attachmentId}/download/`,
+        { responseType: 'blob' },
       );
-      if (!res.ok) throw new ApiError(res.status, 'CV dosyası açılamadı.');
-      const blob = await res.blob();
       return URL.createObjectURL(blob);
     },
   },

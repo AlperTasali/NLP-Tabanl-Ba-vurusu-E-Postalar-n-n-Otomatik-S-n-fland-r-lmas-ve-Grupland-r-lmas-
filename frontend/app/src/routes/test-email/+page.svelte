@@ -4,6 +4,7 @@
   import CategoryChip from '#lib/components/CategoryChip.svelte';
   import TextInput from '#lib/components/TextInput.svelte';
   import { api } from '#lib/api.js';
+  import { STATUS_LABELS } from '#lib/categories.js';
   import { templatesForProfile } from '#lib/mailTemplates.js';
   import { taxonomy } from '#lib/taxonomy.js';
   import { formatPercent } from '#lib/tr.js';
@@ -16,10 +17,14 @@
   let result = $state(null);
   let sending = $state(false);
   let attachment = $state(null);
+  let fileError = $state('');
   let dragOver = $state(false);
+  let fileInput = $state(null);
+  const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
+  const profileReady = $derived($taxonomy.loaded === true);
   const isStudent = $derived($taxonomy.profile === 'student');
-  const templates = $derived(templatesForProfile($taxonomy.profile));
+  const templates = $derived(profileReady ? templatesForProfile($taxonomy.profile) : []);
 
   function applyTemplate(event) {
     const index = Number(event.currentTarget.value);
@@ -44,17 +49,51 @@
     error = '';
     result = null;
     attachment = null;
+    fileError = '';
     dragOver = false;
+    if (fileInput) fileInput.value = '';
+  }
+
+  function clearAttachment() {
+    attachment = null;
+    fileError = '';
+    if (fileInput) fileInput.value = '';
+  }
+
+  function validateAttachment(file) {
+    if (!file) return '';
+    const lower = (file.name || '').toLowerCase();
+    const validType =
+      file.type === 'application/pdf' || file.type === 'text/plain' || lower.endsWith('.pdf') || lower.endsWith('.txt');
+    if (!validType) return 'Yalnızca PDF veya metin (.txt) dosyası eklenebilir.';
+    if (file.size > MAX_ATTACHMENT_BYTES) return 'Dosya en fazla 5 MB olabilir.';
+    return '';
+  }
+
+  function acceptFile(file) {
+    const validationError = validateAttachment(file);
+    if (validationError) {
+      fileError = validationError;
+      attachment = null;
+      if (fileInput) fileInput.value = '';
+      return;
+    }
+    fileError = '';
+    attachment = file ?? null;
   }
 
   function onFileChange(event) {
-    attachment = event.target.files?.[0] ?? null;
+    acceptFile(event.target.files?.[0] ?? null);
   }
 
   function onDrop(event) {
     event.preventDefault();
     dragOver = false;
-    attachment = event.dataTransfer?.files?.[0] ?? null;
+    acceptFile(event.dataTransfer?.files?.[0] ?? null);
+  }
+
+  function openFilePicker() {
+    fileInput?.click();
   }
 
   function validate() {
@@ -62,6 +101,10 @@
     if (!form.name.trim()) errors.name = 'Ad zorunludur.';
     if (!/^\S+@\S+\.\S+$/.test(form.email)) errors.email = 'Geçerli bir e-posta girin.';
     if (!form.body.trim()) errors.body = 'E-posta gövdesi zorunludur.';
+    if (attachment) {
+      const attachmentError = validateAttachment(attachment);
+      if (attachmentError) fileError = attachmentError;
+    }
     return errors;
   }
 
@@ -70,7 +113,7 @@
     error = '';
     result = null;
     fieldErrors = validate();
-    if (Object.keys(fieldErrors).length) return;
+    if (Object.keys(fieldErrors).length || fileError) return;
 
     sending = true;
     try {
@@ -125,8 +168,8 @@
   <div class="templates-copy">
     <label class="template-label" for="mail-template">
       <span class="mono-label">Hazır şablon</span>
-      <select id="mail-template" onchange={applyTemplate}>
-        <option value="">Şablon seçin — {templates.length} hazır mail…</option>
+      <select id="mail-template" onchange={applyTemplate} disabled={!profileReady}>
+        <option value="">{profileReady ? `Şablon seçin — ${templates.length} hazır mail…` : 'Yükleniyor…'}</option>
         {#each templates as sample, index}
           <option value={index}>{sample.label}</option>
         {/each}
@@ -150,7 +193,9 @@
     />
   </div>
 
-  {#if isStudent}
+  {#if !profileReady}
+    <p class="mono-meta">Form alanları hazırlanıyor…</p>
+  {:else if isStudent}
     <TextInput label="Konu (opsiyonel)" bind:value={form.subject} placeholder="Ders, sınav veya duyuru başlığı" />
   {:else}
     <div class="grid-2">
@@ -170,17 +215,9 @@
 
   <div
     class="dropzone"
+    role="group"
+    aria-label="Dosya eki"
     class:drag-over={dragOver}
-    role="button"
-    tabindex="0"
-    aria-label="CV veya PDF dosyası seç"
-    onclick={() => document.getElementById('cv-file-input')?.click()}
-    onkeydown={(e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        document.getElementById('cv-file-input')?.click();
-      }
-    }}
     ondragover={(e) => {
       e.preventDefault();
       dragOver = true;
@@ -189,6 +226,7 @@
     ondrop={onDrop}
   >
     <input
+      bind:this={fileInput}
       id="cv-file-input"
       type="file"
       accept=".pdf,.txt,application/pdf,text/plain"
@@ -197,23 +235,26 @@
     />
     {#if attachment}
       <span class="dropzone-file">{attachment.name}</span>
-      <span class="mono-meta">{Math.max(1, Math.round(attachment.size / 1024))} KB · kaldırmak için ×</span>
+      <span class="mono-meta">{Math.max(1, Math.round(attachment.size / 1024))} KB</span>
+      <button type="button" class="dropzone-pick mono-meta" onclick={openFilePicker}>Değiştir</button>
       <button
         type="button"
         class="dropzone-remove"
         aria-label="Dosyayı kaldır"
-        onclick={(e) => {
-          e.stopPropagation();
-          attachment = null;
-        }}
+        onclick={clearAttachment}
       >
         ×
       </button>
     {:else}
-      <span class="dropzone-title">{isStudent ? 'PDF ekle (opsiyonel)' : 'CV ekle (PDF)'}</span>
-      <span class="mono-meta dropzone-hint">Sürükle bırak veya tıkla · en fazla 5 MB</span>
+      <button type="button" class="dropzone-open" onclick={openFilePicker}>
+        <span class="dropzone-title">{isStudent ? 'PDF ekle (opsiyonel)' : 'CV ekle (PDF / TXT)'}</span>
+        <span class="mono-meta dropzone-hint">Sürükle bırak veya tıkla · en fazla 5 MB</span>
+      </button>
     {/if}
   </div>
+  {#if fileError}
+    <p class="mono-meta file-error" role="alert">{fileError}</p>
+  {/if}
 
   <div class="form-actions">
     <Button type="submit" variant="primary" loading={sending}>Test e-postasını gönder</Button>
@@ -229,7 +270,7 @@
     <div class="result-row">
       <CategoryChip categoryValue={result.predicted_category} />
       <span class="mono-meta">güven {formatPercent(result.confidence_score)}</span>
-      <span class="mono-meta">durum {result.status}</span>
+      <span class="mono-meta">durum {STATUS_LABELS[result.status] ?? result.status}</span>
       {#if result.attachment_text}
         <span class="mono-meta">PDF’ten {result.attachment_text.length} karakter</span>
       {/if}
@@ -361,6 +402,33 @@
     background: var(--card);
     border-style: solid;
     border-color: var(--ink);
+  }
+
+  .dropzone-open,
+  .dropzone-pick {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    font: inherit;
+  }
+
+  .dropzone-open {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    width: 100%;
+  }
+
+  .dropzone-pick {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .file-error {
+    color: var(--signal-text);
+    margin: -8px 0 var(--space-3);
   }
 
   .dropzone-title {

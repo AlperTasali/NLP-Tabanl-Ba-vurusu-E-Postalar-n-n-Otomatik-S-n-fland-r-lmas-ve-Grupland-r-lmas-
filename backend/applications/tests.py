@@ -1463,3 +1463,199 @@ class ExtractionTests(TestCase):
         self.assertIsNone(data["phone"])
         self.assertEqual(data["skills"], [])
         self.assertIsNone(data["experience_years"])
+
+
+class SecurityAndIntegrityFixTests(TestCase):
+    """Güvenlik/bütünlük düzeltmeleri: workspace yetkisi, kod yeniden kullanımı,
+    history ayrımı, toplu geri bildirim, akış imleci, özel sınıflandırıcı."""
+
+    def setUp(self):
+        self.company = Company.objects.create(
+            name="Düzeltme Şirketi", email="d@test.com", workspace_profile="custom"
+        )
+        self.admin_role = Role.objects.create(code="admin", name="Admin")
+        self.user_role = Role.objects.create(code="user", name="User")
+        self.admin = User.objects.create_user(
+            email="admin-fix@test.com", password="GucluParola123!",
+            company=self.company, role=self.admin_role,
+        )
+        self.plain = User.objects.create_user(
+            email="user-fix@test.com", password="GucluParola123!",
+            company=self.company, role=self.user_role,
+        )
+        self.client = APIClient()
+
+    def test_workspace_mutations_require_admin(self):
+        self.client.force_authenticate(self.plain)
+        res = self.client.post(
+            "/api/workspace/categories/", {"label": "X"}, format="json"
+        )
+        self.assertEqual(res.status_code, 403)
+
+        cat = WorkspaceCategory.objects.create(
+            company=self.company, code="CUSTOM_1", label="A"
+        )
+        self.assertEqual(
+            self.client.delete(f"/api/workspace/categories/{cat.id}/").status_code, 403
+        )
+        self.assertEqual(
+            self.client.patch(
+                "/api/workspace/settings/", {"confidence_threshold": 0.5}, format="json"
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post("/api/workspace/templates/freelancer/apply/").status_code, 403
+        )
+        # GET hâlâ açık
+        self.assertEqual(self.client.get("/api/workspace/categories/").status_code, 200)
+
+    def test_deleted_category_code_not_reused(self):
+        self.client.force_authenticate(self.admin)
+        first = self.client.post(
+            "/api/workspace/categories/", {"label": "İlk"}, format="json"
+        )
+        self.assertEqual(first.data["code"], "CUSTOM_1")
+        self.client.delete(f"/api/workspace/categories/{first.data['id']}/")
+        second = self.client.post(
+            "/api/workspace/categories/", {"label": "İkinci"}, format="json"
+        )
+        self.assertEqual(second.status_code, 201, second.content)
+        self.assertEqual(second.data["code"], "CUSTOM_2")
+
+    def test_template_apply_uses_fresh_codes(self):
+        self.client.force_authenticate(self.admin)
+        self.client.post("/api/workspace/templates/freelancer/apply/")
+        first_codes = set(
+            WorkspaceCategory.objects.filter(company=self.company).values_list("code", flat=True)
+        )
+        self.client.post("/api/workspace/templates/freelancer/apply/")
+        second_codes = set(
+            WorkspaceCategory.objects.filter(company=self.company).values_list("code", flat=True)
+        )
+        self.assertTrue(first_codes.isdisjoint(second_codes))
+
+    def test_combined_patch_writes_separate_history_rows(self):
+        app = EmailApplication.objects.create(
+            company=self.company, subject="Kombine", message_id="<comb@local>"
+        )
+        self.client.force_authenticate(self.admin)
+        res = self.client.patch(
+            f"/api/applications/{app.id}/",
+            {"status": "accepted", "manual_category": "unclassified"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        kinds = set(
+            PredictionHistory.objects.filter(application=app).values_list("kind", flat=True)
+        )
+        self.assertIn(PredictionHistory.Kind.MANUAL, kinds)
+        self.assertIn(PredictionHistory.Kind.STATUS, kinds)
+
+    def test_create_ignores_client_status_and_manual_category(self):
+        self.client.force_authenticate(self.admin)
+        res = self.client.post(
+            "/api/applications/",
+            {
+                "subject": "İstemci alanı",
+                "body_text": "Merhaba",
+                "status": "accepted",
+                "manual_category": "unclassified",
+                "message_id": "<client-fields@local>",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201, res.content)
+        app = EmailApplication.objects.get(id=res.data["id"])
+        self.assertEqual(app.status, EmailApplication.Status.NEW)
+        self.assertEqual(app.manual_category, "")
+
+    def test_bulk_custom_creates_feedback_and_history(self):
+        WorkspaceCategory.objects.create(
+            company=self.company, code="CUSTOM_1", label="A"
+        )
+        app = EmailApplication.objects.create(
+            company=self.company, subject="Toplu özel", message_id="<bulkc@local>"
+        )
+        self.client.force_authenticate(self.admin)
+        res = self.client.post(
+            "/api/applications/bulk/",
+            {"ids": [app.id], "manual_category": "CUSTOM_1", "status": "reviewed"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertTrue(
+            CategoryFeedback.objects.filter(
+                company=self.company, application=app, category_code="CUSTOM_1"
+            ).exists()
+        )
+        kinds = set(
+            PredictionHistory.objects.filter(application=app).values_list("kind", flat=True)
+        )
+        self.assertEqual(kinds, {PredictionHistory.Kind.MANUAL, PredictionHistory.Kind.STATUS})
+
+    def test_activity_cursor_does_not_skip_truncated_events(self):
+        app = EmailApplication.objects.create(
+            company=self.company, subject="Akış", message_id="<flow@local>"
+        )
+        events = [
+            ProcessingEvent.objects.create(application=app, step=ProcessingEvent.Step.SAVED)
+            for _ in range(3)
+        ]
+        self.client.force_authenticate(self.admin)
+        first = self.client.get(
+            f"/api/applications/activity/?after={events[0].id - 1}&limit=1"
+        )
+        self.assertEqual([e["id"] for e in first.data["events"]], [events[0].id])
+        self.assertEqual(first.data["latest_event_id"], events[0].id)
+        second = self.client.get(
+            f"/api/applications/activity/?after={first.data['latest_event_id']}&limit=10"
+        )
+        self.assertEqual(
+            [e["id"] for e in second.data["events"]],
+            [events[1].id, events[2].id],
+        )
+
+    def test_custom_sender_pattern_only_matches_sender_and_threshold(self):
+        from .classifier import classify as classify_custom
+
+        WorkspaceCategory.objects.create(
+            company=self.company, code="CUSTOM_1", label="Fatura",
+            keywords=["fatura"], sender_patterns=["@banka.com"],
+            description="fatura ödeme", color_key="backend",
+        )
+        settings_obj = WorkspaceSettings.objects.create(
+            company=self.company, confidence_threshold=0.9
+        )
+        code, _conf, _reasons = classify_custom(
+            "fatura ödeme", profile="custom", company=self.company
+        )
+        self.assertEqual(code, "")  # kural güveni eşik altında
+        settings_obj.confidence_threshold = 0.5
+        settings_obj.save(update_fields=["confidence_threshold"])
+        code, _conf, reasons = classify_custom(
+            "merhaba", profile="custom", company=self.company, sender="bilgi@banka.com"
+        )
+        self.assertEqual(code, "CUSTOM_1")
+        self.assertIn("@banka.com", reasons)
+        # Gönderen kalıbı gövde metninden tetiklenmez
+        code2, _conf2, _reasons2 = classify_custom(
+            "merhaba @banka.com", profile="custom", company=self.company
+        )
+        self.assertEqual(code2, "")
+
+    def test_analytics_includes_legacy_codes_in_shares(self):
+        EmailApplication.objects.create(
+            company=self.company, subject="Eski kod", manual_category="CUSTOM_99",
+            message_id="<legacy@local>",
+        )
+        EmailApplication.objects.create(
+            company=self.company, subject="Yeni", predicted_category="",
+            message_id="<legacy2@local>",
+        )
+        self.client.force_authenticate(self.admin)
+        res = self.client.get("/api/applications/analytics/")
+        self.assertEqual(res.status_code, 200, res.content)
+        dist = res.data["category_distribution"]
+        self.assertTrue(any(row["code"] == "CUSTOM_99" for row in dist))
+        self.assertAlmostEqual(sum(row["share"] for row in dist), 1.0, places=2)

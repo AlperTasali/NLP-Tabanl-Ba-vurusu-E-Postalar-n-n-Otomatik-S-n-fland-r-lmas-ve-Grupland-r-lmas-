@@ -44,13 +44,23 @@
       };
       passwordSet = !!data.password_set;
       lastSyncAt = data.last_sync_at;
-      const matched = PROVIDERS.find((p) => p.host && p.host === form.host);
-      provider = matched ? matched.key : 'custom';
+      provider = providerForHost(form.host);
     } catch (err) {
       error = err.message || 'IMAP ayarları yüklenemedi.';
     } finally {
       loading = false;
     }
+  });
+
+  function providerForHost(host) {
+    const normalized = (host || '').trim().toLowerCase();
+    const matched = PROVIDERS.find((p) => p.host && p.host === normalized);
+    return matched ? matched.key : 'custom';
+  }
+
+  $effect(() => {
+    // Host elle değiştirilince vurgulanan sağlayıcı güncel kalır.
+    provider = providerForHost(form.host);
   });
 
   function applyProvider(key) {
@@ -75,6 +85,7 @@
   }
 
   async function run(action, fn) {
+    if (busy) return null;
     busy = action;
     error = '';
     success = '';
@@ -106,7 +117,7 @@
     const data = await run('sync', () => api.imap.sync());
     if (!data) return;
     lastSyncAt = data.last_sync_at;
-    syncSummary = `fetched=${data.fetched ?? 0} saved=${data.saved ?? 0} filtered=${data.filtered ?? 0} duplicates=${data.duplicates ?? 0} failed=${data.failed ?? 0}`;
+    syncSummary = `${data.saved ?? 0} yeni başvuru kaydedildi · ${data.fetched ?? 0} posta çekildi · ${data.filtered ?? 0} filtrelendi · ${data.duplicates ?? 0} mükerrer · ${data.failed ?? 0} hatalı`;
     success = 'Senkron tamamlandı.';
   }
 </script>
@@ -135,20 +146,20 @@
     }}
   >
     <span class="mono-label">Sağlayıcı</span>
-    <div class="providers" role="radiogroup" aria-label="Sağlayıcı">
+    <fieldset class="providers" aria-label="Sağlayıcı">
       {#each PROVIDERS as preset}
-        <button
-          type="button"
-          class="provider-btn"
-          class:active={provider === preset.key}
-          role="radio"
-          aria-checked={provider === preset.key}
-          onclick={() => applyProvider(preset.key)}
-        >
-          {preset.label}
-        </button>
+        <label class="provider-btn" class:active={provider === preset.key}>
+          <input
+            type="radio"
+            name="imap-provider"
+            value={preset.key}
+            checked={provider === preset.key}
+            onchange={() => applyProvider(preset.key)}
+          />
+          <span>{preset.label}</span>
+        </label>
       {/each}
-    </div>
+    </fieldset>
 
     <TextInput label="Sunucu (host)" bind:value={form.host} placeholder="imap.ornek.com" required />
     <div class="grid-2">
@@ -189,11 +200,11 @@
     {/if}
 
     <div class="actions">
-      <Button type="button" variant="outline" loading={busy === 'test'} onclick={testConnection}>
+      <Button type="button" variant="outline" loading={busy === 'test'} disabled={!!busy} onclick={testConnection}>
         Bağlantıyı test et
       </Button>
-      <Button type="submit" variant="primary" loading={busy === 'save'}>Kaydet</Button>
-      <Button type="button" variant="ink" loading={busy === 'sync'} onclick={sync}>
+      <Button type="submit" variant="primary" loading={busy === 'save'} disabled={!!busy}>Kaydet</Button>
+      <Button type="button" variant="ink" loading={busy === 'sync'} disabled={!!busy} onclick={sync}>
         Şimdi senkronize et
       </Button>
     </div>
@@ -238,10 +249,14 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     border: var(--border);
     background: var(--paper);
-    margin-bottom: var(--space-4);
+    margin: 0 0 var(--space-4);
+    padding: 0;
   }
 
   .provider-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     border: 0;
     background: transparent;
     color: var(--ink);
@@ -252,7 +267,21 @@
     text-transform: uppercase;
     padding: 0 var(--space-2);
     min-height: 48px;
+    cursor: pointer;
     transition: background-color 0.12s ease, color 0.12s ease;
+  }
+
+  .provider-btn input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .provider-btn:has(input:focus-visible) {
+    outline: 2px solid var(--signal);
+    outline-offset: -4px;
   }
 
   .provider-btn + .provider-btn {

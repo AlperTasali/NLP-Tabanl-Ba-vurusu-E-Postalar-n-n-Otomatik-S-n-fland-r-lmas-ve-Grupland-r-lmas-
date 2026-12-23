@@ -159,6 +159,11 @@ class User(AbstractUser):
         blank=False,
     )
 
+    # Parola değişince eski JWT'lerin (access + refresh) geçersiz sayılması için
+    password_changed_at = models.DateTimeField(
+        "parola değişim zamanı", null=True, blank=True
+    )
+
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["first_name", "last_name"]
 

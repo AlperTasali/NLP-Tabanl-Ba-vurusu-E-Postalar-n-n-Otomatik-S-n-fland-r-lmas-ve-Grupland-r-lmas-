@@ -78,6 +78,10 @@ export const HR_FALLBACK = {
 
 export const taxonomy = writable(HR_FALLBACK);
 
+export function resetTaxonomy() {
+  taxonomy.set(HR_FALLBACK);
+}
+
 export async function loadTaxonomy() {
   try {
     const data = await api.taxonomy.get();

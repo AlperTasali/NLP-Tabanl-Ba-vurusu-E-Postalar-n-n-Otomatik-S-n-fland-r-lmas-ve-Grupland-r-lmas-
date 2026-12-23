@@ -6,11 +6,12 @@
   import PosterEye from '#lib/components/PosterEye.svelte';
   import { login, session } from '#lib/store.js';
 
-  let demoBusy = $state(false);
+  let demoBusy = $state('');
   let demoError = $state('');
 
   async function enterDemo(kind = 'hr') {
-    demoBusy = true;
+    if (demoBusy) return;
+    demoBusy = kind;
     demoError = '';
     const credentials =
       kind === 'student'
@@ -21,10 +22,10 @@
     try {
       await login(credentials.email, credentials.password);
       goto('/applications');
-    } catch {
-      demoError = 'Demo girişi başarısız. Önce kayıt olup kendi hesabınızı açın.';
+    } catch (err) {
+      demoError = err.message || 'Demo girişi başarısız oldu. Lütfen tekrar deneyin.';
     } finally {
-      demoBusy = false;
+      demoBusy = '';
     }
   }
 
@@ -94,13 +95,13 @@
           </Button>
           <Button variant="outline" onclick={() => goto('/discover')}>Alanını Bul</Button>
         {:else}
-          <Button variant="primary" loading={demoBusy} onclick={() => enterDemo('hr')} aria-label="İK panosunu aç">
+          <Button variant="primary" loading={demoBusy === 'hr'} disabled={!!demoBusy} onclick={() => enterDemo('hr')} aria-label="İK panosunu aç">
             İK Panosu
           </Button>
-          <Button variant="outline" loading={demoBusy} onclick={() => enterDemo('student')} aria-label="Öğrenci panosunu aç">
+          <Button variant="outline" loading={demoBusy === 'student'} disabled={!!demoBusy} onclick={() => enterDemo('student')} aria-label="Öğrenci panosunu aç">
             Öğrenci Panosu
           </Button>
-          <Button variant="outline" loading={demoBusy} onclick={() => enterDemo('custom')} aria-label="Atölye panosunu aç">
+          <Button variant="outline" loading={demoBusy === 'custom'} disabled={!!demoBusy} onclick={() => enterDemo('custom')} aria-label="Atölye panosunu aç">
             Atölye Panosu
           </Button>
         {/if}

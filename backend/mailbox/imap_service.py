@@ -19,7 +19,7 @@ from django.core.files.base import ContentFile
 from django.db import DatabaseError, IntegrityError, transaction
 from django.db.models import Max
 
-from applications.classifier import adapter_name_for, classify
+from applications.classifier import adapter_label, classify
 from applications.extraction import extract_structured
 from applications.models import (
     ApplicationAttachment,
@@ -28,6 +28,9 @@ from applications.models import (
     ProcessingEvent,
 )
 from companies.models import Company
+
+from .models import ImapCursor
+from .security import InvalidImapHost, validate_imap_host
 
 logger = logging.getLogger(__name__)
 
@@ -101,6 +104,10 @@ def connect(config: ImapConfig, retries: int = 3) -> imaplib.IMAP4:
 
 def _connect_once(config: ImapConfig) -> imaplib.IMAP4:
     """Tek denemede IMAP bağlantısı kurar ve oturum açar."""
+    try:
+        validate_imap_host(config.host)
+    except InvalidImapHost as exc:
+        raise ImapConnectionError(str(exc)) from exc
     try:
         if config.use_ssl:
             context = ssl.create_default_context()  # sertifika + hostname doğrulaması açık
@@ -416,7 +423,11 @@ def parse_email(uid: int, raw_message: bytes) -> ParsedEmail:
 def save_email(
     company: Company, config: ImapConfig, uid_validity: int, parsed: ParsedEmail
 ) -> bool:
-    """E-postayı sınıflandırıp kaydeder. Yinelenen kayıtta False döner, hata fırlatmaz."""
+    """E-postayı sınıflandırıp kaydeder.
+
+    Dönüş: True = kaydedildi, False = yinelenen kayıt, None = veritabanı hatası.
+    Hata fırlatmaz; yarım kalan ek dosyaları storage'dan temizler.
+    """
     classification_text = (
         f"{parsed.subject}\n{parsed.clean_text or parsed.body_text}\n{parsed.attachment_text}"
     )
@@ -434,6 +445,7 @@ def save_email(
     )
     if not valid:
         category, confidence, reasons = "", 0.0, []
+    saved_files = []
     try:
         with transaction.atomic():  # IntegrityError sonrası bağlantı bozulmasın
             extracted = extract_structured(classification_text)
@@ -500,7 +512,7 @@ def save_email(
                         application=application,
                         step=ProcessingEvent.Step.CLASSIFIED,
                         detail={
-                            "adapter": adapter_name_for(classification_text),
+                            "adapter": adapter_label(classification_text, profile),
                             "category": category or "Sınıflandırılmamış",
                             "confidence": confidence if category else 0,
                             "reasons": reasons,
@@ -532,8 +544,11 @@ def save_email(
                 )
                 attachment.file.save(safe_name, ContentFile(item["data"]), save=False)
                 attachment.save()
+                saved_files.append(attachment)
             if parsed.photo:
-                save_photo_attachment(application, parsed.photo)
+                photo_row = save_photo_attachment(application, parsed.photo)
+                if photo_row is not None:
+                    saved_files.append(photo_row)
             PredictionHistory.objects.create(
                 application=application,
                 kind=PredictionHistory.Kind.AUTO,
@@ -543,10 +558,22 @@ def save_email(
         return True
     except IntegrityError:
         logger.info("Yinelenen e-posta atlandı: uid=%s id=%s", parsed.uid, parsed.message_id)
+        _cleanup_saved_files(saved_files)
         return False
     except DatabaseError:
         logger.exception("E-posta kaydedilemedi: uid=%s", parsed.uid)
-        return False
+        _cleanup_saved_files(saved_files)
+        return None
+
+
+def _cleanup_saved_files(rows):
+    """Transaction geri alınınca storage'a yazılmış sahipsiz ek dosyaları siler."""
+    for row in rows:
+        try:
+            if row.file:
+                row.file.delete(save=False)
+        except Exception:
+            logger.warning("Sahipsiz ek temizlenemedi", exc_info=True)
 
 
 # ---------------------------------------------------------------- Başvuru filtresi (v2)
@@ -682,33 +709,41 @@ def _should_skip_message(company: Company, parsed: ParsedEmail) -> bool:
 
 
 def fetch_new_emails(company: Company, config: ImapConfig, limit: int = 100) -> dict:
-    """En yeni ``limit`` işlenmemiş e-postayı çeker; başvuru filtresi uygular.
+    """İmleçten sonraki ``limit`` postayı eski→yeni işler; başvuru filtresi uygular.
 
-    Sıra bilerek yeniden eskiye: kalabalık kutuda yeni başvuru pencereye
-    girer, eski yığınla uğraşılmaz. İmleç, kaydedilen en büyük UID'dir;
-    filtrelenenler sayaca yazılır, Kanban'a girmez. Özet:
-    ``{fetched, saved, filtered, duplicates, failed}``.
+    ImapCursor (şirket + posta kutusu + UIDVALIDITY) filtrelenen/atlanan
+    postalar dahil ilerler; aynı postalar tekrar çekilmez. Kaydetme hatası
+    olursa imleç ilerlemez ve sonraki çalıştırma aynı UID'den devam eder.
+    Özet: ``{fetched, saved, filtered, duplicates, failed}``.
     """
     summary = {"fetched": 0, "saved": 0, "filtered": 0, "duplicates": 0, "failed": 0}
     conn = None
+    cursor = None
+    processed_uid = None
+    lock = None
     try:
         conn = connect(config)
         uid_validity = _select_mailbox(conn, config.mailbox)
-
-        last_uid = (
+        cursor, _ = ImapCursor.objects.get_or_create(
+            company=company,
+            mailbox=config.mailbox,
+            uid_validity=uid_validity,
+        )
+        last_uid = cursor.last_uid or 0
+        saved_max = (
             EmailApplication.objects.filter(
                 company=company, mailbox=config.mailbox, uid_validity=uid_validity
             ).aggregate(m=Max("uid"))["m"]
             or 0
         )
-        start = last_uid + 1
+        start = max(last_uid, saved_max) + 1
 
         # "N:*" sunucuda en az bir (son) mesajı her zaman döndürür, bu yüzden filtreliyoruz
         typ, data = conn.uid("SEARCH", None, f"UID {start}:*")
         if typ != "OK":
             raise ImapServiceError("UID araması başarısız.")
         uids = sorted(
-            (int(u) for u in data[0].split() if int(u) >= start), reverse=True
+            (int(u) for u in data[0].split() if int(u) >= start)
         )[:limit]
 
         for uid in uids:
@@ -716,28 +751,36 @@ def fetch_new_emails(company: Company, config: ImapConfig, limit: int = 100) -> 
                 typ, msg_data = conn.uid("FETCH", str(uid), "(BODY.PEEK[])")
                 if typ != "OK":
                     summary["failed"] += 1
-                    continue
+                    break
                 raw = next(
                     (item[1] for item in msg_data if isinstance(item, tuple)), None
                 )
                 if not raw:
                     summary["failed"] += 1
-                    continue
+                    break
                 summary["fetched"] += 1
                 parsed = parse_email(uid, raw)
                 if _should_skip_message(company, parsed):
                     summary["filtered"] += 1
+                    processed_uid = uid
                     continue
-                if save_email(company, config, uid_validity, parsed):
+                result = save_email(company, config, uid_validity, parsed)
+                if result is True:
                     summary["saved"] += 1
-                else:
+                    processed_uid = uid
+                elif result is False:
                     summary["duplicates"] += 1
+                    processed_uid = uid
+                else:
+                    summary["failed"] += 1
+                    break
             except (imaplib.IMAP4.abort, socket.timeout, TimeoutError, ConnectionError, ssl.SSLError) as exc:
-                # Bağlantı koptu: kalanlar bir sonraki çalıştırmada UID'den devam eder
+                # Bağlantı koptu: işlenenlere kadar imleç kaydedilir, kalanlar sonraki çalıştırmada
                 raise ImapConnectionError(f"Bağlantı koptu (UID {uid}): {exc}") from exc
             except Exception:
                 logger.exception("Mesaj işlenemedi: uid=%s", uid)
                 summary["failed"] += 1
+                break
         return summary
 
     except (imaplib.IMAP4.abort, socket.timeout, TimeoutError, ConnectionError, ssl.SSLError) as exc:
@@ -745,5 +788,18 @@ def fetch_new_emails(company: Company, config: ImapConfig, limit: int = 100) -> 
     except imaplib.IMAP4.error as exc:
         raise ImapServiceError(f"IMAP protokol hatası: {exc}") from exc
     finally:
+        if cursor is not None and processed_uid is not None and processed_uid > (cursor.last_uid or 0):
+            try:
+                ImapCursor.objects.filter(pk=cursor.pk).update(
+                    last_uid=processed_uid, updated_at=timezone_now()
+                )
+            except DatabaseError:
+                logger.warning("IMAP imleci güncellenemedi", exc_info=True)
         if conn is not None:
             _safe_logout(conn)
+
+
+def timezone_now():
+    from django.utils import timezone
+
+    return timezone.now()

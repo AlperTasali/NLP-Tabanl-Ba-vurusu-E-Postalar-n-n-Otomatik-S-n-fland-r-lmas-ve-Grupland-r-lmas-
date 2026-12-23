@@ -1,4 +1,5 @@
 <script>
+  import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
 
   import Banner from '#lib/components/Banner.svelte';
@@ -6,7 +7,7 @@
   import Sunburst from '#lib/components/Sunburst.svelte';
   import TextInput from '#lib/components/TextInput.svelte';
   import { api } from '#lib/api.js';
-  import { refreshUser, session } from '#lib/store.js';
+  import { logout, refreshUser, session } from '#lib/store.js';
   import { loadTaxonomy } from '#lib/taxonomy.js';
 
   let form = $state({
@@ -92,6 +93,10 @@
     event.preventDefault();
     passwordError = '';
     passwordSuccess = '';
+    if (passwordForm.new_password.length < 8) {
+      passwordError = 'Yeni parola en az 8 karakter olmalıdır.';
+      return;
+    }
     if (passwordForm.new_password !== passwordForm.confirm) {
       passwordError = 'Yeni parolalar eşleşmiyor.';
       return;
@@ -103,7 +108,9 @@
         new_password: passwordForm.new_password,
       });
       passwordForm = { current_password: '', new_password: '', confirm: '' };
-      passwordSuccess = 'Parola değiştirildi.';
+      passwordSuccess = 'Parola değiştirildi. Lütfen yeniden giriş yapın.';
+      await logout();
+      goto('/login', { replaceState: true });
     } catch (err) {
       passwordError = err.message || 'Parola değiştirilemedi.';
     } finally {
@@ -123,7 +130,7 @@
 
   function handleProfileSelect(event) {
     form.workspace_profile = event.target.value;
-    profileChanged = true;
+    profileChanged = form.workspace_profile !== initialProfile;
   }
 
   async function save(event) {
@@ -140,11 +147,13 @@
       const data = await api.company.update(companyId, payload);
       form.name = data.name;
       form.workspace_profile = data.workspace_profile ?? form.workspace_profile;
-      initialProfile = form.workspace_profile;
-      if (profileChanged) {
+      const profileActuallyChanged =
+        (data.workspace_profile ?? form.workspace_profile) !== initialProfile;
+      initialProfile = data.workspace_profile ?? form.workspace_profile;
+      if (profileActuallyChanged || profileChanged) {
         await loadTaxonomy(); // üst rozet, Kanban ve filtreler anında yeni profile geçer
-        profileChanged = false;
       }
+      profileChanged = false;
       success = 'Şirket profili kaydedildi.';
     } catch (err) {
       error = err.message || 'Kaydedilemedi.';
@@ -163,7 +172,7 @@
   <header class="profile-hero">
     <div class="hero-meta mono-label">
       <span>ŞİRKET PROFİLİ</span>
-      <span>KİRACI // {form.is_active ? 'AKTİF' : 'PASİF'}</span>
+      <span>ŞİRKET HESABI // {form.is_active ? 'AKTİF' : 'PASİF'}</span>
     </div>
     <div class="emblem" aria-hidden="true">
       <div class="emblem-sun"><Sunburst size={150} /></div>
@@ -179,7 +188,7 @@
     <section class="panel" aria-label="Şirket bilgileri">
       <header class="panel-head">
         <h2 class="headline panel-title">Şirket bilgileri</h2>
-        <span class="mono-label panel-tag">KİRACI</span>
+        <span class="mono-label panel-tag">ŞİRKET HESABI</span>
       </header>
       <form class="form" onsubmit={save}>
         {#if loading}
@@ -211,6 +220,7 @@
               >
                 <option value="hr">Yazılım İK (8 kategori)</option>
                 <option value="student">Üniversite Gelen Kutusu (6 kategori)</option>
+                <option value="custom">Özel Çalışma Alanı / Atölye (kendi şeritlerin)</option>
               </select>
               <p class="workspace-hint mono-meta">
                 Değiştirip Kaydet'e basınca üst rozet, Kanban şeritleri ve filtreler anında yenilenir.
@@ -219,7 +229,9 @@
               <p class="workspace-readonly">
                 {form.workspace_profile === 'student'
                   ? 'Üniversite Gelen Kutusu'
-                  : 'Yazılım İK'}
+                  : form.workspace_profile === 'custom'
+                    ? 'Özel Çalışma Alanı / Atölye'
+                    : 'Yazılım İK'}
                 <span class="mono-meta">(yalnızca şirket yöneticisi değiştirebilir)</span>
               </p>
             {/if}
@@ -272,8 +284,10 @@
             type="password"
             autocomplete="new-password"
             bind:value={passwordForm.new_password}
+            minlength={8}
             required
           />
+          <p class="mono-meta password-hint">En az 8 karakter; tahmin edilmesi güç bir parola seçin.</p>
           <TextInput
             label="Yeni parola (tekrar)"
             type="password"
@@ -474,6 +488,11 @@
     margin-top: var(--space-3);
     padding-top: var(--space-4);
     border-top: var(--border);
+    color: var(--muted);
+  }
+
+  .password-hint {
+    margin: 0;
     color: var(--muted);
   }
 </style>

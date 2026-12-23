@@ -66,10 +66,11 @@ class Command(BaseCommand):
 
         if not WorkspaceCategory.objects.filter(company=company).exists():
             template = TEMPLATES["freelancer"]
+            base = company.workspace_category_seq or 0
             for index, item in enumerate(template["categories"], start=1):
                 WorkspaceCategory.objects.create(
                     company=company,
-                    code=f"CUSTOM_{index}",
+                    code=f"CUSTOM_{base + index}",
                     label=item["label"],
                     description=item.get("description", ""),
                     color_key=item.get("color_key", "unclassified"),
@@ -77,6 +78,9 @@ class Command(BaseCommand):
                     sender_patterns=item.get("sender_patterns", []),
                     position=index,
                 )
+            Company.objects.filter(pk=company.pk).update(
+                workspace_category_seq=base + len(template["categories"])
+            )
             settings, _ = WorkspaceSettings.objects.get_or_create(company=company)
             for field, value in template["settings"].items():
                 setattr(settings, field, value)

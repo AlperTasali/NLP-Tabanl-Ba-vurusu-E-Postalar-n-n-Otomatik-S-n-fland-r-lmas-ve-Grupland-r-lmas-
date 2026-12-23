@@ -2,12 +2,11 @@
   let { options = [], value = $bindable('') } = $props();
 </script>
 
-<div class="segmented" role="tablist">
+<div class="segmented" role="group" aria-label="Görünüm seçimi">
   {#each options as option}
     <button
       type="button"
-      role="tab"
-      aria-selected={value === option.value}
+      aria-pressed={value === option.value}
       class="seg"
       class:active={value === option.value}
       onclick={() => (value = option.value)}

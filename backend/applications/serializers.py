@@ -98,6 +98,8 @@ class EmailApplicationSerializer(serializers.ModelSerializer):
             "prediction_reason",
             "decision_trace",
             "confidence_score",
+            "manual_category",
+            "status",
             "extracted_data",
             "attachment_count",
             "source",

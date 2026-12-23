@@ -86,12 +86,21 @@ _model_cache = {}
 
 
 def _get_model(company, categories, feedback_rows):
-    key = (
-        company.id,
-        len(categories),
-        len(feedback_rows),
-        tuple(sorted((c.code, len(c.keywords or [])) for c in categories)),
+    # Önbellek anahtarı modeli etkileyen her girdiyi kapsar (içerik + kalıp + örnek).
+    category_sig = tuple(
+        (
+            c.code,
+            c.label,
+            c.description or "",
+            tuple(c.keywords or []),
+            tuple(c.sender_patterns or []),
+            c.position,
+            bool(c.is_active),
+        )
+        for c in categories
     )
+    feedback_sig = tuple(sorted((code, text or "") for code, text in feedback_rows))
+    key = (company.id, category_sig, feedback_sig)
     if key not in _model_cache:
         _model_cache[key] = _build_model(company, categories, feedback_rows)
         # Önbelleği sınırlı tut (kiracı başına birkaç sürüm yeter)
@@ -100,17 +109,21 @@ def _get_model(company, categories, feedback_rows):
     return _model_cache[key]
 
 
-def _rule_scores(categories, normalized_text):
+def _rule_scores(categories, normalized_text, normalized_sender=""):
     scores = {}
     reasons = {}
     for category in categories:
         keyword_hits = [
-            kw for kw in (category.keywords or []) if _normalize(kw) in normalized_text
+            kw
+            for kw in (category.keywords or [])
+            if _normalize(kw) and _normalize(kw) in normalized_text
         ]
         sender_hits = [
             pattern
             for pattern in (category.sender_patterns or [])
-            if _normalize(pattern) in normalized_text
+            if normalized_sender
+            and _normalize(pattern)
+            and _normalize(pattern) in normalized_sender
         ]
         score = len(keyword_hits) + 2 * len(sender_hits)
         if score:
@@ -119,7 +132,7 @@ def _rule_scores(categories, normalized_text):
     return scores, reasons
 
 
-def classify_custom(company, text: str):
+def classify_custom(company, text: str, sender: str = ""):
     """(kategori_kodu, güven, gerekçe[]) döner; eşik altı → ('', güven, [])."""
     if not (text or "").strip():
         return "", 0.0, []
@@ -135,51 +148,65 @@ def classify_custom(company, text: str):
         else DEFAULT_THRESHOLD
     )
     normalized = _normalize(text)
+    normalized_sender = _normalize(sender or "")
 
-    # 1) Kullanıcı kuralları
-    rule_scores, rule_reasons = _rule_scores(categories, normalized)
+    # 1) Kullanıcı kuralları (gönderen kalıpları yalnızca gönderen adresine bakar)
+    rule_scores, rule_reasons = _rule_scores(
+        categories, normalized, normalized_sender
+    )
+    rule_best = None
+    rule_confidence = 0.0
     if rule_scores:
-        best = max(rule_scores, key=rule_scores.get)
-        confidence = round(min(0.95, 0.6 + 0.1 * rule_scores[best]), 3)
-        return best, confidence, rule_reasons[best]
+        rule_best = max(rule_scores, key=rule_scores.get)
+        rule_confidence = round(
+            min(0.95, 0.6 + 0.1 * rule_scores[rule_best]), 3
+        )
 
     # 2) TF-IDF benzerliği (açıklamalar + geri bildirim)
     model = _get_model(company, categories, _feedback_rows(company))
-    if model is None:
-        return "", 0.0, []
+    ml_best = None
+    ml_confidence = 0.0
+    ml_reasons = []
+    vector = None
+    if model is not None:
+        from sklearn.metrics.pairwise import cosine_similarity
 
-    from sklearn.metrics.pairwise import cosine_similarity
+        vector = model["vectorizer"].transform([text])
+        scores = {
+            code: float(cosine_similarity(vector, centroid).ravel()[0])
+            for code, centroid in model["centroids"].items()
+        }
+        if scores:
+            ml_best = max(scores, key=scores.get)
+            ml_confidence = round(min(scores[ml_best], 0.99), 3)
 
-    vector = model["vectorizer"].transform([text])
-    scores = {
-        code: float(cosine_similarity(vector, centroid).ravel()[0])
-        for code, centroid in model["centroids"].items()
-    }
-    best = max(scores, key=scores.get)
-    confidence = round(min(scores[best], 0.99), 3)
-    if confidence < threshold:
-        return "", confidence, []
-
-    # Gerekçe: sorguya en çok katkı veren terimler
-    reasons = []
-    try:
-        feature_names = model["vectorizer"].get_feature_names_out()
-        row = vector.toarray()[0]
-        top = row.argsort()[::-1][:4]
-        reasons = [str(feature_names[i]) for i in top if row[i] > 0]
-    except Exception:
-        reasons = []
-    return best, confidence, reasons
+    # En güçlü adayı seç; kural da TF-IDF de güven eşiğine tabidir.
+    if rule_best is not None and rule_confidence >= ml_confidence:
+        if rule_confidence >= threshold:
+            return rule_best, rule_confidence, rule_reasons[rule_best]
+    if ml_best is not None and ml_confidence >= threshold:
+        try:
+            feature_names = model["vectorizer"].get_feature_names_out()
+            row = vector.toarray()[0]
+            top = row.argsort()[::-1][:4]
+            ml_reasons = [str(feature_names[i]) for i in top if row[i] > 0]
+        except Exception:
+            ml_reasons = []
+        return ml_best, ml_confidence, ml_reasons
+    below = max(rule_confidence, ml_confidence)
+    return "", below, []
 
 
-def top_matches_custom(company, text: str, count: int = 3):
+def top_matches_custom(company, text: str, count: int = 3, sender: str = ""):
     """Kural skorları + TF-IDF benzerliğini birleştirip ilk ``count`` adayı döner."""
     categories = _categories(company)
     if not categories or not (text or "").strip():
         return []
     normalized = _normalize(text)
     combined = {}
-    rule_scores, _reasons = _rule_scores(categories, normalized)
+    rule_scores, _reasons = _rule_scores(
+        categories, normalized, _normalize(sender or "")
+    )
     if rule_scores:
         total = sum(rule_scores.values()) or 1
         for code, score in rule_scores.items():
@@ -199,11 +226,11 @@ def top_matches_custom(company, text: str, count: int = 3):
     ]
 
 
-def classify_custom_with_fallback(company, text: str):
+def classify_custom_with_fallback(company, text: str, sender: str = ""):
     """Özel model hata verirse kural tabanlı sınıflandırmaya düşer."""
     from .classifier import _classify_rules
 
     try:
-        return classify_custom(company, text)
+        return classify_custom(company, text, sender=sender)
     except Exception:
         return _classify_rules(text)

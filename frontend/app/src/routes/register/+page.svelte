@@ -124,6 +124,7 @@
 
 <style>
   .reg-brand {
+    padding-right: 52px;
     display: flex;
     align-items: center;
     justify-content: space-between;

@@ -10,10 +10,12 @@ model Backend (%41) dediği için İK Frontend'e düzeltir (sunum hikâyesi).
 
 Kullanım:
     DEMO_API_BASE=http://localhost:18000/api python3 ml/seed_real_demo.py
-    DEMO_API_BASE=https://basvuru.yilmazcs.xyz/api python3 ml/seed_real_demo.py
+    DEMO_API_BASE=https://tasnif.yilmazcs.xyz/api python3 ml/seed_real_demo.py
 
 Demo hesabı yoksa oluşturulur (demo@basvuru.test / GucluParola123!).
-Mevcut başvurular silinip yerine gerçek örnekler yazılır.
+Idempotenttir: aynı gönderen adresine ait örnek zaten varsa yeniden
+yüklenmez; tekrar çalıştırmak veri biriktirmez. Demo hesabı silme korumalı
+olduğu için mevcut kayıtlar silinmez.
 """
 
 import json
@@ -99,20 +101,22 @@ def login_or_register():
     return data["access"]
 
 
-def clear_existing(token):
-    ids = []
+def existing_by_sender(token):
+    """Mevcut başvuruları gönderen adresine göre haritalar (silme yok)."""
+    existing = {}
     page = 1
     while True:
-        status, data = call("GET", f"/applications/?page={page}&page_size=100", token=token)
-        if status != 200:
+        status, data = call("GET", f"/applications/?page={page}", token=token)
+        if status != 200 or not isinstance(data, dict):
             break
-        ids += [item["id"] for item in data["results"]]
+        for item in data.get("results") or []:
+            sender = (item.get("sender_email") or "").strip().lower()
+            if sender:
+                existing[sender] = item
         if not data.get("next"):
             break
         page += 1
-    for app_id in ids:
-        call("DELETE", f"/applications/{app_id}/", token=token)
-    print(f"silinen eski basvuru: {len(ids)}")
+    return existing
 
 
 def upload_sample(token, pdf_path, codename, sender_email):
@@ -121,6 +125,7 @@ def upload_sample(token, pdf_path, codename, sender_email):
         "-H", f"Authorization: Bearer {token}",
         "-F", f"name={codename}",
         "-F", f"email={sender_email}",
+        "-F", f"subject={codename}",
         "-F", "body=Merhaba, CV dosyam ektedir.",
         "-F", f"attachment=@{pdf_path};type=application/pdf",
     ]
@@ -136,7 +141,7 @@ def main():
 
     ds = load_dataset("opensporks/resumes", split="train")
     token = login_or_register()
-    clear_existing(token)
+    existing = existing_by_sender(token)
 
     label_names = ds.features["label"].names
 
@@ -157,12 +162,17 @@ def main():
                     data = fh.read()
             else:
                 data = bytes(pdf_obj)
+            sender_email = f"ornek{code.lower()}{counters[code]}@ornek.com"
+            if sender_email in existing:
+                result = existing[sender_email]
+                result["_dataset_idx"] = idx
+                created.append(result)
+                print(codename, "| zaten var, atlandi (id:", result.get("id"), ")")
+                continue
             pdf_path = os.path.join(tmp, f"{code}-{counters[code]:02d}.pdf")
             with open(pdf_path, "wb") as fh:
                 fh.write(data)
-            result = upload_sample(
-                token, pdf_path, codename, f"ornek{code.lower()}{counters[code]}@ornek.com"
-            )
+            result = upload_sample(token, pdf_path, codename, sender_email)
             result["_dataset_idx"] = idx
             created.append(result)
             print(
@@ -177,13 +187,13 @@ def main():
     # Sunum hikayesi: frontend-yogun CV'yi model Backend (%41) dedigi icin IK duzeltir
     for sample in created:
         override = MANUAL_OVERRIDES.get(sample.get("_dataset_idx"))
-        if override:
+        if override and sample.get("manual_category") != override:
             status, _ = call(
                 "PATCH", f"/applications/{sample['id']}/",
                 {"manual_category": override}, token,
             )
             print("manuel duzeltme:", sample["_dataset_idx"], "->", override, status)
-    if len(created) > 5:
+    if len(created) > 5 and created[5].get("status") != "accepted":
         call("PATCH", f"/applications/{created[5]['id']}/", {"status": "accepted"}, token)
 
     status, summary = call("GET", "/applications/summary/", token=token)

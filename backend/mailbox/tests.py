@@ -297,7 +297,12 @@ class ImapSettingsApiTests(TestCase):
     def setUp(self):
         self.company_a = Company.objects.create(name="A Şirketi", email="a@test.com")
         self.company_b = Company.objects.create(name="B Şirketi", email="b@test.com")
-        self.role = Role.objects.create(code="user", name="User")
+        self.role = Role.objects.create(code="admin", name="Admin")
+        self.host_patcher = patch(
+            "mailbox.views.validate_imap_host", side_effect=lambda host: host
+        )
+        self.host_patcher.start()
+        self.addCleanup(self.host_patcher.stop)
         self.user_a = User.objects.create_user(
             email="a@test.com", password="GucluParola123!",
             company=self.company_a, role=self.role,
@@ -336,7 +341,23 @@ class ImapSettingsApiTests(TestCase):
         self.assertNotEqual(config.password_encrypted, "gizli-sifre")
         self.assertEqual(crypto.decrypt(config.password_encrypted), "gizli-sifre")
 
-    def test_put_empty_password_keeps_existing(self):
+    def test_put_same_host_empty_password_keeps_existing(self):
+        self.client.put(
+            "/api/mailbox/settings/",
+            {"host": "imap.ornek.com", "username": "ik@ornek.com", "password": "gizli-sifre"},
+            format="json",
+        )
+        res = self.client.put(
+            "/api/mailbox/settings/",
+            {"folder": "Arsiv"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        config = ImapCompanyConfig.objects.get(company=self.company_a)
+        self.assertEqual(config.folder, "Arsiv")
+        self.assertEqual(crypto.decrypt(config.password_encrypted), "gizli-sifre")
+
+    def test_put_host_change_requires_new_password(self):
         self.client.put(
             "/api/mailbox/settings/",
             {"host": "imap.ornek.com", "username": "ik@ornek.com", "password": "gizli-sifre"},
@@ -347,10 +368,30 @@ class ImapSettingsApiTests(TestCase):
             {"host": "imap.yeni.com"},
             format="json",
         )
-        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.status_code, 400, res.content)
+        self.assertIn("password", res.data)
         config = ImapCompanyConfig.objects.get(company=self.company_a)
-        self.assertEqual(config.host, "imap.yeni.com")
-        self.assertEqual(crypto.decrypt(config.password_encrypted), "gizli-sifre")
+        self.assertEqual(config.host, "imap.ornek.com")
+
+    def test_non_admin_cannot_access_imap_endpoints(self):
+        plain = Role.objects.create(code="user", name="User")
+        self.user_a.role = plain
+        self.user_a.save(update_fields=["role"])
+        res = self.client.get("/api/mailbox/settings/")
+        self.assertEqual(res.status_code, 403)
+        res = self.client.post("/api/mailbox/sync/", {}, format="json")
+        self.assertEqual(res.status_code, 403)
+        res = self.client.post("/api/mailbox/test-connection/", {}, format="json")
+        self.assertEqual(res.status_code, 403)
+
+    def test_private_imap_hosts_rejected(self):
+        from .security import InvalidImapHost, validate_imap_host
+
+        self.host_patcher.stop()
+        self.addCleanup(lambda: None)
+        for host in ("localhost", "127.0.0.1", "169.254.169.254", "10.0.0.5", "imap.local"):
+            with self.assertRaises(InvalidImapHost, msg=host):
+                validate_imap_host(host)
 
     def test_settings_isolated_per_company(self):
         ImapCompanyConfig.objects.create(

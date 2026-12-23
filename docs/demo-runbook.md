@@ -1,7 +1,7 @@
 # Demo / Sunum Runbook
 
 Yarınki sunum için sitenin çalışır hâlde gösterilmesi için gereken her şey.
-Tüm akış localhost'ta çalışır; internet gerekmez (demo verisi yereldir).
+Tüm akış localhost'ta çalışır; internet gerekmez (demo verisi ve model artifact'ları yereldir).
 
 ## 1. Hızlı başlangıç (sunumdan 10 dakika önce kontrol edin)
 
@@ -11,6 +11,7 @@ nvm use 26.15.0   # veya: export PATH=$HOME/.nvm/versions/node/v26.15.0/bin:$PAT
 
 # Backend (PostgreSQL + Django, Docker/Podman compose):
 cd database && cp -n .env.example .env
+# .env.example yerel geliştirme için DJANGO_DEBUG=True ve DJANGO_SECRET_KEY içerir.
 BACKEND_PORT=18000 podman compose up -d --build
 curl http://localhost:18000/api/health/   # {"status":"success",...} görmelisiniz
 
@@ -33,9 +34,10 @@ npm run dev        # http://localhost:5173
 
 1. **Giriş** — Lacivert Deco vitrin açılışı; demo hesabıyla girin.
    Anlatım: "İK başvuruları tek ekranda, otomatik sınıflandırılmış geliyor."
-2. **Dashboard bandı** — Toplam/sınıflandırılmamış sayıları ve kategori
-   dağılım çubukları. Anlatım: "NLP her başvuruyu pozisyonuna atıyor;
-   güveni olmayanlar Sınıflandırılmamış kuyruğuna düşüyor (Linear triage deseni)."
+2. **Dashboard bandı** — Toplam, sınıflandırılmamış, durum dağılımı ve son senkron.
+   Kategori dağılım çubukları için **Analitik** sekmesine geçin. Anlatım: "NLP her
+   başvuruyu pozisyonuna atıyor; güveni olmayanlar Sınıflandırılmamış kuyruğuna
+   düşüyor (Linear triage deseni)."
 3. **Kanban sürükle-bırak** — Bir kartı başka kategoriye sürükleyin
    (örn. Zeynep'i Data sütununa). Anlatım: "Yanlış tahmin canlı düzeltiliyor;
    kayıt backend'e anında yazılıyor." (Sürükleme çalışmazsa yedek: kart
@@ -49,41 +51,39 @@ npm run dev        # http://localhost:5173
    gönderin (örn. "React ile frontend geliştirdim" yazın) → kart oluşur,
    kategori + güven çipi görünür. Anlatım: "Sistemin kalbi: metin girer,
    sınıflandırılmış kart çıkar."
-7. **IMAP ekranı (gerçek mail akışı)** — Demo hesabında yerel GreenMail
-   sunucusu hazır bağlıdır (host=`mail`, port 3143, SSL kapalı, kayıtlı
-   şifre). Akışı canlı gösterin:
-   a. Sunumda yeni bir aday maili gönderin: `python3 ml/seed_demo_mail.py`
-      (SMTP ile kutuya düşer; gövde bilerek jenerik, asıl içerik PDF CV'de).
-   b. IMAP ekranında **"Şimdi senkronize et"**e basın → özet (fetched/saved).
-   c. Başvurulara dönün: yeni kartlar PDF CV metniyle sınıflandırılmış
-      görünür; kart detayında **"CV metni (PDF ekinden çıkarıldı)"**
-      bölümünü açıp gösterin.
-   Anlatım: "Mail kutudan IMAP ile çekilir, MIME ayrıştırılır, PDF eki
-   okunur, metin temizlenir, sınıflandırılır ve karta dönüşür."
-   Gerçek dış mailbox (Gmail vb.) için: IMAP ekranına sunucu/kullanıcı/
-   uygulama şifresi girin (Gmail'de "uygulama şifresi" gerekir, normal
-   şifre çalışmaz); aynı akış dış sunucuyla da işler.
+7. **IMAP ekranı (gerçek mail akışı)** — IMAP ayarları yalnızca **şirket
+   yöneticisine** açıktır; paylaşılan demo hesapları yazma/silme/senkron
+   işlemlerinden `demo_guard` ile korunur ve demo hesabında hazır IMAP
+   yapılandırması **otomatik gelmez**. Yerel GreenMail hızlı başlangıçta
+   açılmaz; denemek için `cd database && podman compose --profile demo up -d`
+   ile başlatın (host=`mail`, IMAP 3143). Demo dışı bir yönetici hesabıyla
+   IMAP ayarlarını kaydedip `python3 ml/seed_demo_mail.py` ile kutuya mail
+   düşürün, ardından **"Şimdi senkronize et"**e basın (özet Türkçe satır olarak
+   gösterilir). Başvurulara dönün: yeni kartlar PDF CV metniyle
+   sınıflandırılmış görünür; kart detayında **"CV metni (PDF ekinden
+   çıkarıldı)"** bölümünü açıp gösterin. Anlatım: "Mail kutudan IMAP ile
+   çekilir, MIME ayrıştırılır, PDF eki okunur, metin temizlenir,
+   sınıflandırılır ve karta dönüşür."
 
-   **Gerçek @gmail.com ile çalışma:** Sistem hazırdır — IMAP ekranında
-   Gmail sağlayıcısını seçin (host otomatik `imap.gmail.com:993`, SSL açık),
-   kullanıcı adı olarak Gmail adresinizi, şifre olarak Google'ın ürettiği
-   16 haneli **uygulama şifresini** girin (önce Google hesabında 2 adımlı
-   doğrulamayı açın: myaccount.google.com → Güvenlik → Uygulama şifreleri).
-   Normal Gmail şifresi IMAP'te kabul edilmez; hata alırsanız uygulama
-   ekranı ve API cevabı bu ipucunu gösterir. Sunumda kendi hesabınızla
-   deneyecekseniz deneme postasını önceden atıp senkronu prova edin.
-   OAuth2 akışı (tarayıcı üzerinden izin) mevcut değildir; uygulama
-   şifresi yolu yeterlidir.
+   **Gerçek @gmail.com ile çalışma:** Sistem hazırdır — Gmail seçin (host
+   otomatik `imap.gmail.com:993`, SSL açık), kullanıcı adı olarak Gmail
+   adresinizi, şifre olarak Google'ın ürettiği 16 haneli **uygulama
+   şifresini** girin (önce Google hesabında 2 adımlı doğrulamayı açın:
+   myaccount.google.com → Güvenlik → Uygulama şifreleri). Normal Gmail
+   şifresi IMAP'te kabul edilmez; hata alırsanız uygulama ekranı ve API
+   cevabı bu ipucunu gösterir. OAuth2 akışı mevcut değildir. Sunucu adresi
+   değişince güvenlik için yeni şifre gerekir; yerel/özel ağ adresleri
+   (localhost, 127.0.0.1, özel IP'ler) IMAP hedefi olarak reddedilir.
 8. **Şirket profili** — Bir alanı değiştirip Kaydet'e basın, başarı
    banner'ını gösterin. Kapatın.
 9. **İşlem Günlüğü** (üst menü) — Model kartlarını gösterin: aktif model
    Adapter-3 (TF-IDF, gerçek veri setiyle eğitildi, testte Macro-F1 0.917;
-   kurallar 0.229, HF zero-shot sentetik sette 0.770). Veri seti kartında
-   9.600 örneklemin sınıf dağılımını anlatın. Sol listeden Mert'in
-   mail kartını seçin: zaman çizelgesinde çekme→ayrıştırma→PDF çıkarma→
-   temizleme→sınıflandırma adımları; alttaki **terminal panelinde** aynı
-   akış terminal satırlarıyla akar (sunumda buradan anlatmak en kolayı:
-   "mail geldi, parser PDF'i okudu, model %95 güvenle Backend dedi").
+   kurallar Adapter-1 0.229, HF zero-shot Adapter-2 0.770 sentetik sette).
+   Adapter-1 kartı da görünür; öğrenci profilinde Adapter-5, custom profilde
+   Adapter-6 kartı gelir. Veri seti kartında 9.600 örneklemin sınıf
+   dağılımını anlatın. Sol listeden Mert'in mail kartını seçin:
+   zaman çizelgesinde çekme→ayrıştırma→PDF çıkarma→temizleme→sınıflandırma
+   adımları görünür.
 
 ## 3. İşlev envanteri
 
@@ -91,22 +91,25 @@ npm run dev        # http://localhost:5173
 |---|---|---|
 | Kayıt ol | Yeni kullanıcı + yeni şirket oluşturur | `POST /api/auth/register/` |
 | Giriş yap | JWT oturumu, refresh ile süreklilik | `POST /api/auth/login/`, `/refresh/` |
-| Dashboard bandı | Toplam, kategori dağılımı, son senkron | `GET /api/applications/summary/` |
+| Dashboard bandı | Toplam, sınıflandırılmamış, durum dağılımı, son senkron (kategori çubukları Analitik'te) | `GET /api/applications/summary/` |
+| Canlı Sergi Duvarı | `/exhibition`: son kart vitrini, son gelen 6 kart, kategori sayaçları, ziyaretçi QR'ı, yönetici sahne araçları (oto vitrin/örnek kart/duraklat/temizle) | `GET /api/applications/activity/`, `GET/POST /api/applications/stand/*` |
+| Alanını Bul | `/discover`: girişsiz metin/PDF CV analizi, "Alan karnesi", PNG indirme, paylaş/kopyala; DB'ye yazmaz | `POST /api/applications/discover/` |
+| Sergi standı | `/stand?t=<token>`: QR ile sade ziyaretçi mesajı gönderimi; token yok/geçersizse yönlendirici mesaj | `GET /api/applications/stand/<token>/`, `POST .../submit/` |
 | Kanban | Sürükle-bırakla kategori değiştirme | `PATCH /api/applications/<id>/` |
 | Liste | Satır görünümü, durum/etiketler | `GET /api/applications/` |
 | Arama + filtreler | Konu/gönderen araması, durum+kategori filtresi, aktif filtre çipleri | aynı liste ucu (query parametreleri) |
-| Sayfalama | 20 kayıt/sayfa; arayüz ilk 200 kaydı çeker | DRF PageNumberPagination |
+| Sayfalama | 20 kayıt/sayfa; arayüz sayfalar bitene kadar çeker (güvenlik sınırı 500 sayfa / 10.000 kayıt) | DRF PageNumberPagination |
 | Kart detayı | Gövde, meta bilgiler, tahmin+manuel rozetleri | `GET /api/applications/<id>/` |
 | Durum aksiyonları | Yeni/İncelendi/Mülakat/Kabul/Ret | PATCH + history kaydı |
 | Manuel kategori düzeltme | Tahmini geçersiz kılma (zorla sınıflandırılmamış dahil) | PATCH + history kaydı |
 | Test e-postası | Sentetik başvuru → sınıflandırma → kart | `POST /api/test-emails/` |
 | Şirket profili | Şirket bilgisi düzenleme (yalnız kendi şirketi) | `GET/PATCH /api/companies/<id>/` |
-| IMAP ayarları | Sağlayıcı önayarları, şifreli şifre saklama | `GET/PUT /api/mailbox/settings/` |
+| IMAP ayarları | Sağlayıcı önayarları, şifreli şifre saklama; yalnızca şirket yöneticisi | `GET/PUT /api/mailbox/settings/` |
 | IMAP test bağlantısı | Kaydedilen sunucuya canlı deneme | `POST /api/mailbox/test-connection/` |
 | IMAP senkron | Yeni postaları çek → MIME ayrıştır → PDF ek metnini çıkar → temizle → sınıflandır → kaydet | `POST /api/mailbox/sync/` + `sync_imap` komutu |
 | CV PDF analizi | PDF/TXT eklerinden metin çıkarılır, sınıflandırma girdisine katılır, kart detayında gösterilir | `mailbox/imap_service.py` (pypdf) |
-| Oturum yönetimi | Access 60 dk, refresh 7 gün (rotasyonlu) | SimpleJWT |
-| Mobil uygulama | Aynı build Android APK (imzalı) | Capacitor (`frontend/app/SIGNING.md`) |
+| Oturum yönetimi | Access 60 dk, refresh 7 gün; rotasyon + blacklist, parola değişiminde eski token'lar iptal | SimpleJWT `token_blacklist` |
+| Mobil uygulama | Aynı build Android APK (imzalı; `/downloads/tasnif.apk`) | Capacitor (`frontend/app/SIGNING.md`) |
 
 ## 4. Kapasite (ölçülmüş değerler + sınırlar)
 
@@ -115,14 +118,14 @@ npm run dev        # http://localhost:5173
 | Kalem | Değer | Not |
 |---|---|---|
 | API cevap süresi (summary, liste) | ~14 ms | Yerel compose ortamında |
-| Kanban render kapasitesi | 200 kart | Ön yüz ilk 10 sayfayı çeker; fazlası çekilmez (bilinen sınır) |
-| Sayfalama | 20 kayıt/sayfa | `PAGE_SIZE` ayarı |
+| Kanban render kapasitesi | Sayfa sayfa tümü | 20 kayıt/sayfa; güvenlik sınırı 500 sayfa / 10.000 kayıt |
+| Sayfalama | 20 kayıt/sayfa; arayüz tüm sayfaları çeker | `PAGE_SIZE` ayarı |
 | IMAP senkron | 100 yeni posta / çalıştırma | UID-tabanlı artımlı; tekrar basınca kaldığı yerden devam |
 | Sınıflandırıcı | 8 kategori + sınıflandırılmamış | Adapter-3 TF-IDF+LR (gerçek veri setiyle eğitildi, test Macro-F1 0.917); kurallar yedek; HF zero-shot 0.770 (sentetik sette, üretimde değil). Dil: EN eğitimi + TR probunda %77 |
 | Çok kiracılık | Şirket bazlı tam izolasyon | Her sorgu kullanıcının şirketiyle sınırlı; izolasyon testleri yeşil |
 | Veritabanı | PostgreSQL (compose) / sqlite (yerel) | İndeksli: şirket+durum, şirket+kategori, şirket+tarih |
-| Oturum | JWT 60 dk access / 7 gün refresh | Refresh rotasyonu açık |
-| Mobil | İmzalı release APK üretildi (1.4 MB) | `frontend/app/android/.../app-release-signed.apk`; Play Store öncesi üretim keystore'u ayrıca saklanmalı |
+| Oturum | JWT 60 dk access / 7 gün refresh | Refresh rotasyonu + blacklist; parola değişimi eski token'ları iptal eder; pasif şirket reddedilir |
+| Mobil | İmzalı release APK (~1.5 MB) | `frontend/app/static/downloads/tasnif.apk` (build çıktısı: `build/downloads/tasnif.apk`); Play Store öncesi üretim keystore'u ayrıca saklanmalı |
 
 ## 4b. Sergi Güncelleme & 60 Saniyelik Stant Akışı
 
@@ -144,7 +147,7 @@ podman exec nlp-backend python manage.py seed_student_demo
 # 5) Frontend (yerelde, API göreli):
 cd frontend/app
 VITE_PUBLIC_API_BASE_URL=/api npm run build
-rsync -az --delete frontend/app/build/ vds:basvuru-frontend/   # build/ içinde downloads/basvuru.apk da gider
+rsync -az --delete build/ vds:basvuru-frontend/   # build/ içinde downloads/tasnif.apk da gider
 
 # 6) Yalnız Caddyfile değiştiyse:
 sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
@@ -167,7 +170,7 @@ curl -s -o /dev/null -w "taxonomy %{http_code}\n" \
   -H "Authorization: Bearer $TOKEN" https://tasnif.yilmazcs.xyz/api/applications/taxonomy/
 
 # c) APK indirmesi (200 + Content-Length + apk içerik tipi beklenir)
-curl -sI https://tasnif.yilmazcs.xyz/downloads/basvuru.apk | grep -iE "^HTTP|content-length|content-type"
+curl -sI https://tasnif.yilmazcs.xyz/downloads/tasnif.apk | grep -iE "^HTTP|content-length|content-type"
 ```
 
 ### 60 saniyelik stant akışı
@@ -175,10 +178,10 @@ curl -sI https://tasnif.yilmazcs.xyz/downloads/basvuru.apk | grep -iE "^HTTP|con
 | Sn | Ne yapılır | Ekran |
 |---|---|---|
 | 0-10 | Ziyaretçi masa kartındaki QR ile `/discover`'ı telefonunda açar, 2 cümle yazar (veya hazır çipe dokunur) | Telefon |
-| 10-25 | Sonuç karnesi: ana alan + arketip + ilk 3 yatkınlık + sıradaki 3 beceri; "Android APK İndir" bağlantısı gösterilir | Telefon |
-| 25-40 | Monitörde `/exhibition`: canlı terminal akışı + son sınıflandırılan kart; Test E-postası'ndan yeni örnek gönderilir, 6 sn içinde akışa düşer | Monitör |
-| 40-52 | Profil geçişi: Öğrenci demo (7 şerit) ↔ İK demo (9 şerit) tek tıkla; iki hesabın farkı anlatılır | Monitör |
-| 52-60 | Android telefonda APK'yı göster, bir kartı sürükle: "aynı kod tabanı web + mobil" | Telefon |
+| 10-25 | Sonuç karnesi: ana alan + arketip + en yakın 3 alan + sıradaki 3 beceri; PNG karne indirme / paylaş / kopyala | Telefon |
+| 25-40 | Monitörde `/exhibition` "Canlı Sergi Duvarı": son kart, son gelen 6 kart, kategori sayaçları, QR ve admin "Sahne Araçları" (oto vitrin 25 sn'de bir örnek kart ekler, ziyaretçi kartı gelince durur) | Monitör |
+| 40-52 | Admin panelinden "Ziyaretçi QR'ı Aç" → telefonda `/stand?t=<token>` formu; mesaj gönderilir, duvarda kart belirir; "Bir tane daha gönder" bekleme süresiyle çalışır | Telefon + Monitör |
+| 52-60 | Profil geçişi: Öğrenci demo (6 kategori) ↔ İK demo (8 kategori) farkı; Android telefonda `tasnif.apk`'yı göster | Monitör + Telefon |
 
 ### Güncel APK üretimi (sergi öncesi)
 
@@ -206,10 +209,10 @@ göreli `/api` ile yeniden üretir, çünkü VDS'e giden frontend göreli adres 
 | Belirti | Çözüm |
 |---|---|
 | Sayfa açılmıyor / boş | Önce backend sağlık: `curl http://localhost:18000/api/health/`. Sunucuları Bölüm 1'deki gibi yeniden başlatın. |
-| "Sunucuya ulaşılamadı" | Frontend `.env.local` içindeki API adresini ve backend portunu kontrol edin; sayfayı Ctrl+Shift+R ile yenileyin. |
+| "Bağlantı kurulamadı." | Frontend `.env.local` içindeki API adresini ve backend portunu kontrol edin; sayfayı Ctrl+Shift+R ile yenileyin. |
 | Giriş olamıyor | Demo hesabı Bölüm 1'de; hesap yoksa "Kayıt ol"dan yeni hesap açın (demo verisi o şirkete ait olmaz). |
 | Sürükleme çalışmıyor | Yedek yol: kart detayı → "Şu kategoriye taşı". |
-| İnternet yok | Sorun değil: tüm akış localhost; yalnızca IMAP test/senkron gerçek sunucu ister (sunumda basmayın). |
+| İnternet yok | Sorun değil: tüm akış localhost; yalnızca IMAP test/senkron gerçek sunucu ister (sunumda basmayın). Demo hesabında IMAP önceden kurulu gelmez; IMAP ayarları admin hesabı ister. |
 | Yedek plan | İmzalı APK telefonda, statik build `frontend/app/build/` içinde hazır. |
 
 Sunum öncesi son kontrol listesi: ☐ health 200 ☐ giriş denendi
@@ -269,7 +272,7 @@ cp -a ~/basvuru-frontend ~/basvuru-frontend.prev
 # 1) Acil geri dönüş için mevcut imajı etiketle
 podman tag localhost/database_backend:latest localhost/database_backend:prev
 
-# 2) Yeni imajı kur ve container'ı yeniden oluştur
+# 2) Yeni imajı kur ve container'ı yeniden oluştur (CMD migrate + gunicorn)
 podman build -t localhost/database_backend:latest backend/
 podman stop nlp-backend && podman rm nlp-backend
 podman run -d --name nlp-backend --restart unless-stopped --network host \
@@ -316,8 +319,8 @@ rsync -az --delete ~/basvuru-frontend.prev/ vds:basvuru-frontend/
 Sergi öncesi 30 saniyelik canlı kontrol listesi:
 
 - ☐ `curl -s https://tasnif.yilmazcs.xyz/api/health/` → `{"status":"success"...}`
-- ☐ `ogrenci@demo.test` ile canlı giriş → ÖĞRENCİ MODU rozeti ve 7 şerit
-- ☐ `/exhibition` → Ziyaretçi QR Aç → telefonda `/stand?t=...` açılıyor mu
+- ☐ `ogrenci@demo.test` ile canlı giriş → ÖĞRENCİ MODU rozeti ve 6 kategori
+- ☐ `/exhibition` → "Sahne Araçları" → "Ziyaretçi QR'ı Aç" → telefonda `/stand?t=...` açılıyor mu; `/discover` karne üretiyor mu
 - ☐ Android telefonda güncel APK → bir kart sürükle-bırak
 - ☐ `scripts/smoke_exhibition.sh https://tasnif.yilmazcs.xyz` → tümü PASS
 

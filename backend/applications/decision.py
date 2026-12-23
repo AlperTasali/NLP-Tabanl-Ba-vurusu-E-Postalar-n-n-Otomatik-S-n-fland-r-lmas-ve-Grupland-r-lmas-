@@ -16,19 +16,21 @@ def _labels_by_code(profile, company):
     return {c["code"]: c["label"] for c in categories}
 
 
-def build_decision(text: str, profile: str = "hr", company=None):
+def build_decision(text: str, profile: str = "hr", company=None, sender: str = ""):
     """(kategori, güven, gerekçe, decision_trace) döner.
 
     decision_trace: {adapter, latency_ms, language, top_matches, signals}
     """
     started = time.perf_counter()
-    category, confidence, reasons = classify(text, profile=profile, company=company)
+    category, confidence, reasons = classify(
+        text, profile=profile, company=company, sender=sender
+    )
     latency_ms = round((time.perf_counter() - started) * 1000, 1)
 
     if profile == "student":
         matches = top_matches_student(text)
     elif profile == "custom":
-        matches = top_matches_custom(company, text)
+        matches = top_matches_custom(company, text, sender=sender)
     else:
         matches = top_matches(text)
 

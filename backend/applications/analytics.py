@@ -7,7 +7,11 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import CategoryFeedback, EmailApplication
+from .models import (
+    CategoryFeedback,
+    EmailApplication,
+    WorkspaceCategory,
+)
 from .taxonomy import categories_for_company, normalize_profile
 
 
@@ -80,6 +84,31 @@ class AnalyticsView(APIView):
             }
             for category in categories
         ]
+        known_codes = {category["code"] for category in categories}
+        legacy_labels = {
+            code: label
+            for code, label in EmailApplication.Category.choices
+            if code
+        }
+        legacy_labels.update(
+            {
+                row.code: row.label
+                for row in WorkspaceCategory.objects.filter(company=company)
+            }
+        )
+        # Eski/silinmiş kategori kodları dağılımdan düşmez; paylar toplamı %100 kalır.
+        for code, count in counts.most_common():
+            if code in known_codes:
+                continue
+            distribution.append(
+                {
+                    "code": code,
+                    "label": legacy_labels.get(code, code),
+                    "color_key": "unclassified",
+                    "count": count,
+                    "share": _share(count, total),
+                }
+            )
         distribution.append(
             {
                 "code": "unclassified",
