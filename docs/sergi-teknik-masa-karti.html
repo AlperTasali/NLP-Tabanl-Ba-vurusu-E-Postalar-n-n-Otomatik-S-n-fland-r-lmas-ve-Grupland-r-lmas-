@@ -319,9 +319,16 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-family: var(--mono);
-    font-size: 3mm;
-    color: var(--ink);
+    font-size: 0;
+    color: transparent;
+  }
+  .arrow::after {
+    content: "";
+    width: 0;
+    height: 0;
+    border-top: 1.45mm solid transparent;
+    border-bottom: 1.45mm solid transparent;
+    border-left: 2.15mm solid var(--red);
   }
   .arch-foot {
     display: flex;
@@ -476,11 +483,17 @@
   }
   .bar-row .l { text-transform: uppercase; white-space: nowrap; }
   .bar-track {
-    height: 2.5mm;
+    display: block;
+    height: 2.55mm;
     background: #E7E1D3;
     border: 0.3mm solid var(--ink);
+    overflow: hidden;
   }
-  .bar-fill { height: 100%; background: var(--navy); }
+  .bar-fill {
+    display: block;
+    height: 100%;
+    background: var(--navy);
+  }
   .bar-row.a3 .bar-fill { background: var(--ink); }
   .bar-row.a4 .bar-fill { background: var(--gold); }
   .bar-row.a5 .bar-fill { background: var(--red); }
@@ -494,7 +507,7 @@
     line-height: 1.36;
     letter-spacing: 0.015em;
     color: var(--muted);
-  };
+  }
   .highlights {
     list-style: none;
     margin: 0;
@@ -598,7 +611,7 @@
   .role { font-size: 1.82mm; }
   .bars { gap: 1.05mm; margin-top: 0.2mm; }
   .bar-row { font-size: 1.92mm; grid-template-columns: 24mm 1fr 11.5mm; gap: 1.5mm; }
-  .bar-track { height: 2.35mm; }
+  .bar-track { height: 2.55mm; }
   .panel-note { font-size: 1.9mm; line-height: 1.34; padding-top: 1.1mm; }
   .highlights { font-size: 2.5mm; line-height: 1.34; gap: 1.55mm; }
   .highlights li { padding-left: 2.9mm; }
@@ -688,10 +701,10 @@
         <div class="k"><span>01 // Kaynak</span><span>Giriş</span></div>
         <h4>Posta &amp; temas</h4>
         <ul>
-          <li>IMAP (SSL) / Gmail uygulama şifresi</li>
-          <li>Test e-postası simülatörü</li>
+          <li>IMAP / Gmail · SSL</li>
+          <li>Test e-postası</li>
           <li>Sergi / stant köprüsü</li>
-          <li>Başvuru formu ve manuel kayıt</li>
+          <li>Form &amp; manuel kayıt</li>
         </ul>
       </div>
       <div class="arrow">→</div>
@@ -699,10 +712,10 @@
         <div class="k"><span>02 // İşleme</span><span>Veri</span></div>
         <h4>Çek &amp; ayrıştır</h4>
         <ul>
-          <li>UID artımlı çekim · 100 posta/çalıştırma</li>
+          <li>UID artımlı çekim · 100 posta</li>
           <li>Retry 3× üstel geri çekilme</li>
-          <li>MIME + HTML→metin + TR/EN normalize</li>
-          <li>PDF/TXT ek → pypdf · maks. 5 MB</li>
+          <li>MIME + HTML→metin + TR/EN</li>
+          <li>PDF/TXT ek → pypdf · ≤5 MB</li>
           <li>Dil algılama (TR / EN)</li>
         </ul>
       </div>
@@ -711,11 +724,11 @@
         <div class="k"><span>03 // Sınıflandırma</span><span>Profil</span></div>
         <h4>Profil yönlendirici</h4>
         <ul>
-          <li><b>İK:</b> Adapter-3 TF-IDF + LR (8 rol)</li>
-          <li><b>Öğrenci:</b> Adapter-5 TF-IDF + LR (6 tür)</li>
-          <li><b>Atölye:</b> Adapter-6 kural + centroid (2–8 şerit)</li>
-          <li>Eşik altı → Sınıflandırılmamış (0.35)</li>
-          <li>Top-3 aday + gerekçe + karar izi</li>
+          <li><b>İK:</b> Adapter-3 · 8 rol</li>
+          <li><b>Öğrenci:</b> Adapter-5 · 6 tür</li>
+          <li><b>Atölye:</b> Adapter-6 · 2–8 şerit</li>
+          <li>Eşik 0.35 → Sınıflandırılmamış</li>
+          <li>Top-3 aday + karar izi</li>
         </ul>
       </div>
       <div class="arrow">→</div>
@@ -723,11 +736,11 @@
         <div class="k"><span>04 // Kayıt</span><span>Audit</span></div>
         <h4>PostgreSQL</h4>
         <ul>
-          <li>Çok kiracılı: şirket bazlı tam izolasyon</li>
-          <li><b>EmailApplication</b> kanonik kayıt</li>
-          <li><b>ProcessingEvent</b> 7 adımlı işlem günlüğü</li>
-          <li><b>PredictionHistory</b> tahmin / manuel düzeltme</li>
-          <li>Ekler, notlar, geri bildirim, çalışma alanı</li>
+          <li>Çok kiracılı · şirket izolasyonu</li>
+          <li><b>EmailApplication</b> · kanonik kart</li>
+          <li><b>ProcessingEvent</b> · 7 adım</li>
+          <li><b>PredictionHistory</b> · audit</li>
+          <li>Ekler, notlar, geri bildirim</li>
         </ul>
       </div>
       <div class="arrow">→</div>
@@ -735,16 +748,16 @@
         <div class="k"><span>05 // Sunum</span><span>İstemci</span></div>
         <h4>API + arayüz</h4>
         <ul>
-          <li>Django REST Framework + SimpleJWT</li>
-          <li>Erişim 60 dk / refresh 7 gün (rotasyonlu)</li>
-          <li>SvelteKit statik SPA · Kanban + liste + detay</li>
-          <li>Capacitor Android (aynı kod tabanı)</li>
-          <li>Canlı sergi modu / terminal akışı</li>
+          <li>Django REST + SimpleJWT</li>
+          <li>JWT 60 dk / 7 gün rotasyon</li>
+          <li>SvelteKit · Kanban + liste + detay</li>
+          <li>Capacitor · Android (aynı build)</li>
+          <li>Sergi modu / terminal akışı</li>
         </ul>
       </div>
     </div>
     <div class="arch-foot">
-      <span><strong>Model arayüzü:</strong> hata durumunda bir sonraki adapter’a, en sonda kural tabanlı Adapter-1’e düşer.</span>
+      <span><strong>Model arayüzü:</strong> tüm adapter’lar aynı sözleşmeyi paylaşır; kural tabanlı Adapter-1 her zaman güvenli yedektir.</span>
       <span><strong>Güvenlik:</strong> IMAP şifreleri Fernet ile şifreli · demo kalkanı ve kiracı izolasyonu testli.</span>
     </div>
   </section>
@@ -765,14 +778,14 @@
       <h4>Sınav, ödev, kariyer, kulüp, idari, gürültü</h4>
       <div class="p-cats">Sınav &amp; Notlar · Ödev &amp; Proje · Staj &amp; Kariyer · Kulüp &amp; Etkinlik · İdari Duyuru · Bülten &amp; Gürültü</div>
       <div class="p-model"><strong>Adapter-5</strong> · TF-IDF (word 1–2 + char_wb 3–5) + LR · 432 sentetik TR mail (72×6) · 80/20 bölme · ~734 KB.</div>
-      <div class="p-metric"><span>Altın set (18) <b>0.943</b></span><span>Rastgele 1.000</span></div>
+      <div class="p-metric"><span>Altın set <b>0.943</b></span><span>734 KB model</span></div>
     </article>
     <article class="profile p3">
       <div class="p-kicker"><span>03 // Özel Atölye</span><span>Custom</span></div>
       <h4>2–8 kullanıcı şeridi</h4>
       <div class="p-cats">Freelancer &amp; Müşteri · E-Ticaret &amp; Finans · Oyun &amp; Dijital Mağaza · Kampüs &amp; Öğrenci İşleri · GitHub &amp; Geliştirici Akışı.</div>
       <div class="p-model"><strong>Adapter-6</strong> · kural (kelime + gönderen) + TF-IDF centroid · sürükle-düzelt modeli anında günceller · eşik 0.20–0.80.</div>
-      <div class="p-metric"><span>Geri bildirimle <b>canlı öğrenme</b></span><span>Milisaniye</span></div>
+      <div class="p-metric"><span>Canlı öğrenme</span><span>Milisaniye</span></div>
     </article>
   </section>
 
@@ -783,10 +796,10 @@
       </div>
       <div class="model-row head"><span>Kod</span><span>Yaklaşım</span><span style="text-align:right">Macro-F1</span><span style="text-align:right">Rol</span></div>
       <div class="model-row">
-        <span class="model-id">A3</span><span>TF-IDF + LogisticRegression</span><span class="model-f1">0.917</span><span class="role prod">Üretim · İK</span>
+        <span class="model-id">A3</span><span>TF-IDF + LR</span><span class="model-f1">0.917</span><span class="role prod">Üretim · İK</span>
       </div>
       <div class="model-row">
-        <span class="model-id">A4</span><span>DistilBERT çok dilli fine-tune</span><span class="model-f1">0.940</span><span class="role">Araştırma kıyası</span>
+        <span class="model-id">A4</span><span>DistilBERT çok dilli</span><span class="model-f1">0.940</span><span class="role">Araştırma kıyası</span>
       </div>
       <div class="model-row">
         <span class="model-id">A5</span><span>Öğrenci TF-IDF + LR</span><span class="model-f1">0.943</span><span class="role prod">Üretim · Öğrenci</span>
