@@ -240,7 +240,7 @@ podman run -d --name nlp-postgres --restart unless-stopped --network podman \
   -v nlp_pgdata:/var/lib/postgresql/data:Z \
   -p 127.0.0.1:55432:5432 docker.io/library/postgres:16-alpine
 
-# Backend (backend/.env: POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=55432)
+# Backend (backend/.env: POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=55432, DJANGO_DEBUG=False, güçlü DJANGO_SECRET_KEY)
 podman run -d --name nlp-backend --restart unless-stopped --network host \
   --env-file ~/basvuru/backend/.env \
   -v ~/basvuru/backend/media:/app/media:Z \
@@ -251,9 +251,9 @@ podman run -d --name nlp-backend --restart unless-stopped --network host \
 
 Canlı container'ın doğrulanmış parametreleri (22 Aralık 2026, `podman inspect nlp-backend`):
 
-- `NetworkMode: host`, port binding yok; süreç `127.0.0.1:8000` dinliyor.
-- CMD: `sh -c "python manage.py migrate --noinput && python manage.py runserver 127.0.0.1:8000"`
-  (gunicorn değil; restart otomatik migrate eder).
+- `NetworkMode: host`, port binding yok; süreç yalnızca `127.0.0.1:8000` dinliyor.
+- CMD: `sh -c "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 1 --threads 8 --timeout 60"`
+  (restart otomatik migrate eder).
 - Mount'lar: `~/basvuru/backend/media → /app/media`, `~/basvuru/backend/ml_artifacts → /app/ml_artifacts (ro)`.
 - Env: `--env-file ~/basvuru/backend/.env` (`DJANGO_DEBUG=False`, `CLASSIFIER_ADAPTER=auto`,
   `POSTGRES_HOST=127.0.0.1`, `POSTGRES_PORT=55432`, `DJANGO_ALLOWED_HOSTS=tasnif.yilmazcs.xyz,...`).
