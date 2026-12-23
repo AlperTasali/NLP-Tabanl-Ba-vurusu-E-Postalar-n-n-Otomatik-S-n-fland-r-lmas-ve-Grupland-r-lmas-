@@ -92,7 +92,7 @@ npm run dev        # http://localhost:5173
 | Kayıt ol | Yeni kullanıcı + yeni şirket oluşturur | `POST /api/auth/register/` |
 | Giriş yap | JWT oturumu, refresh ile süreklilik | `POST /api/auth/login/`, `/refresh/` |
 | Dashboard bandı | Toplam, sınıflandırılmamış, durum dağılımı, son senkron (kategori çubukları Analitik'te) | `GET /api/applications/summary/` |
-| Canlı Sergi Duvarı | `/exhibition`: son kart vitrini, son gelen 6 kart, kategori sayaçları, ziyaretçi QR'ı, yönetici sahne araçları (oto vitrin/örnek kart/duraklat/temizle) | `GET /api/applications/activity/`, `GET/POST /api/applications/stand/*` |
+| Canlı Sergi / Pipeline | `/exhibition`: canlı terminal akışı (pipeline olayları), son sınıflandırılan kart (adapter/güven/gerekçe/beceri), kategori sayaçları, son gelen 6 kart, posta/QR alanı (mailto veya ziyaretçi QR'ı), yönetici kontrolleri (ziyaretçi QR, oto vitrin, örnek fırlat, temizle, duraklat, tam ekran) | `GET /api/applications/activity/`, `GET/POST /api/applications/stand/*`, `POST /api/test-emails/` |
 | Alanını Bul | `/discover`: girişsiz metin/PDF CV analizi, "Alan karnesi", PNG indirme, paylaş/kopyala; DB'ye yazmaz | `POST /api/applications/discover/` |
 | Sergi standı | `/stand?t=<token>`: QR ile sade ziyaretçi mesajı gönderimi; token yok/geçersizse yönlendirici mesaj | `GET /api/applications/stand/<token>/`, `POST .../submit/` |
 | Kanban | Sürükle-bırakla kategori değiştirme | `PATCH /api/applications/<id>/` |
@@ -179,8 +179,8 @@ curl -sI https://tasnif.yilmazcs.xyz/downloads/tasnif.apk | grep -iE "^HTTP|cont
 |---|---|---|
 | 0-10 | Ziyaretçi masa kartındaki QR ile `/discover`'ı telefonunda açar, 2 cümle yazar (veya hazır çipe dokunur) | Telefon |
 | 10-25 | Sonuç karnesi: ana alan + arketip + en yakın 3 alan + sıradaki 3 beceri; PNG karne indirme / paylaş / kopyala | Telefon |
-| 25-40 | Monitörde `/exhibition` "Canlı Sergi Duvarı": son kart, son gelen 6 kart, kategori sayaçları, QR ve admin "Sahne Araçları" (oto vitrin 25 sn'de bir örnek kart ekler, ziyaretçi kartı gelince durur) | Monitör |
-| 40-52 | Admin panelinden "Ziyaretçi QR'ı Aç" → telefonda `/stand?t=<token>` formu; mesaj gönderilir, duvarda kart belirir; "Bir tane daha gönder" bekleme süresiyle çalışır | Telefon + Monitör |
+| 25-40 | Monitörde `/exhibition`: solda canlı **terminal akışı** (IMAP→PARSE→ML→DB satırları akar), sağda son sınıflandırılan kart + kategori sayaçları + son gelen kartlar; üstte posta/QR alanı ve admin kontrolleri (Örnek Fırlat ile örnek mail, oto vitrin 25 sn'de bir yeni kart ekler, ziyaretçi gelince durur) | Monitör |
+| 40-52 | Admin "Ziyaretçi QR: Kapalı → Açık" → telefonda `/stand?t=<token>` formu; mesaj gönderilir, terminalde IN→ML→DB satırları akar ve kart duvarda belirir; "Bir tane daha gönder" bekleme süresiyle çalışır | Telefon + Monitör |
 | 52-60 | Profil geçişi: Öğrenci demo (6 kategori) ↔ İK demo (8 kategori) farkı; Android telefonda `tasnif.apk`'yı göster | Monitör + Telefon |
 
 ### Güncel APK üretimi (sergi öncesi)
@@ -320,7 +320,7 @@ Sergi öncesi 30 saniyelik canlı kontrol listesi:
 
 - ☐ `curl -s https://tasnif.yilmazcs.xyz/api/health/` → `{"status":"success"...}`
 - ☐ `ogrenci@demo.test` ile canlı giriş → ÖĞRENCİ MODU rozeti ve 6 kategori
-- ☐ `/exhibition` → "Sahne Araçları" → "Ziyaretçi QR'ı Aç" → telefonda `/stand?t=...` açılıyor mu; `/discover` karne üretiyor mu
+- ☐ `/exhibition` → terminal akışı akıyor mu, posta/QR alanı görünüyor mu, "Ziyaretçi QR" ile `/stand?t=...` açılıyor mu; `/discover` karne üretiyor mu
 - ☐ Android telefonda güncel APK → bir kart sürükle-bırak
 - ☐ `scripts/smoke_exhibition.sh https://tasnif.yilmazcs.xyz` → tümü PASS
 
