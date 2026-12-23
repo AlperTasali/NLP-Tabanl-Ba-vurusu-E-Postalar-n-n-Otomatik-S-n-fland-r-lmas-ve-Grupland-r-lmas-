@@ -84,6 +84,105 @@ ENV_CHAOS = {
 }
 
 
+# v3.8 Merkez Renk & Odak temaları — geometri, dizgi ve QR kilitli; yalnızca merkez renkleri değişir.
+THEMES = {
+    "v37_original": {
+        "label": "Referans v3.7",
+        "funnel_mono": False,
+        "wave_fill_color": GOLD,
+        "wave_fill_pattern": None,
+        "wave_fill_pattern_opacity": 0.0,
+        "wave_fill_extra_pattern": "ht-ink-med",
+        "wave_fill_extra_opacity": 0.28,
+        "wave_navy": NAVY,
+        "wave_red": RED,
+        "rose_keystone": {0: NAVY, 1: GOLD, 2: NAVY, 3: PAPER, 4: GOLD},
+        "rose_petal": {0: PAPER, 1: PAPER, 2: RED, 3: GOLD, 4: RED},
+        "rose_inter": {0: PAPER, 1: "ht-ink-dense", 2: PAPER, 3: "ht-ink-med"},
+        "iris_mode": "split",
+    },
+    "v1": {
+        "label": "V1 · Dönüşüm Merceği",
+        "funnel_mono": False,
+        "funnel_restrict": True,
+        "rose_keystone_opacity": 0.38,
+        "iris_fiber_opacity": 1.0,
+        "iris_pupil_stroke": 2.6,
+        "wave_fill_color": PAPER,
+        "wave_fill_pattern": "ht-ink-soft",
+        "wave_fill_pattern_opacity": 0.58,
+        "wave_fill_extra_pattern": None,
+        "wave_fill_extra_opacity": 0.0,
+        "wave_navy": None,
+        "wave_red": None,
+        "rose_keystone": {0: "ht-ink-med", 1: "ht-ink-soft", 2: "ht-ink-med", 3: PAPER, 4: "ht-ink-soft"},
+        "rose_petal": {0: PAPER, 1: "ht-ink-soft", 2: PAPER, 3: "ht-ink-soft", 4: PAPER},
+        "rose_inter": {0: PAPER, 1: "ht-ink-dense", 2: PAPER, 3: "ht-ink-med"},
+        "iris_mode": "split",
+    },
+    "v2": {
+        "label": "V2 · Bauhaus Kırmızı Odak",
+        "funnel_mono": False,
+        "wave_fill_color": None,
+        "wave_fill_pattern": None,
+        "wave_fill_pattern_opacity": 0.0,
+        "wave_fill_extra_pattern": None,
+        "wave_fill_extra_opacity": 0.0,
+        "wave_navy": None,
+        "wave_red": None,
+        "rose_keystone": {0: PAPER, 1: "ht-ink-dense", 2: PAPER, 3: "ht-ink-med", 4: "ht-ink-dense"},
+        "rose_petal": {0: PAPER, 1: PAPER, 2: "ht-ink-med", 3: "ht-ink-soft", 4: "ht-ink-med"},
+        "rose_inter": {0: PAPER, 1: "ht-ink-dense", 2: PAPER, 3: "ht-ink-med"},
+        "iris_mode": "red",
+    },
+    "v3": {
+        "label": "V3 · Soğuk Analitik Göz",
+        "funnel_mono": False,
+        "wave_fill_color": None,
+        "wave_fill_pattern": None,
+        "wave_fill_pattern_opacity": 0.0,
+        "wave_fill_extra_pattern": None,
+        "wave_fill_extra_opacity": 0.0,
+        "wave_navy": None,
+        "wave_red": None,
+        "rose_keystone": {0: "ht-ink-dense", 1: PAPER, 2: "ht-ink-med", 3: PAPER, 4: "ht-ink-soft"},
+        "rose_petal": {0: PAPER, 1: "ht-ink-soft", 2: PAPER, 3: "ht-ink-med", 4: PAPER},
+        "rose_inter": {0: PAPER, 1: "ht-ink-dense", 2: PAPER, 3: "ht-ink-med"},
+        "iris_mode": "navy",
+    },
+    "v4": {
+        "label": "V4 · Kısılmış Çekirdek",
+        "funnel_mono": False,
+        "wave_fill_color": None,
+        "wave_fill_pattern": None,
+        "wave_fill_pattern_opacity": 0.0,
+        "wave_fill_extra_pattern": None,
+        "wave_fill_extra_opacity": 0.0,
+        "wave_navy": None,
+        "wave_red": None,
+        "rose_keystone": {0: NAVY, 1: PAPER, 2: NAVY, 3: PAPER, 4: NAVY},
+        "rose_petal": {0: PAPER, 1: PAPER, 2: "ht-ink-soft", 3: PAPER, 4: PAPER},
+        "rose_inter": {0: PAPER, 1: "ht-ink-dense", 2: PAPER, 3: "ht-ink-med"},
+        "iris_mode": "split",
+    },
+    "v5": {
+        "label": "V5 · Saf Prizma",
+        "funnel_mono": True,
+        "wave_fill_color": None,
+        "wave_fill_pattern": None,
+        "wave_fill_pattern_opacity": 0.0,
+        "wave_fill_extra_pattern": None,
+        "wave_fill_extra_opacity": 0.0,
+        "wave_navy": None,
+        "wave_red": None,
+        "rose_keystone": {0: PAPER, 1: "ht-ink-dense", 2: PAPER, 3: "ht-ink-med", 4: "ht-ink-dense"},
+        "rose_petal": {0: PAPER, 1: PAPER, 2: "ht-ink-med", 3: "ht-ink-soft", 4: "ht-ink-med"},
+        "rose_inter": {0: PAPER, 1: "ht-ink-dense", 2: PAPER, 3: "ht-ink-med"},
+        "iris_mode": "navy",
+    },
+}
+
+
 def f(v):
     s = f"{v:.2f}".rstrip("0").rstrip(".")
     return s or "0"
@@ -642,7 +741,8 @@ LANDSCAPE = dict(
 )
 
 
-def build(c):
+def build(c, theme_name="v37_original"):
+    t = THEMES[theme_name]
     W, H, CX, CY, s = c["W"], c["H"], c["CX"], c["CY"], c["s"]
     VX, VY = c["V"]
     bundle = compute_fan_bundle(c)
@@ -727,31 +827,41 @@ def build(c):
         swk = 4.6 if k == 0 else (3.8 if k == n_waves - 1 else 4.3)
         wave_radii.append((rk, ak, swk))
 
-    # Hardal bant dolgusu (k=2..5 arası, 160·φ etrafında)
-    for idx in (2, 3, 4, 5):
-        rm = (wave_radii[idx][0] + wave_radii[idx + 1][0]) * 0.5 * s
-        am = (wave_radii[idx][1] + wave_radii[idx + 1][1]) * 0.5 * s
-        dm = wave_path(CX, CY, rm, amp=am, N=32)
-        out.append(
-            f'    <path d="{dm}" fill="none" stroke="{GOLD}" stroke-width="{f(13.0 * s)}" stroke-linejoin="round"/>'
-        )
-        if idx in (2, 5):
+    # Dalga bant dolgusu (tema kontrollü: renkli / hafif tram / boş)
+    fill_color = t["wave_fill_color"]
+    if fill_color is not None:
+        for idx in (2, 3, 4, 5):
+            rm = (wave_radii[idx][0] + wave_radii[idx + 1][0]) * 0.5 * s
+            am = (wave_radii[idx][1] + wave_radii[idx + 1][1]) * 0.5 * s
+            dm = wave_path(CX, CY, rm, amp=am, N=32)
             out.append(
-                f'    <path d="{dm}" fill="none" stroke="url(#ht-ink-med)" stroke-width="{f(11.6 * s)}" opacity="0.28"/>'
+                f'    <path d="{dm}" fill="none" stroke="{fill_color}" stroke-width="{f(13.0 * s)}" stroke-linejoin="round"/>'
             )
-    # Dış aksanlar: lacivert + kırmızı
-    r_nav = (wave_radii[7][0] + wave_radii[8][0]) * 0.5 * s
-    a_nav = (wave_radii[7][1] + wave_radii[8][1]) * 0.5 * s
-    out.append(
-        f'    <path d="{wave_path(CX, CY, r_nav, amp=a_nav, N=32)}" fill="none" stroke="{NAVY}" '
-        f'stroke-width="{f(3.4 * s)}" stroke-linejoin="round" opacity="0.90"/>'
-    )
-    r_red = (wave_radii[8][0] + wave_radii[9][0]) * 0.5 * s
-    a_red = (wave_radii[8][1] + wave_radii[9][1]) * 0.5 * s
-    out.append(
-        f'    <path d="{wave_path(CX, CY, r_red, amp=a_red, N=32)}" fill="none" stroke="{RED}" '
-        f'stroke-width="{f(6.2 * s)}" stroke-linejoin="round"/>'
-    )
+            if t["wave_fill_pattern"]:
+                out.append(
+                    f'    <path d="{dm}" fill="none" stroke="url(#{t["wave_fill_pattern"]})" '
+                    f'stroke-width="{f(13.0 * s)}" opacity="{t["wave_fill_pattern_opacity"]}"/>'
+                )
+            if t["wave_fill_extra_pattern"] and idx in (2, 5):
+                out.append(
+                    f'    <path d="{dm}" fill="none" stroke="url(#{t["wave_fill_extra_pattern"]})" '
+                    f'stroke-width="{f(11.6 * s)}" opacity="{t["wave_fill_extra_opacity"]}"/>'
+                )
+    # Dış aksanlar (tema kontrollü; monokrom varyantlarda kapalı)
+    if t["wave_navy"]:
+        r_nav = (wave_radii[7][0] + wave_radii[8][0]) * 0.5 * s
+        a_nav = (wave_radii[7][1] + wave_radii[8][1]) * 0.5 * s
+        out.append(
+            f'    <path d="{wave_path(CX, CY, r_nav, amp=a_nav, N=32)}" fill="none" stroke="{t["wave_navy"]}" '
+            f'stroke-width="{f(3.4 * s)}" stroke-linejoin="round" opacity="0.90"/>'
+        )
+    if t["wave_red"]:
+        r_red = (wave_radii[8][0] + wave_radii[9][0]) * 0.5 * s
+        a_red = (wave_radii[8][1] + wave_radii[9][1]) * 0.5 * s
+        out.append(
+            f'    <path d="{wave_path(CX, CY, r_red, amp=a_red, N=32)}" fill="none" stroke="{t["wave_red"]}" '
+            f'stroke-width="{f(6.2 * s)}" stroke-linejoin="round"/>'
+        )
     for r_w, a_w, sw_w in wave_radii:
         dw = wave_path(CX, CY, r_w * s, amp=a_w * s, N=32)
         out.append(
@@ -769,13 +879,25 @@ def build(c):
         p1 = polar_deg(VX, VY, R, a1)
         return f"{f(VX)},{f(VY)} {f(p0[0])},{f(p0[1])} {f(p1[0])},{f(p1[1])}"
 
+    def fcol(col):
+        if t["funnel_mono"]:
+            return {RED: INK, NAVY: INK, GOLD: PAPER}.get(col, col)
+        if t.get("funnel_restrict"):
+            return {GOLD: RED, NAVY: INK}.get(col, col)
+        return col
+
+    def fpat(pat):
+        if not t["funnel_mono"] or not pat:
+            return pat
+        return {"ht-red": "ht-ink-med", "env-red-ghost": "env-ht-ghost"}.get(pat, pat)
+
     for a0, a1, col, pat, op in wedges:
         pts = wedge(a0, a1)
-        out.append(f'      <polygon points="{pts}" fill="{col}"/>')
+        out.append(f'      <polygon points="{pts}" fill="{fcol(col)}"/>')
         if pat:
-            out.append(f'      <polygon points="{pts}" fill="url(#{pat})" opacity="{op}"/>')
+            out.append(f'      <polygon points="{pts}" fill="url(#{fpat(pat)})" opacity="{op}"/>')
     for pts, pat, op in c["funnel_panels"]:
-        out.append(f'      <polygon points="{pts}" fill="url(#{pat})" opacity="{op}"/>')
+        out.append(f'      <polygon points="{pts}" fill="url(#{fpat(pat)})" opacity="{op}"/>')
     out.append(
         f'      <polygon points="{f_wave_cut}" fill="url(#ht-ink-dense)" mask="url(#funnel-depth-mask)" opacity="0.44"/>'
     )
@@ -783,7 +905,8 @@ def build(c):
 
     out.append('    <g id="funnel-shatter">')
     for pts, fill_v, op in c["shatter_shapes"]:
-        fill_attr = f"url(#{fill_v})" if fill_v.startswith(("ht-", "hatch-")) else fill_v
+        mapped = fpat(fill_v) if fill_v.startswith(("ht-", "hatch-")) else fcol(fill_v)
+        fill_attr = f"url(#{mapped})" if mapped.startswith(("ht-", "hatch-")) else mapped
         out.append(f'      <polygon points="{pts}" fill="{fill_attr}" opacity="{op}"/>')
     out.append('    </g>')
 
@@ -793,12 +916,12 @@ def build(c):
         p1 = polar_deg(VX, VY, r1, deg)
         out.append(
             f'      <line x1="{f(p0[0])}" y1="{f(p0[1])}" x2="{f(p1[0])}" y2="{f(p1[1])}" '
-            f'stroke="{color}" stroke-width="{f(sw)}" stroke-dasharray="{dash}"/>'
+            f'stroke="{fcol(color)}" stroke-width="{f(sw)}" stroke-dasharray="{dash}"/>'
         )
     for x0, y0, x1, y1, segs, amp_z, color, sw, pulse in c["zigzags"]:
         dz = zigzag_d(x0, y0, x1, y1, segs, amp_z, pulse=pulse)
         out.append(
-            f'      <path d="{dz}" stroke="{color}" stroke-width="{f(sw)}" stroke-linejoin="miter" stroke-linecap="square"/>'
+            f'      <path d="{dz}" stroke="{fcol(color)}" stroke-width="{f(sw)}" stroke-linejoin="miter" stroke-linecap="square"/>'
         )
     for x0, y0, x1, y1, sw in c["spears"]:
         out.append(f'      <line x1="{x0}" y1="{y0}" x2="{x1}" y2="{y1}" stroke="{INK}" stroke-width="{f(sw)}"/>')
@@ -821,7 +944,7 @@ def build(c):
     for x, y, rot, sc, kind in c["env_extras"]:
         envs.append((sc, x, y, rot, kind))
     envs.sort(key=lambda e: e[0])
-    href_map = {"cream": "env-cream", "red": "env-red-ghost", "ht": "env-ht-ghost"}
+    href_map = {"cream": "env-cream", "red": ("env-ht-ghost" if t["funnel_mono"] else "env-red-ghost"), "ht": "env-ht-ghost"}
     for sc, x, y, rot, kind in envs:
         href = href_map[kind]
         out.append(
@@ -842,13 +965,13 @@ def build(c):
     out.append('    <g clip-path="url(#rose-inner-clip)" id="rose-petals">')
     out.append(f'      <circle cx="{f(CX)}" cy="{f(CY)}" r="{f(R0 * s)}" fill="{PAPER}"/>')
 
-    def draw_poly(pts, col, sw=3.0):
+    def draw_poly(pts, col, sw=3.0, pat_op=0.86):
         ps = " ".join(f"{f(x)},{f(y)}" for x, y in pts)
         if col.startswith("ht-"):
             out.append(
                 f'      <polygon points="{ps}" fill="{PAPER}" stroke="{INK}" stroke-width="{f(sw * s)}" stroke-linejoin="round"/>'
             )
-            out.append(f'      <polygon points="{ps}" fill="url(#{col})" opacity="0.86"/>')
+            out.append(f'      <polygon points="{ps}" fill="url(#{col})" opacity="{pat_op}"/>')
         else:
             out.append(
                 f'      <polygon points="{ps}" fill="{col}" stroke="{INK}" stroke-width="{f(sw * s)}" stroke-linejoin="round"/>'
@@ -856,9 +979,9 @@ def build(c):
 
     n_sec = 16
     step_deg = 360.0 / n_sec  # 22.5°
-    keystone_by_d = {0: NAVY, 1: GOLD, 2: NAVY, 3: PAPER, 4: GOLD}
-    petal_out_by_d = {0: PAPER, 1: PAPER, 2: RED, 3: GOLD, 4: RED}
-    inter_by_q = {0: PAPER, 1: "ht-ink-dense", 2: PAPER, 3: "ht-ink-med"}
+    keystone_by_d = t["rose_keystone"]
+    petal_out_by_d = t["rose_petal"]
+    inter_by_q = t["rose_inter"]
 
     for k in range(n_sec):
         d = min(k % 8, 8 - (k % 8))
@@ -868,7 +991,7 @@ def build(c):
         p_out0 = pol(CX, CY, R_ROSE_MID * s, a0)
         p_out1 = pol(CX, CY, R_ROSE_MID * s, a1)
         p_in1 = pol(CX, CY, R_IRIS * s, a1)
-        draw_poly((p_in0, p_out0, p_out1, p_in1), keystone_by_d[d], sw=3.1)
+        draw_poly((p_in0, p_out0, p_out1, p_in1), keystone_by_d[d], sw=3.1, pat_op=t.get("rose_keystone_opacity", 0.86))
 
     for k in range(n_sec):
         d = min(k % 8, 8 - (k % 8))
@@ -967,14 +1090,18 @@ def build(c):
     # İris (dikey eksen boyunca sol sıcak kaos → sağ soğuk düzen, simetrik radyal çizgiler)
     out.append(f'      <circle cx="{f(CX)}" cy="{f(CY)}" r="{f(R_IRIS * s)}" fill="{INK}"/>')
     out.append('      <g clip-path="url(#iris-clip)">')
-    out.append(f'        <circle cx="{f(CX)}" cy="{f(CY)}" r="{f(R_IRIS * s)}" fill="{NAVY}"/>')
-    p_bot = polar_deg(CX, CY, (R_IRIS + 4.0) * s, 90)
-    p_top = polar_deg(CX, CY, (R_IRIS + 4.0) * s, 270)
-    out.append(
-        f'        <path d="M {f(CX)} {f(CY)} L {f(p_bot[0])} {f(p_bot[1])} '
-        f'A {f((R_IRIS + 4.0) * s)} {f((R_IRIS + 4.0) * s)} 0 0 1 {f(p_top[0])} {f(p_top[1])} Z" fill="url(#iris-warm)"/>'
-    )
+    iris_mode = t["iris_mode"]
+    iris_base = RED if iris_mode == "red" else NAVY
+    out.append(f'        <circle cx="{f(CX)}" cy="{f(CY)}" r="{f(R_IRIS * s)}" fill="{iris_base}"/>')
+    if iris_mode == "split":
+        p_bot = polar_deg(CX, CY, (R_IRIS + 4.0) * s, 90)
+        p_top = polar_deg(CX, CY, (R_IRIS + 4.0) * s, 270)
+        out.append(
+            f'        <path d="M {f(CX)} {f(CY)} L {f(p_bot[0])} {f(p_bot[1])} '
+            f'A {f((R_IRIS + 4.0) * s)} {f((R_IRIS + 4.0) * s)} 0 0 1 {f(p_top[0])} {f(p_top[1])} Z" fill="url(#iris-warm)"/>'
+        )
     out.append(f'        <circle cx="{f(CX)}" cy="{f(CY)}" r="{f(R_IRIS * s)}" fill="url(#ht-ink-soft)" opacity="0.18"/>')
+    fiber_op = t.get("iris_fiber_opacity", 0.92)
     for k in range(64):
         deg = 360.0 * k / 64.0
         r0 = (R_PUPIL - 1.5 if k % 2 == 0 else R_PUPIL + 6.5) * s
@@ -984,10 +1111,10 @@ def build(c):
         q1 = polar_deg(CX, CY, r1, deg)
         out.append(
             f'        <line x1="{f(q0[0])}" y1="{f(q0[1])}" x2="{f(q1[0])}" y2="{f(q1[1])}" '
-            f'stroke="{PAPER}" stroke-width="{f(sw)}" opacity="0.92"/>'
+            f'stroke="{PAPER}" stroke-width="{f(sw)}" opacity="{fiber_op}"/>'
         )
     out.append(
-        f'        <circle cx="{f(CX)}" cy="{f(CY)}" r="{f(R_PUPIL * s)}" fill="{INK}" stroke="{PAPER}" stroke-width="{f(1.8 * s)}"/>'
+        f'        <circle cx="{f(CX)}" cy="{f(CY)}" r="{f(R_PUPIL * s)}" fill="{INK}" stroke="{PAPER}" stroke-width="{f(t.get("iris_pupil_stroke", 1.8) * s)}"/>'
     )
     out.append(
         f'        <circle cx="{f(CX)}" cy="{f(CY)}" r="{f(R_IRIS * s)}" fill="none" stroke="{INK}" stroke-width="{f(9.4 * s)}"/>'
@@ -1016,10 +1143,20 @@ def build(c):
 
 
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="TASNİF saf SVG afiş illüstrasyonu üreticisi")
+    parser.add_argument(
+        "--theme",
+        choices=sorted(THEMES),
+        default="v1",
+        help="Merkez renk teması (varsayılan: kazanan v3.8 V1 Dönüşüm Merceği)",
+    )
+    args = parser.parse_args()
     root = Path(__file__).resolve().parent.parent
     out_dir = root / "docs" / "afis"
     out_dir.mkdir(parents=True, exist_ok=True)
     for cfg in (PORTRAIT, LANDSCAPE):
-        svg = build(cfg)
+        svg = build(cfg, args.theme)
         (out_dir / f"afis-artwork-v2-{cfg['name']}.svg").write_text(svg, encoding="utf-8")
-        print(cfg["name"], len(svg))
+        print(cfg["name"], args.theme, len(svg))
