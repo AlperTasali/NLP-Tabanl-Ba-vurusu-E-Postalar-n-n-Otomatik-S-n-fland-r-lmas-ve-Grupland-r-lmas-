@@ -1,11 +1,13 @@
 from rest_framework import serializers
 
+from .avatar import sender_avatar_url
 from .models import (
     ApplicationAttachment,
     ApplicationNote,
     EmailApplication,
     PredictionHistory,
 )
+from .statuses import status_keys
 
 
 class ApplicationAttachmentSerializer(serializers.ModelSerializer):
@@ -55,9 +57,13 @@ class EmailApplicationSerializer(serializers.ModelSerializer):
     preview = serializers.SerializerMethodField()
     has_duplicate = serializers.SerializerMethodField()
     photo_attachment_id = serializers.SerializerMethodField()
+    sender_avatar_url = serializers.SerializerMethodField()
 
     def get_has_duplicate(self, obj):
         return (getattr(obj, "dup_count", 0) or 0) > 1
+
+    def get_sender_avatar_url(self, obj):
+        return sender_avatar_url(obj.sender_email)
 
     def get_photo_attachment_id(self, obj):
         for attachment in obj.attachments.all():
@@ -86,6 +92,7 @@ class EmailApplicationSerializer(serializers.ModelSerializer):
             "source",
             "has_duplicate",
             "photo_attachment_id",
+            "sender_avatar_url",
             "status",
             "message_id",
             "created_at",
@@ -105,6 +112,7 @@ class EmailApplicationSerializer(serializers.ModelSerializer):
             "source",
             "has_duplicate",
             "photo_attachment_id",
+            "sender_avatar_url",
             "message_id",
             "created_at",
             "updated_at",
@@ -127,10 +135,20 @@ class EmailApplicationUpdateSerializer(serializers.ModelSerializer):
         required=False,
         max_length=64,
     )
+    status = serializers.CharField(required=False, max_length=32)
 
     class Meta:
         model = EmailApplication
         fields = ["status", "manual_category"]
+
+    def validate_status(self, value):
+        value = (value or "").strip()
+        company = getattr(getattr(self.context.get("request"), "user", None), "company", None)
+        if not value:
+            raise serializers.ValidationError("Durum zorunludur.")
+        if company is not None and value not in status_keys(company):
+            raise serializers.ValidationError("Bu durum aktif şirket için tanımlı değil.")
+        return value
 
     def validate_manual_category(self, value):
         request = self.context.get("request")
@@ -201,13 +219,14 @@ class EmailApplicationDetailSerializer(serializers.ModelSerializer):
     attachments = ApplicationAttachmentSerializer(many=True, read_only=True)
     has_duplicate = serializers.SerializerMethodField()
     category_feedback_count = serializers.SerializerMethodField()
+    photo_attachment_id = serializers.SerializerMethodField()
+    sender_avatar_url = serializers.SerializerMethodField()
 
     def get_category_feedback_count(self, obj):
         code = obj.manual_category or obj.predicted_category
         if not code:
             return 0
         return obj.feedback.filter(category_code=code).count()
-    photo_attachment_id = serializers.SerializerMethodField()
 
     def get_has_duplicate(self, obj):
         return (getattr(obj, "dup_count", 0) or 0) > 1
@@ -217,6 +236,9 @@ class EmailApplicationDetailSerializer(serializers.ModelSerializer):
             if (attachment.content_type or "").startswith("image/"):
                 return attachment.id
         return None
+
+    def get_sender_avatar_url(self, obj):
+        return sender_avatar_url(obj.sender_email)
 
     class Meta:
         model = EmailApplication
@@ -243,6 +265,7 @@ class EmailApplicationDetailSerializer(serializers.ModelSerializer):
             "has_duplicate",
             "category_feedback_count",
             "photo_attachment_id",
+            "sender_avatar_url",
             "status",
             "mailbox",
             "message_id",
@@ -254,14 +277,21 @@ class EmailApplicationDetailSerializer(serializers.ModelSerializer):
 
 class BulkUpdateSerializer(serializers.Serializer):
     ids = serializers.ListField(child=serializers.IntegerField(), min_length=1, max_length=500)
-    status = serializers.ChoiceField(
-        choices=[c for c, _ in EmailApplication.Status.choices], required=False
-    )
+    status = serializers.CharField(required=False, max_length=32)
     manual_category = serializers.CharField(
         required=False,
         allow_blank=True,
         max_length=64,
     )
+
+    def validate_status(self, value):
+        value = (value or "").strip()
+        company = getattr(getattr(self.context.get("request"), "user", None), "company", None)
+        if not value:
+            raise serializers.ValidationError("Durum zorunludur.")
+        if company is not None and value not in status_keys(company):
+            raise serializers.ValidationError("Bu durum aktif şirket için tanımlı değil.")
+        return value
 
     def validate(self, attrs):
         if "status" not in attrs and "manual_category" not in attrs:

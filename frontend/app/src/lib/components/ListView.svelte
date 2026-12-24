@@ -1,12 +1,18 @@
 <script>
-  import { STATUS_LABELS } from '../categories.js';
-  import { effectiveKeyFor, taxonomy } from '../taxonomy.js';
+  import { initialsOf } from '../initials.js';
+  import { statusLabel, statusTone } from '../statuses.js';
   import { formatDateTime, formatPercent } from '../tr.js';
   import CategoryChip from './CategoryChip.svelte';
   import CategoryIcon from './CategoryIcon.svelte';
   import PhotoAvatar from './PhotoAvatar.svelte';
 
-  let { items = [], onopen = () => {}, selectedIds = $bindable([]), isNew = () => false } = $props();
+  let {
+    items = [],
+    statuses = [],
+    onopen = () => {},
+    selectedIds = $bindable([]),
+    isNew = () => false,
+  } = $props();
 
   function toggle(id) {
     selectedIds = selectedIds.includes(id)
@@ -21,13 +27,7 @@
   }
 
   function initialsFor(item) {
-    return (item.sender_name || item.sender_email || '?')
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((w) => w[0])
-      .join('')
-      .toLocaleUpperCase('tr-TR');
+    return initialsOf(item);
   }
 </script>
 
@@ -54,6 +54,7 @@
         <PhotoAvatar
           applicationId={item.id}
           attachmentId={item.photo_attachment_id}
+          senderAvatarUrl={item.sender_avatar_url}
           tone="var(--ink)"
           initials={initialsFor(item)}
         />
@@ -82,11 +83,10 @@
         <span class="row-conf mono-meta">{formatPercent(item.confidence_score)}</span>
         <span
           class="row-status mono-meta"
-          class:status-accepted={item.status === 'accepted'}
-          class:status-rejected={item.status === 'rejected'}
+          data-tone={statusTone(statuses, item.status)}
         >
           <span class="status-mark" aria-hidden="true"></span>
-          {STATUS_LABELS[item.status] ?? item.status}
+          {statusLabel(statuses, item.status)}
         </span>
       </button>
     </div>
@@ -247,15 +247,11 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: currentColor;
+    background: var(--status-color-solid, currentColor);
   }
 
-  .status-accepted {
-    color: var(--success-text);
-  }
-
-  .status-rejected {
-    color: var(--error-text);
+  .row-status {
+    color: var(--status-color-text, var(--muted));
   }
 
   .new-badge {

@@ -452,3 +452,108 @@ class ImapSettingsApiTests(TestCase):
         self.assertEqual(res.data["saved"], 1)
         config = ImapCompanyConfig.objects.get(company=self.company_a)
         self.assertIsNotNone(config.last_sync_at)
+
+
+class BackendP0RegressionTests(TestCase):
+    """SSRF pinleme, klasör enjeksiyonu, TLS downgrade ve hata ayrımı testleri."""
+
+    def setUp(self):
+        self.company = Company.objects.create(name="P0 Şirketi", email="p0@test.com")
+        self.role = Role.objects.create(code="admin", name="Admin")
+        self.user = User.objects.create_user(
+            email="p0-admin@test.com",
+            password="GucluParola123!",
+            company=self.company,
+            role=self.role,
+        )
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+
+    def test_mailbox_name_injection_rejected(self):
+        from .security import InvalidMailboxName, validate_mailbox_name
+
+        for value in ("INBOX\r\nLOGOUT", "INBOX\nA", "Bo\x00x", 'Gelen "Kutusu"', "a\\b"):
+            with self.assertRaises(InvalidMailboxName, msg=repr(value)):
+                validate_mailbox_name(value)
+        self.assertEqual(validate_mailbox_name("  "), "INBOX")
+
+    def test_settings_folder_injection_rejected(self):
+        with patch("mailbox.views.validate_imap_host", side_effect=lambda host: host):
+            res = self.client.put(
+                "/api/mailbox/settings/",
+                {
+                    "host": "imap.ornek.com",
+                    "username": "ik@ornek.com",
+                    "password": "gizli",
+                    "folder": "INBOX\r\nLOGOUT",
+                },
+                format="json",
+            )
+        self.assertEqual(res.status_code, 400, res.content)
+        self.assertIn("folder", res.data)
+
+    def test_tls_and_port_change_requires_new_password(self):
+        ImapCompanyConfig.objects.create(
+            company=self.company,
+            host="imap.ornek.com",
+            port=993,
+            username="ik@ornek.com",
+            password_encrypted=crypto.encrypt("gizli"),
+            use_ssl=True,
+        )
+        with patch("mailbox.views.validate_imap_host", side_effect=lambda host: host):
+            downgrade = self.client.put(
+                "/api/mailbox/settings/", {"use_ssl": False}, format="json"
+            )
+            port_change = self.client.put(
+                "/api/mailbox/settings/", {"port": 143}, format="json"
+            )
+            accepted = self.client.put(
+                "/api/mailbox/settings/",
+                {"use_ssl": False, "password": "yeni-gizli"},
+                format="json",
+            )
+        self.assertEqual(downgrade.status_code, 400, downgrade.content)
+        self.assertEqual(port_change.status_code, 400, port_change.content)
+        self.assertEqual(accepted.status_code, 200, accepted.content)
+        config = ImapCompanyConfig.objects.get(company=self.company)
+        self.assertFalse(config.use_ssl)
+        self.assertEqual(crypto.decrypt(config.password_encrypted), "yeni-gizli")
+
+    def test_pinned_connection_uses_resolved_ip(self):
+        from .imap_service import _connect_pinned
+
+        with patch("mailbox.imap_service.socket.create_connection") as create:
+            create.return_value = object()
+            result = _connect_pinned(["93.184.216.34"], 993, 10)
+        self.assertIsNotNone(result)
+        create.assert_called_once_with(("93.184.216.34", 993), 10)
+
+    def test_unknown_charset_attachment_does_not_raise(self):
+        from email.message import EmailMessage
+
+        from .imap_service import _extract_attachments
+
+        msg = EmailMessage()
+        msg["Subject"] = "Ek"
+        msg.set_content("govde")
+        msg.add_attachment(
+            b"merhaba", maintype="text", subtype="plain", filename="not.txt", params={"charset": "x-bilinmeyen"}
+        )
+        text, items = _extract_attachments(msg)
+        self.assertEqual(len(items), 1)
+        self.assertIn("merhaba", text)
+
+    def test_integrity_error_classification(self):
+        from django.db import IntegrityError
+
+        from .imap_service import _is_duplicate_integrity_error
+
+        self.assertTrue(
+            _is_duplicate_integrity_error(
+                IntegrityError("UNIQUE constraint failed: applications_emailapplication.message_id")
+            )
+        )
+        self.assertFalse(
+            _is_duplicate_integrity_error(IntegrityError("FOREIGN KEY constraint failed"))
+        )

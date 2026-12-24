@@ -16,6 +16,7 @@ from .models import (
     CategoryFeedback,
     EmailApplication,
     PredictionHistory,
+    ApplicationStatus,
     ProcessingEvent,
     WorkspaceCategory,
     WorkspaceSettings,
@@ -1463,6 +1464,200 @@ class ExtractionTests(TestCase):
         self.assertIsNone(data["phone"])
         self.assertEqual(data["skills"], [])
         self.assertIsNone(data["experience_years"])
+
+
+class ApplicationStatusCustomizationTests(TestCase):
+    """Şirket bazlı özelleştirilebilir durumlar: ekleme, düzenleme, silme."""
+
+    def setUp(self):
+        self.company = Company.objects.create(name="Durum Şirketi", email="durum@test.com")
+        self.other_company = Company.objects.create(name="Diğer Şirket", email="diger@test.com")
+        self.admin_role = Role.objects.create(code="admin", name="Admin")
+        self.user_role = Role.objects.create(code="user", name="User")
+        self.admin = User.objects.create_user(
+            email="durum-admin@test.com",
+            password="GucluParola123!",
+            company=self.company,
+            role=self.admin_role,
+        )
+        self.plain = User.objects.create_user(
+            email="durum-user@test.com",
+            password="GucluParola123!",
+            company=self.company,
+            role=self.user_role,
+        )
+        self.client = APIClient()
+
+    def test_get_seeds_default_statuses(self):
+        self.client.force_authenticate(self.plain)
+        res = self.client.get("/api/applications/statuses/")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(
+            [row["key"] for row in res.data],
+            ["new", "reviewed", "interview", "accepted", "rejected"],
+        )
+
+    def test_add_edit_and_delete_custom_status_reassigns_cards(self):
+        self.client.force_authenticate(self.admin)
+        created = self.client.post(
+            "/api/applications/statuses/",
+            {"label": "Teklif Verildi", "tone": "warning"},
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201, created.content)
+        self.assertEqual(created.data["key"], "teklif-verildi")
+        status_id = created.data["id"]
+
+        second = self.client.post(
+            "/api/applications/statuses/",
+            {"label": "Teklif Verildi", "tone": "neutral"},
+            format="json",
+        )
+        self.assertEqual(second.status_code, 201, second.content)
+        self.assertNotEqual(second.data["key"], created.data["key"])
+
+        renamed = self.client.patch(
+            f"/api/applications/statuses/{status_id}/",
+            {"label": "Teklif", "tone": "success"},
+            format="json",
+        )
+        self.assertEqual(renamed.status_code, 200, renamed.content)
+        self.assertEqual(renamed.data["label"], "Teklif")
+        self.assertEqual(renamed.data["tone"], "success")
+
+        app = EmailApplication.objects.create(
+            company=self.company,
+            subject="Durumlu kart",
+            status=created.data["key"],
+            message_id="<status-custom@local>",
+        )
+        deleted = self.client.delete(f"/api/applications/statuses/{status_id}/")
+        self.assertEqual(deleted.status_code, 204, deleted.content)
+        app.refresh_from_db()
+        self.assertEqual(app.status, "new")
+        self.assertTrue(
+            PredictionHistory.objects.filter(
+                application=app,
+                kind=PredictionHistory.Kind.STATUS,
+                old_status=created.data["key"],
+                new_status="new",
+            ).exists()
+        )
+
+    def test_custom_status_can_be_assigned_by_patch_and_bulk(self):
+        self.client.force_authenticate(self.admin)
+        created = self.client.post(
+            "/api/applications/statuses/",
+            {"label": "İkinci Görüşme", "tone": "info"},
+            format="json",
+        )
+        key = created.data["key"]
+        app = EmailApplication.objects.create(
+            company=self.company, subject="Kart", message_id="<status-patch@local>"
+        )
+        res = self.client.patch(
+            f"/api/applications/{app.id}/", {"status": key}, format="json"
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        app.refresh_from_db()
+        self.assertEqual(app.status, key)
+
+        other = EmailApplication.objects.create(
+            company=self.company, subject="Toplu", message_id="<status-bulk@local>"
+        )
+        res = self.client.post(
+            "/api/applications/bulk/",
+            {"ids": [other.id], "status": key},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        other.refresh_from_db()
+        self.assertEqual(other.status, key)
+
+        bad = self.client.patch(
+            f"/api/applications/{app.id}/", {"status": "yok-boyle"}, format="json"
+        )
+        self.assertEqual(bad.status_code, 400)
+
+    def test_status_mutations_admin_only_and_tenant_isolated(self):
+        self.client.force_authenticate(self.plain)
+        self.assertEqual(
+            self.client.post(
+                "/api/applications/statuses/", {"label": "Yeni Durum"}, format="json"
+            ).status_code,
+            403,
+        )
+        self.assertEqual(self.client.get("/api/applications/statuses/").status_code, 200)
+
+        other_status = ApplicationStatus.objects.create(
+            company=self.other_company, key="other", label="Diğer", position=1
+        )
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(
+            self.client.patch(
+                f"/api/applications/statuses/{other_status.id}/",
+                {"label": "Çalındı"},
+                format="json",
+            ).status_code,
+            404
+        )
+        self.assertEqual(
+            self.client.delete(f"/api/applications/statuses/{other_status.id}/").status_code,
+            404,
+        )
+
+    def test_cannot_delete_last_status(self):
+        self.client.force_authenticate(self.admin)
+        statuses = self.client.get("/api/applications/statuses/").data
+        for index, row in enumerate(statuses):
+            res = self.client.delete(f"/api/applications/statuses/{row['id']}/")
+            if index < len(statuses) - 1:
+                self.assertEqual(res.status_code, 204, res.content)
+            else:
+                self.assertEqual(res.status_code, 400, res.content)
+
+    def test_deleting_new_status_makes_remaining_default_for_new_cards(self):
+        self.client.force_authenticate(self.admin)
+        statuses = self.client.get("/api/applications/statuses/").data
+        new_status = next(row for row in statuses if row["key"] == "new")
+        res = self.client.delete(f"/api/applications/statuses/{new_status['id']}/")
+        self.assertEqual(res.status_code, 204, res.content)
+        created = self.client.post(
+            "/api/applications/",
+            {"subject": "Yeni başvuru", "body_text": "Merhaba"},
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201, created.content)
+        app = EmailApplication.objects.get(id=created.data["id"])
+        self.assertEqual(app.status, "reviewed")
+
+    def test_custom_feedback_is_replaced_and_removed_on_revert(self):
+        self.company.workspace_profile = "custom"
+        self.company.save(update_fields=["workspace_profile"])
+        WorkspaceCategory.objects.create(company=self.company, code="CUSTOM_1", label="A")
+        WorkspaceCategory.objects.create(company=self.company, code="CUSTOM_2", label="B")
+        app = EmailApplication.objects.create(
+            company=self.company,
+            subject="Öğrenme kartı",
+            clean_text="içerik",
+            predicted_category="CUSTOM_1",
+            message_id="<feedback-revert@local>",
+        )
+        self.client.force_authenticate(self.admin)
+        first = self.client.patch(
+            f"/api/applications/{app.id}/", {"manual_category": "CUSTOM_2"}, format="json"
+        )
+        self.assertEqual(first.status_code, 200, first.content)
+        self.assertEqual(
+            CategoryFeedback.objects.filter(company=self.company, application=app).count(), 1
+        )
+        second = self.client.patch(
+            f"/api/applications/{app.id}/", {"manual_category": "CUSTOM_1"}, format="json"
+        )
+        self.assertEqual(second.status_code, 200, second.content)
+        self.assertEqual(
+            CategoryFeedback.objects.filter(company=self.company, application=app).count(), 0
+        )
 
 
 class SecurityAndIntegrityFixTests(TestCase):

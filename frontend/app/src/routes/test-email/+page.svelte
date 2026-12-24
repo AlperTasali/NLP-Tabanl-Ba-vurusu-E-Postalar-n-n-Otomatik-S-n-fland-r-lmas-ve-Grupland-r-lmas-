@@ -71,6 +71,11 @@
   }
 
   function acceptFile(file) {
+    if (!file) {
+      attachment = null;
+      fileError = '';
+      return;
+    }
     const validationError = validateAttachment(file);
     if (validationError) {
       fileError = validationError;
@@ -113,7 +118,7 @@
     error = '';
     result = null;
     fieldErrors = validate();
-    if (Object.keys(fieldErrors).length || fileError) return;
+    if (Object.keys(fieldErrors).length || (attachment && fileError)) return;
 
     sending = true;
     try {

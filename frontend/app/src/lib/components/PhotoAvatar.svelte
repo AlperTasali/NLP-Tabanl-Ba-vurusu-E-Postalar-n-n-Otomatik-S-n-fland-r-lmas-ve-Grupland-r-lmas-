@@ -6,12 +6,36 @@
   let {
     applicationId,
     attachmentId = null,
+    senderAvatarUrl = '',
     initials = '?',
     large = false,
     tone = 'var(--cat-unclassified-solid)',
   } = $props();
 
+  let emailUrl = $state(null);
   let url = $state(null);
+
+  // Gönderen e-postasının avatarı varsa önce onu göster; yoksa ek Fotoğrafına,
+  // o da yoksa baş harflere düş. Görsel yüklenmeden önce kırık simge gösterme.
+  $effect(() => {
+    if (!senderAvatarUrl || typeof Image === 'undefined') {
+      emailUrl = null;
+      return;
+    }
+    let active = true;
+    const image = new Image();
+    image.referrerPolicy = 'no-referrer';
+    image.onload = () => {
+      if (active) emailUrl = senderAvatarUrl;
+    };
+    image.onerror = () => {
+      if (active) emailUrl = null;
+    };
+    image.src = senderAvatarUrl;
+    return () => {
+      active = false;
+    };
+  });
 
   onMount(async () => {
     if (!attachmentId) return;
@@ -27,7 +51,17 @@
   });
 </script>
 
-{#if url}
+{#if emailUrl}
+  <img
+    class="photo"
+    class:large
+    src={emailUrl}
+    alt="Gönderen görseli"
+    loading="lazy"
+    decoding="async"
+    referrerpolicy="no-referrer"
+  />
+{:else if url}
   <img class="photo" class:large src={url} alt="Aday fotoğrafı" />
 {:else}
   <span class="avatar" class:large style="background: {tone}" aria-hidden="true">{initials}</span>
@@ -56,6 +90,7 @@
     object-fit: cover;
     border: 1px solid var(--ink);
     display: block;
+    background: var(--paper);
   }
 
   .avatar.large {

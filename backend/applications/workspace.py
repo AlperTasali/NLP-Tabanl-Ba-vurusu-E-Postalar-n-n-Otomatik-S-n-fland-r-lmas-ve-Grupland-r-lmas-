@@ -131,14 +131,16 @@ class WorkspaceCategoriesView(generics.ListCreateAPIView):
     def perform_create(self, serializer):
         company = _company(self.request)
         with transaction.atomic():
+            # Şirket satırını kilitle: limit ve sıra sayımı yarışsız olsun.
+            Company.objects.select_for_update().get(pk=company.pk)
             existing = WorkspaceCategory.objects.filter(company=company)
-            if existing.count() >= MAX_CATEGORIES:
+            count = existing.count()
+            if count >= MAX_CATEGORIES:
                 raise serializers.ValidationError(
                     {"detail": f"En fazla {MAX_CATEGORIES} şerit tanımlanabilir."}
                 )
             code = _allocate_code(company)
-            position = existing.count() + 1
-            serializer.save(company=company, code=code, position=position)
+            serializer.save(company=company, code=code, position=count + 1)
 
 
 class WorkspaceCategoryDetailView(generics.RetrieveUpdateDestroyAPIView):

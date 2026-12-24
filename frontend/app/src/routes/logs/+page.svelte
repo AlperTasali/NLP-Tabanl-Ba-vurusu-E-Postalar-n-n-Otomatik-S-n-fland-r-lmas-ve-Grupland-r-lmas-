@@ -1,5 +1,5 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
 
   import Banner from '#lib/components/Banner.svelte';
   import CategoryChip from '#lib/components/CategoryChip.svelte';
@@ -89,6 +89,10 @@
 
   const columnDefs = $derived(buildColumns($taxonomy));
 
+  const modelDescriptionParts = $derived(
+    info ? String(info.model.description ?? '').split('lang-uk') : [],
+  );
+
   const datasetTotal = $derived(
     info
       ? Object.values(info.dataset.per_class ?? {}).reduce((a, b) => a + (Number(b) || 0), 0)
@@ -128,6 +132,8 @@
     return ok;
   }
 
+  onDestroy(() => clearTimeout(copyTimer));
+
   async function copyTerminal() {
     let copied = false;
     try {
@@ -166,11 +172,17 @@
       <p class="mono-label card-tag">Aktif model · {info.model.version}</p>
       <h2 class="display model-name">{info.model.name}</h2>
       <p class="model-desc">
-        {#if info.model.description.includes('lang-uk')}
-          {@html info.model.description.replace('lang-uk', '<a class="inline-link" href="https://huggingface.co/datasets/lang-uk/recruitment-dataset-job-descriptions-english" target="_blank" rel="noreferrer">lang-uk</a>')}
-        {:else}
-          {info.model.description}
-        {/if}
+        {#each modelDescriptionParts as part, index}
+          {part}
+          {#if index < modelDescriptionParts.length - 1}
+            <a
+              class="inline-link"
+              href="https://huggingface.co/datasets/lang-uk/recruitment-dataset-job-descriptions-english"
+              target="_blank"
+              rel="noreferrer"
+            >lang-uk</a>
+          {/if}
+        {/each}
       </p>
       <div class="chip-row">
         {#each info.model.categories as category}

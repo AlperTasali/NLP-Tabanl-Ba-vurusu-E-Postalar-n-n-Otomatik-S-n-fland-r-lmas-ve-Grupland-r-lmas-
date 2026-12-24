@@ -1,4 +1,6 @@
 <script>
+  import { onDestroy } from 'svelte';
+
   import Banner from '#lib/components/Banner.svelte';
   import Button from '#lib/components/Button.svelte';
   import CategoryChip from '#lib/components/CategoryChip.svelte';
@@ -11,7 +13,9 @@
   import PhotoAvatar from '#lib/components/PhotoAvatar.svelte';
   import SegmentedControl from '#lib/components/SegmentedControl.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
-  import { STATUS_LABELS } from '#lib/categories.js';
+  import StatusManager from '#lib/components/StatusManager.svelte';
+  import { initialsOf } from '#lib/initials.js';
+  import { DEFAULT_STATUSES, statusLabel, statusTone } from '#lib/statuses.js';
   import { buildColumns, effectiveKeyFor, groupKeyFor, metaFor, taxonomy } from '#lib/taxonomy.js';
   import { api } from '#lib/api.js';
   import { session } from '#lib/store.js';
@@ -49,7 +53,10 @@
   let refreshing = $state(false);
   let filtering = $state(false);
   let bulkCategory = $state('');
+  let bulkStatus = $state('');
   let resultCount = $state(0);
+  let statuses = $state(DEFAULT_STATUSES);
+  let statusManagerOpen = $state(false);
 
   const hasActiveFilters = $derived(
     !!(search || statusFilter || categoryFilter || dateFrom || dateTo),
@@ -60,16 +67,20 @@
 
   let selectedIds = $state([]);
   let actionMessage = $state('');
-  let learnToast = $state('');
+  let moveToast = $state(null);
   let learnedIds = $state(new Set());
-  let learnToastTimer = null;
+  let moveToastTimer = null;
 
-  function showLearnToast(applicationId) {
-    learnedIds = new Set([...learnedIds, applicationId]);
-    learnToast = '+1 ÖRNEK ÖĞRENİLDİ · ADAPTER-6 GÜNCELLENDİ';
-    clearTimeout(learnToastTimer);
-    learnToastTimer = setTimeout(() => (learnToast = ''), 3200);
+  function showMoveToast(toast) {
+    moveToast = toast;
+    clearTimeout(moveToastTimer);
+    moveToastTimer = setTimeout(() => (moveToast = null), 6500);
   }
+
+  onDestroy(() => {
+    clearTimeout(loadTimer);
+    clearTimeout(moveToastTimer);
+  });
   let bulkBusy = $state(false);
   let exportBusy = $state(false);
   let syncBusy = $state(false);
@@ -105,6 +116,13 @@
   }
 
   const columnDefs = $derived(buildColumns($taxonomy));
+  const filteredGroupKey = $derived(
+    categoryFilter
+      ? categoryFilter === 'unclassified'
+        ? 'unclassified'
+        : metaFor($taxonomy, categoryFilter).groupKey
+      : '',
+  );
   let columns = $state({});
 
   let selected = $state(null);
@@ -170,13 +188,20 @@
     if (!items.length) loading = true;
     else refreshing = true;
     try {
-      const [listData, summaryData] = await Promise.all([
+      const [listData, summaryData, statusData] = await Promise.all([
         api.applications.listAll(params),
         api.applications.summary(),
+        api.statuses.list().catch(() => null),
       ]);
       if (seq !== loadSeq) return;
       items = listData;
       summary = summaryData;
+      if (Array.isArray(statusData) && statusData.length) {
+        statuses = statusData;
+        if (statusFilter && !statusData.some((item) => item.key === statusFilter)) {
+          statusFilter = '';
+        }
+      }
       resultCount = listData.length;
       columns = groupColumns(listData);
       selectedIds = selectedIds.filter((id) => listData.some((i) => i.id === id));
@@ -265,22 +290,78 @@
     dateTo = '';
   }
 
-  async function handleMove(itemId, columnKey) {
+  function columnShort(columnKey) {
+    if (columnKey === 'unclassified') return 'Sınıflandırılmamış';
+    return columnDefs.find((c) => c.groupKey === columnKey)?.short ?? columnKey;
+  }
+
+  async function moveItemTo(itemId, manualValue, targetColumn, { undo = false } = {}) {
     const item = items.find((i) => i.id === itemId);
     if (!item) return;
-    const currentGroup = groupKeyFor($taxonomy, item);
-    if (currentGroup === columnKey) return; // aynı kolon: PATCH yok
-    const meta = columnDefs.find((c) => c.groupKey === columnKey);
-    const manualValue = columnKey === 'unclassified' ? 'unclassified' : meta.code;
+    const previousManual = item.manual_category ?? '';
+    const previousColumn = groupKeyFor($taxonomy, item);
+    if (!undo && previousColumn === targetColumn && previousManual === manualValue) return;
+    const targetLabel = columnShort(targetColumn);
     try {
       await api.applications.patch(itemId, { manual_category: manualValue });
       item.manual_category = manualValue;
-      if ($taxonomy.profile === 'custom') showLearnToast(itemId);
+      columns = groupColumns(items);
+      if ($taxonomy.profile === 'custom') {
+        const learned =
+          !!manualValue && manualValue !== 'unclassified' && manualValue !== item.predicted_category;
+        if (learned) learnedIds = new Set([...learnedIds, itemId]);
+        else learnedIds = new Set([...learnedIds].filter((id) => id !== itemId));
+      }
       summary = await api.applications.summary();
+
+      let text;
+      if (undo) {
+        text = `Taşıma geri alındı · kart "${targetLabel}" şeridine döndü.`;
+      } else if ($taxonomy.profile === 'custom') {
+        const learned =
+          !!manualValue && manualValue !== 'unclassified' && manualValue !== item.predicted_category;
+        text = learned
+          ? `Kart "${targetLabel}" şeridine taşındı · model bu karttan öğrendi.`
+          : `Kart "${targetLabel}" şeridine döndü · öğrenme örneği kaldırıldı.`;
+      } else {
+        text = `Kart "${targetLabel}" şeridine taşındı · yalnızca bu kartın kategorisi değişti (model eğitilmedi).`;
+      }
+      showMoveToast({
+        text,
+        undo: undo ? null : { itemId, previousManual, previousColumn },
+      });
     } catch (err) {
       error = `Kart taşınamadı: ${err.message}`;
       await load(currentParams());
     }
+  }
+
+  async function handleMove(itemId, columnKey) {
+    const item = items.find((i) => i.id === itemId);
+    if (!item) return;
+    if (groupKeyFor($taxonomy, item) === columnKey) return; // aynı kolon: PATCH yok
+    const meta = columnDefs.find((c) => c.groupKey === columnKey);
+    if (!meta) return;
+    const manualValue = columnKey === 'unclassified' ? 'unclassified' : meta.code;
+    await moveItemTo(itemId, manualValue, columnKey);
+  }
+
+  async function undoMove() {
+    const pending = moveToast?.undo;
+    if (!pending) return;
+    moveToast = null;
+    clearTimeout(moveToastTimer);
+    await moveItemTo(pending.itemId, pending.previousManual, pending.previousColumn, {
+      undo: true,
+    });
+  }
+
+  async function handleStatusesChanged(list) {
+    statuses = list;
+    if (statusFilter && !list.some((item) => item.key === statusFilter)) {
+      statusFilter = '';
+    }
+    await load(currentParams());
   }
 
   function closeModal() {
@@ -394,6 +475,7 @@
       error = '';
       selectedIds = [];
       bulkCategory = '';
+      bulkStatus = '';
       await load(currentParams());
       actionMessage = `${res.updated} kayıt güncellendi${res.skipped ? `, ${res.skipped} atlandı` : ''}.`;
     } catch (err) {
@@ -489,7 +571,7 @@
       <span class="mono-label">Durum dağılımı</span>
       <span class="stat-meta mono-meta">
         {Object.entries(summary.by_status ?? {})
-          .map(([key, count]) => `${STATUS_LABELS[key] ?? key} ${count}`)
+          .map(([key, count]) => `${statusLabel(statuses, key)} ${count}`)
           .join(' · ') || '—'}
       </span>
     </div>
@@ -515,8 +597,8 @@
       <span class="mono-label">Durum</span>
       <select bind:value={statusFilter} aria-label="Duruma göre filtrele">
         <option value="">Tümü</option>
-        {#each Object.entries(STATUS_LABELS) as [value, label]}
-          <option {value}>{label}</option>
+        {#each statuses as status (status.key)}
+          <option value={status.key}>{status.label}</option>
         {/each}
       </select>
     </label>
@@ -555,6 +637,9 @@
     </span>
     <div class="toolbar-actions">
       {#if $session.user?.role_code === 'admin'}
+        <Button type="button" variant="outline" onclick={() => (statusManagerOpen = true)}>
+          Durumları düzenle
+        </Button>
         <Button type="button" variant="outline" loading={exportBusy} onclick={exportCsv}>CSV indir</Button>
       {/if}
       <Button type="button" variant="outline" eye loading={syncBusy} onclick={syncNow}>Senkronize et</Button>
@@ -569,11 +654,23 @@
 {#if selectedIds.length}
   <div class="bulk-bar" role="region" aria-label="Toplu işlemler">
     <span class="mono-label bulk-count">{selectedIds.length} seçili</span>
-    <Button type="button" variant="ink" loading={bulkBusy} onclick={() => applyBulk({ status: 'accepted' })}>
-      Kabul et
-    </Button>
-    <Button type="button" variant="outline" loading={bulkBusy} onclick={() => applyBulk({ status: 'rejected' })}>
-      Reddet
+    <label class="bulk-cat">
+      <span class="mono-label">Durum</span>
+      <select bind:value={bulkStatus} aria-label="Toplu durum">
+        <option value="">Seç…</option>
+        {#each statuses as status (status.key)}
+          <option value={status.key}>{status.label}</option>
+        {/each}
+      </select>
+    </label>
+    <Button
+      type="button"
+      variant="ink"
+      loading={bulkBusy}
+      disabled={!bulkStatus}
+      onclick={() => applyBulk({ status: bulkStatus })}
+    >
+      Durum uygula
     </Button>
     <label class="bulk-cat">
       <span class="mono-label">Kategori</span>
@@ -612,7 +709,7 @@
     {/if}
     {#if statusFilter}
       <FilterChip
-        label={`durum: ${STATUS_LABELS[statusFilter]}`}
+        label={`durum: ${statusLabel(statuses, statusFilter)}`}
         onremove={() => (statusFilter = '')}
       />
     {/if}
@@ -725,7 +822,7 @@
       {/if}
     </EmptyState>
   {:else if view === 'kanban'}
-    {#if $taxonomy.profile === 'custom'}
+    {#if $taxonomy.profile === 'custom' && !categoryFilter}
       <div class="learn-strip" aria-live="polite">
         <span class="learn-dot" class:pulse={(summary?.feedback_examples ?? 0) > 0}></span>
         <span class="mono-label">
@@ -735,15 +832,56 @@
         </span>
       </div>
     {/if}
-    <KanbanBoard bind:columns onmove={handleMove} onopen={openDetail} isNewFn={isNew} {learnedIds} />
-    {#if learnToast}
-      <div class="learn-toast" role="status">{learnToast}</div>
+    {#if categoryFilter}
+      <p class="filter-note mono-meta">
+        Kategori filtresi açık: yalnızca “{categoryFilterLabel}” şeridi gösteriliyor.
+        Kart taşımak için filtreyi temizle veya kart detayını kullan.
+      </p>
     {/if}
-    <p class="mono-meta drag-hint">
-      Kartı sürükleyerek veya kart detayından “Şu kategoriye taşı” ile kategoriyi değiştir.
-    </p>
+    <KanbanBoard
+      bind:columns
+      onlyGroupKey={filteredGroupKey}
+      onmove={handleMove}
+      onopen={openDetail}
+      isNewFn={isNew}
+      {learnedIds}
+    />
+    {#if moveToast}
+      <div class="learn-toast" role="status">
+        <span>{moveToast.text}</span>
+        {#if moveToast.undo}
+          <button type="button" class="toast-action" onclick={undoMove}>Geri al</button>
+        {/if}
+      </div>
+    {/if}
+    <details class="drag-help">
+      <summary>Sürükleme nasıl çalışır? Ne olur, geri alabilir miyim?</summary>
+      <ul>
+        <li>
+          Kartı başka bir şeride bırakmak o kartın kategorisini manuel olarak değiştirir;
+          işlem başvuru geçmişine yazılır.
+        </li>
+        <li>
+          Atölye (özel) profilinde her doğru taşıma model için etiketli bir örnek olur.
+          Aynı kartı başka şeride taşırsan örnek son etiketine güncellenir, eski şeridine geri
+          taşırsan örnek kaldırılır.
+        </li>
+        <li>
+          İK ve Öğrenci profillerinde taşıma yalnızca bu kartın kategorisini düzenler; model
+          yeniden eğitilmez.
+        </li>
+        <li>
+          Yanlış taşıdıysan bildirimdeki “Geri al” düğmesine basabilir veya kart detayındaki
+          “Şu kategoriye taşı” bölümünü kullanabilirsin.
+        </li>
+        <li>
+          Telefonda şeritleri görmek için kartın üzerinde yana doğru kaydır; kart taşımak için
+          kısa süre basılı tutup sürükle.
+        </li>
+      </ul>
+    </details>
   {:else}
-    <ListView {items} onopen={openDetail} bind:selectedIds {isNew} />
+    <ListView {items} statuses={statuses} onopen={openDetail} bind:selectedIds {isNew} />
   {/if}
 </div>
 
@@ -755,21 +893,14 @@
     <Skeleton rows={3} />
   {:else if detail}
     <div class="detail-head">
-      {#if detail.photo_attachment_id}
-        <PhotoAvatar
-          applicationId={detail.id}
-          attachmentId={detail.photo_attachment_id}
-          initials={(detail.sender_name || detail.sender_email || '?')
-            .trim()
-            .split(/\s+/)
-            .slice(0, 2)
-            .map((w) => w[0])
-            .join('')
-            .toLocaleUpperCase('tr-TR')}
-          tone={`var(--cat-${effectiveKeyFor($taxonomy, detail)}-solid)`}
-          large
-        />
-      {/if}
+      <PhotoAvatar
+        applicationId={detail.id}
+        attachmentId={detail.photo_attachment_id}
+        senderAvatarUrl={detail.sender_avatar_url}
+        initials={initialsOf(detail)}
+        tone={`var(--cat-${effectiveKeyFor($taxonomy, detail)}-solid)`}
+        large
+      />
       <h3 class="detail-subject headline">{detail.subject || '(konusuz)'}</h3>
     </div>
 
@@ -797,7 +928,10 @@
         {/if}
       </span>
       <span>Durum</span>
-      <span>{STATUS_LABELS[detail.status] ?? detail.status}</span>
+      <span class="status-value" data-tone={statusTone(statuses, detail.status)}>
+        <span class="status-mark" aria-hidden="true"></span>
+        {statusLabel(statuses, detail.status)}
+      </span>
       <span>Kaynak</span>
       <span>
         {detail.source === 'imap'
@@ -946,20 +1080,17 @@
 
     <h4 class="mono-label section-label">Durum</h4>
     <div class="status-actions">
-      {#each Object.entries(STATUS_LABELS) as [value, label]}
+      {#each statuses as status (status.key)}
         <button
           type="button"
           class="status-btn"
-          class:active={detail.status === value}
-          disabled={actionBusy || detail.status === value}
-          onclick={() => patchSelected({ status: value })}
+          data-tone={status.tone}
+          class:active={detail.status === status.key}
+          disabled={actionBusy || detail.status === status.key}
+          onclick={() => patchSelected({ status: status.key })}
         >
-          {#if value === 'accepted'}
-            <span class="wedge" aria-hidden="true"></span>
-          {:else if value === 'rejected'}
-            <span class="square-mark" aria-hidden="true"></span>
-          {/if}
-          {label}
+          <span class="status-mark" aria-hidden="true"></span>
+          {status.label}
         </button>
       {/each}
     </div>
@@ -998,7 +1129,7 @@
           <span class="history-kind">{entry.kind === 'auto' ? 'OTOMATİK' : entry.kind === 'manual' ? 'MANUEL' : 'DURUM'}</span>
           <span>
             {#if entry.kind === 'status'}
-              {STATUS_LABELS[entry.old_status] ?? entry.old_status} → {STATUS_LABELS[entry.new_status] ?? entry.new_status}
+              {statusLabel(statuses, entry.old_status)} → {statusLabel(statuses, entry.new_status)}
             {:else}
               {categoryLabel(entry.old_category)} → {categoryLabel(entry.new_category)}
             {/if}
@@ -1027,6 +1158,12 @@
         </Button>
       {/if}
     </div>
+  {/if}
+</Modal>
+
+<Modal open={statusManagerOpen} title="Başvuru durumlarını düzenle" onclose={() => (statusManagerOpen = false)}>
+  {#if statusManagerOpen}
+    <StatusManager {statuses} onchanged={handleStatusesChanged} />
   {/if}
 </Modal>
 
@@ -1211,6 +1348,9 @@
     left: var(--space-4);
     bottom: var(--space-4);
     z-index: 80;
+    display: flex;
+    align-items: center;
+    gap: 12px;
     background: var(--signal);
     color: #ffffff;
     border: var(--border);
@@ -1416,6 +1556,54 @@
     margin: 0;
   }
 
+  .filter-note {
+    color: var(--muted);
+    margin: 0;
+    line-height: 1.45;
+  }
+
+  .drag-help {
+    border: 1px solid var(--hairline);
+    background: var(--card);
+    padding: 10px 12px;
+  }
+
+  .drag-help summary {
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--ink);
+  }
+
+  .drag-help ul {
+    margin: 10px 0 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .toast-action {
+    border: 1px solid currentColor;
+    background: transparent;
+    color: inherit;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 9px;
+    min-height: 32px;
+    cursor: pointer;
+  }
+
+  .toast-action:hover {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+
   .detail-subject {
     font-size: 22px;
     margin-bottom: var(--space-4);
@@ -1568,9 +1756,29 @@
     color: var(--ink);
   }
 
+  .status-btn .status-mark {
+    width: 4px;
+    height: 14px;
+    background: var(--status-color-solid, var(--ink));
+  }
+
   .status-btn.active {
     background: var(--ink);
     color: var(--paper);
+  }
+
+  .status-value {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--status-color-text, var(--ink));
+    font-weight: 600;
+  }
+
+  .status-value .status-mark {
+    width: 8px;
+    height: 8px;
+    background: var(--status-color-solid, var(--ink));
   }
 
   .status-btn:disabled {
@@ -2062,7 +2270,7 @@
   .status-btn {
     border: 1px solid var(--hairline);
     background: var(--card);
-    min-height: 42px;
+    min-height: 44px;
     padding: 0 12px;
     font-size: 11px;
     color: var(--ink);

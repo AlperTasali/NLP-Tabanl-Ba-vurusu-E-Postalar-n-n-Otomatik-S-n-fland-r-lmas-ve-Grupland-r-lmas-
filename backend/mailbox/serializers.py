@@ -3,6 +3,7 @@ from rest_framework import serializers
 from applications.models import EmailApplication
 
 from .models import ImapCompanyConfig
+from .security import InvalidMailboxName, validate_mailbox_name
 
 
 class EmailApplicationListSerializer(serializers.ModelSerializer):
@@ -61,6 +62,12 @@ class ImapSettingsSerializer(serializers.ModelSerializer):
     def get_password_set(self, obj):
         return bool(getattr(obj, "password_encrypted", ""))
 
+    def validate_folder(self, value):
+        try:
+            return validate_mailbox_name(value)
+        except InvalidMailboxName as exc:
+            raise serializers.ValidationError(str(exc)) from exc
+
 
 class ImapTestConnectionSerializer(serializers.Serializer):
     host = serializers.CharField(max_length=255, required=False, allow_blank=True)
@@ -69,3 +76,9 @@ class ImapTestConnectionSerializer(serializers.Serializer):
     password = serializers.CharField(required=False, allow_blank=True)
     folder = serializers.CharField(max_length=255, required=False, allow_blank=True)
     use_ssl = serializers.BooleanField(required=False)
+
+    def validate_folder(self, value):
+        try:
+            return validate_mailbox_name(value)
+        except InvalidMailboxName as exc:
+            raise serializers.ValidationError(str(exc)) from exc

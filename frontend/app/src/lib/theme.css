@@ -418,6 +418,13 @@ a:hover {
 [data-cat='admin'] { --cat-color-text: var(--cat-admin-text); --cat-color-tint: var(--cat-admin-tint); --cat-color-solid: var(--cat-admin-solid); }
 [data-cat='noise'] { --cat-color-text: var(--cat-noise-text); --cat-color-tint: var(--cat-noise-tint); --cat-color-solid: var(--cat-noise-solid); }
 
+/* Durum tonları: özel başvuru durumları için ortak renk değişkenleri */
+[data-tone='neutral'] { --status-color-text: var(--muted); --status-color-tint: var(--paper); --status-color-solid: var(--muted); }
+[data-tone='info'] { --status-color-text: var(--cat-frontend-text); --status-color-tint: var(--cat-frontend-tint); --status-color-solid: var(--cat-frontend-solid); }
+[data-tone='warning'] { --status-color-text: var(--warning-text); --status-color-tint: var(--warning-bg); --status-color-solid: var(--warning-text); }
+[data-tone='success'] { --status-color-text: var(--success-text); --status-color-tint: var(--success-bg); --status-color-solid: var(--success-text); }
+[data-tone='danger'] { --status-color-text: var(--error-text); --status-color-tint: var(--error-bg); --status-color-solid: var(--error-text); }
+
 
 @media (prefers-reduced-motion: reduce) {
   html:focus-within {

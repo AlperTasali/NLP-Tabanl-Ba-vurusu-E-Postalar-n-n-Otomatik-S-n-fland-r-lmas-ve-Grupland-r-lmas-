@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.permissions import IsAuthenticated
@@ -68,16 +69,22 @@ def _build_imap_config(company_config, overrides=None):
     host = (overrides.get("host") or saved_host or "").strip()
     username = (overrides.get("username") or saved_username or "").strip()
     port = overrides.get("port") or (company_config.port if company_config else 993)
+    use_ssl = (
+        overrides.get("use_ssl")
+        if "use_ssl" in overrides and overrides["use_ssl"] is not None
+        else (company_config.use_ssl if company_config else True)
+    )
     stored_password = crypto.decrypt(
         company_config.password_encrypted if company_config else ""
     )
-    # Kayıtlı şifre yalnızca aynı sunucu + kullanıcı + port için yeniden kullanılır.
-    # Hedef değişince eski kimlik bilgisi yeni sunucuya gönderilmez.
+    # Kayıtlı şifre yalnızca aynı sunucu + kullanıcı + port + TLS modu için
+    # yeniden kullanılır. Hedef değişince eski kimlik bilgisi gönderilmez.
     same_target = bool(
         company_config
         and saved_host.strip().lower() == host.lower()
         and saved_username.strip().lower() == username.lower()
         and int(company_config.port or 993) == int(port or 993)
+        and bool(company_config.use_ssl) == bool(use_ssl)
     )
     password = overrides.get("password") or (stored_password if same_target else "")
     return ImapConfig(
@@ -87,9 +94,7 @@ def _build_imap_config(company_config, overrides=None):
         port=port,
         mailbox=overrides.get("folder")
         or (company_config.folder if company_config else "INBOX"),
-        use_ssl=overrides.get("use_ssl")
-        if "use_ssl" in overrides and overrides["use_ssl"] is not None
-        else (company_config.use_ssl if company_config else True),
+        use_ssl=use_ssl,
     )
 
 
@@ -136,7 +141,10 @@ class ImapSettingsView(APIView):
                 {"detail": "Kullanıcıya şirket atanmamış."},
                 status=status.HTTP_403_FORBIDDEN,
             )
-        config, _created = ImapCompanyConfig.objects.get_or_create(company=company)
+        config = _get_config_or_none(request)
+        created = config is None
+        if created:
+            config = ImapCompanyConfig(company=company)
         serializer = ImapSettingsSerializer(config, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
 
@@ -159,23 +167,32 @@ class ImapSettingsView(APIView):
             and (new_username or "").strip().lower()
             != (config.username or "").strip().lower()
         )
+        port_changed = (
+            "port" in incoming
+            and int(incoming["port"]) != int(config.port or 993)
+        )
+        ssl_changed = (
+            "use_ssl" in incoming
+            and bool(incoming["use_ssl"]) != bool(config.use_ssl)
+        )
         if (
-            (host_changed or username_changed)
+            (host_changed or username_changed or port_changed or ssl_changed)
             and not password
             and config.password_encrypted
         ):
             return Response(
                 {
                     "password": [
-                        "Sunucu veya kullanıcı adı değişti; güvenlik için yeni şifreyi girin."
+                        "Sunucu, port, TLS veya kullanıcı adı değişti; güvenlik için yeni şifreyi girin."
                     ]
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        instance = serializer.save(**incoming)
-        if password:
-            instance.password_encrypted = crypto.encrypt(password)
-            instance.save(update_fields=["password_encrypted", "updated_at"])
+        with transaction.atomic():
+            instance = serializer.save(**incoming)
+            if password:
+                instance.password_encrypted = crypto.encrypt(password)
+                instance.save(update_fields=["password_encrypted", "updated_at"])
 
         return Response(ImapSettingsSerializer(instance).data)
 

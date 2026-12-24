@@ -227,10 +227,12 @@ def top_matches_custom(company, text: str, count: int = 3, sender: str = ""):
 
 
 def classify_custom_with_fallback(company, text: str, sender: str = ""):
-    """Özel model hata verirse kural tabanlı sınıflandırmaya düşer."""
-    from .classifier import _classify_rules
+    """Özel model hata verirse güvenli biçimde sınıflandırılmamış döner.
 
+    HR taksonomisine düşmek, custom şirkette yanlış kategori kodu üretir;
+    bu nedenle hata durumunda boş kategori ve sıfır güven döndürülür.
+    """
     try:
         return classify_custom(company, text, sender=sender)
     except Exception:
-        return _classify_rules(text)
+        return "", 0.0, []

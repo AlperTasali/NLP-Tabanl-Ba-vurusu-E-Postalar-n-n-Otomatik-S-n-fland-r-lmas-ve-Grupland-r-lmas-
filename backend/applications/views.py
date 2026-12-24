@@ -1,10 +1,12 @@
 import csv
 import json
+import logging
 import platform
 import uuid
 from collections import Counter
 from pathlib import Path
 
+from django.db import transaction
 from django.db.models import Count, Max, OuterRef, Subquery, Q, Sum
 from django.http import FileResponse, Http404, HttpResponse
 from django.utils import timezone
@@ -44,6 +46,7 @@ from .models import (
     PredictionHistory,
     ProcessingEvent,
 )
+from .statuses import default_status_key
 from .taxonomy import is_valid_category, is_valid_company_category, taxonomy_payload
 from .serializers import (
     ApplicationNoteSerializer,
@@ -55,6 +58,8 @@ from .serializers import (
     PredictionHistorySerializer,
     TestEmailSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 ORDERING_WHITELIST = {
     "sent_at",
@@ -225,13 +230,22 @@ def _record_history(instance, old_status, old_manual, actor):
 
 
 def _record_custom_feedback(company, application, user):
-    """Özel profilde etiketli manuel düzeltmeyi öğrenme örneği olarak kaydet."""
+    """Özel profilde etiketli manuel düzeltmeyi öğrenme örneği olarak kaydet.
+
+    Bir başvuru için tek örnek tutulur: kart geri taşınırsa örnek silinir,
+    başka şeride taşınırsa son etiketiyle güncellenir. Böylece "taşıdım geri
+    aldım" yanlış örnek biriktirmez.
+    """
+    if company is None or getattr(company, "workspace_profile", "hr") != "custom":
+        return None
+    existing = CategoryFeedback.objects.filter(company=company, application=application)
+    manual = application.manual_category
     if (
-        company is None
-        or getattr(company, "workspace_profile", "hr") != "custom"
-        or not application.manual_category
-        or application.manual_category in ("", "unclassified")
+        not manual
+        or manual in ("", "unclassified")
+        or manual == application.predicted_category
     ):
+        existing.delete()
         return None
     text = "\n".join(
         part
@@ -243,12 +257,14 @@ def _record_custom_feedback(company, application, user):
         if part
     )[:5000]
     if not text.strip():
+        existing.delete()
         return None
+    existing.delete()
     return CategoryFeedback.objects.create(
         company=company,
         application=application,
         text=text,
-        category_code=application.manual_category,
+        category_code=manual,
         created_by=user,
     )
 
@@ -281,6 +297,24 @@ def _profile_of(request):
     return getattr(company, "workspace_profile", "hr")
 
 
+def _file_ref(field_file):
+    """Silme/geri alma için storage + dosya adını yakalar."""
+    name = getattr(field_file, "name", "")
+    storage = getattr(field_file, "storage", None)
+    if not name or storage is None:
+        return None
+    return storage, name
+
+
+def _delete_storage_refs(refs):
+    """Verilen storage dosya referanslarını güvenle siler."""
+    for storage, name in refs or []:
+        try:
+            storage.delete(name)
+        except Exception:
+            logger.warning("Sahipsiz dosya temizlenemedi: %s", name, exc_info=True)
+
+
 class EmailApplicationListCreateView(generics.ListCreateAPIView):
     """Liste (arama/filtre/sıralama ile) + oluşturma. Yalnızca kullanıcının şirketi."""
 
@@ -308,35 +342,37 @@ class EmailApplicationListCreateView(generics.ListCreateAPIView):
             sender=serializer.validated_data.get("sender_email", ""),
         )
 
-        application = serializer.save(
-            company_id=company_id,
-            clean_text=clean,
-            predicted_category=category,
-            confidence_score=confidence if category else None,
-            prediction_reason=reasons,
-            extracted_data=extracted,
-            source=EmailApplication.Source.MANUAL,
-            decision_trace=decision_trace,
-        )
-        _log_pipeline_events(
-            application,
-            source_label="manual",
-            received_detail={"channel": "api"},
-            classified_detail={
-                "adapter": adapter_label(f"{subject}\n{clean or body_text}", profile),
-                "category": category or "Sınıflandırılmamış",
-                "confidence": confidence if category else 0,
-                "reasons": reasons,
-            },
-            extracted=extracted,
-        )
-        PredictionHistory.objects.create(
-            application=application,
-            kind=PredictionHistory.Kind.AUTO,
-            new_category=category,
-            confidence_score=confidence if category else None,
-            actor=self.request.user,
-        )
+        with transaction.atomic():
+            application = serializer.save(
+                company_id=company_id,
+                status=default_status_key(self.request.user.company),
+                clean_text=clean,
+                predicted_category=category,
+                confidence_score=confidence if category else None,
+                prediction_reason=reasons,
+                extracted_data=extracted,
+                source=EmailApplication.Source.MANUAL,
+                decision_trace=decision_trace,
+            )
+            _log_pipeline_events(
+                application,
+                source_label="manual",
+                received_detail={"channel": "api"},
+                classified_detail={
+                    "adapter": adapter_label(f"{subject}\n{clean or body_text}", profile),
+                    "category": category or "Sınıflandırılmamış",
+                    "confidence": confidence if category else 0,
+                    "reasons": reasons,
+                },
+                extracted=extracted,
+            )
+            PredictionHistory.objects.create(
+                application=application,
+                kind=PredictionHistory.Kind.AUTO,
+                new_category=category,
+                confidence_score=confidence if category else None,
+                actor=self.request.user,
+            )
 
 
 class EmailApplicationDetailView(generics.RetrieveUpdateDestroyAPIView):
@@ -356,16 +392,17 @@ class EmailApplicationDetailView(generics.RetrieveUpdateDestroyAPIView):
         instance = self.get_object()
         old_status = instance.status
         old_manual = instance.manual_category
-        updated = serializer.save()
-        _record_history(updated, old_status, old_manual, self.request.user)
+        with transaction.atomic():
+            updated = serializer.save()
+            _record_history(updated, old_status, old_manual, self.request.user)
 
-        # Sürükle, öğrensin: özel profilde manuel düzeltme etiketli örnek olur
-        if updated.manual_category != old_manual:
-            _record_custom_feedback(
-                getattr(self.request.user, "company", None),
-                updated,
-                self.request.user,
-            )
+            # Sürükle, öğrensin: özel profilde manuel düzeltme etiketli örnek olur
+            if updated.manual_category != old_manual:
+                _record_custom_feedback(
+                    getattr(self.request.user, "company", None),
+                    updated,
+                    self.request.user,
+                )
 
     def destroy(self, request, *args, **kwargs):
         denied = demo_guard(request)
@@ -374,11 +411,16 @@ class EmailApplicationDetailView(generics.RetrieveUpdateDestroyAPIView):
         return super().destroy(request, *args, **kwargs)
 
     def perform_destroy(self, instance):
-        # Ek dosyalarını storage'dan da kaldır (KVKK silme bütünlüğü)
-        for attachment in instance.attachments.all():
-            if attachment.file:
-                attachment.file.delete(save=False)
-        instance.delete()
+        # Ek dosyalarını storage'dan da kaldır (KVKK silme bütünlüğü).
+        # Önce DB satırını sil; storage temizliğini commit sonrasına bırak.
+        refs = [
+            ref
+            for ref in (_file_ref(attachment.file) for attachment in instance.attachments.all())
+            if ref is not None
+        ]
+        with transaction.atomic():
+            instance.delete()
+            transaction.on_commit(lambda: _delete_storage_refs(refs))
 
 
 class ApplicationHistoryView(generics.ListAPIView):
@@ -451,7 +493,7 @@ class ApplicationsBulkView(APIView):
         denied = demo_guard(request)
         if denied:
             return denied
-        serializer = BulkUpdateSerializer(data=request.data)
+        serializer = BulkUpdateSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
@@ -467,8 +509,6 @@ class ApplicationsBulkView(APIView):
                     {"manual_category": ["Bu kategori aktif çalışma alanı profiline ait değil."]},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-
-        from django.db import transaction
 
         qs = _company_queryset(request).filter(id__in=data["ids"])
         updated = 0
@@ -643,72 +683,88 @@ class TestEmailView(APIView):
             category, confidence, reasons = "", 0.0, []
         extracted = extract_structured(classification_text)
 
-        application = EmailApplication.objects.create(
-            company_id=company_id,
-            sender_name=data["name"],
-            sender_email=data["email"],
-            subject=subject,
-            body_text=body_text,
-            clean_text=clean,
-            attachment_text=attachment_text,
-            attachment_count=1 if attachment_file is not None else 0,
-            predicted_category=category,
-            confidence_score=confidence if category else None,
-            prediction_reason=reasons,
-            extracted_data=extracted,
-            source=EmailApplication.Source.TEST,
-            decision_trace=decision_trace,
-            message_id=f"<test-{uuid.uuid4().hex}@local>",
-            sent_at=timezone.now(),
-        )
-        if attachment_file is not None:
-            import os
+        created_files = []
+        try:
+            with transaction.atomic():
+                application = EmailApplication.objects.create(
+                    company_id=company_id,
+                    status=default_status_key(request.user.company),
+                    sender_name=data["name"],
+                    sender_email=data["email"],
+                    subject=subject,
+                    body_text=body_text,
+                    clean_text=clean,
+                    attachment_text=attachment_text,
+                    attachment_count=1 if attachment_file is not None else 0,
+                    predicted_category=category,
+                    confidence_score=confidence if category else None,
+                    prediction_reason=reasons,
+                    extracted_data=extracted,
+                    source=EmailApplication.Source.TEST,
+                    decision_trace=decision_trace,
+                    message_id=f"<test-{uuid.uuid4().hex}@local>",
+                    sent_at=timezone.now(),
+                )
+                if attachment_file is not None:
+                    import os
 
-            from django.core.files.base import ContentFile
+                    from django.core.files.base import ContentFile
 
-            from .models import ApplicationAttachment
+                    from .models import ApplicationAttachment
 
-            safe_name = os.path.basename(attachment_name)[:255] or "cv"
-            attachment_row = ApplicationAttachment(
-                application=application,
-                filename=safe_name,
-                content_type=attachment_type,
-                size=len(attachment_bytes),
-            )
-            attachment_row.file.save(safe_name, ContentFile(attachment_bytes), save=False)
-            attachment_row.save()
-            if attachment_type == "application/pdf" or safe_name.lower().endswith(".pdf"):
-                photo = _extract_photo(attachment_bytes)
-                if photo:
-                    save_photo_attachment(application, photo)
-        _log_pipeline_events(
-            application,
-            source_label="test",
-            received_detail={"channel": "test-email"},
-            classified_detail={
-                "adapter": adapter_label(classification_text, profile),
-                "category": category or "Sınıflandırılmamış",
-                "confidence": confidence if category else 0,
-                "reasons": reasons,
-            },
-            extracted=extracted,
-            attachment_detail=(
-                {
-                    "count": 1,
-                    "filenames": [safe_name],
-                    "text_chars": len(attachment_text),
-                }
-                if attachment_file is not None
-                else None
-            ),
-        )
-        PredictionHistory.objects.create(
-            application=application,
-            kind=PredictionHistory.Kind.AUTO,
-            new_category=category,
-            confidence_score=confidence if category else None,
-            actor=request.user,
-        )
+                    safe_name = os.path.basename(attachment_name)[:255] or "cv"
+                    attachment_row = ApplicationAttachment(
+                        application=application,
+                        filename=safe_name,
+                        content_type=attachment_type,
+                        size=len(attachment_bytes),
+                    )
+                    attachment_row.file.save(
+                        safe_name, ContentFile(attachment_bytes), save=False
+                    )
+                    ref = _file_ref(attachment_row.file)
+                    if ref is not None:
+                        created_files.append(ref)
+                    attachment_row.save()
+                    if attachment_type == "application/pdf" or safe_name.lower().endswith(".pdf"):
+                        photo = _extract_photo(attachment_bytes)
+                        if photo:
+                            photo_row = save_photo_attachment(application, photo)
+                            if photo_row is not None:
+                                ref = _file_ref(photo_row.file)
+                                if ref is not None:
+                                    created_files.append(ref)
+                _log_pipeline_events(
+                    application,
+                    source_label="test",
+                    received_detail={"channel": "test-email"},
+                    classified_detail={
+                        "adapter": adapter_label(classification_text, profile),
+                        "category": category or "Sınıflandırılmamış",
+                        "confidence": confidence if category else 0,
+                        "reasons": reasons,
+                    },
+                    extracted=extracted,
+                    attachment_detail=(
+                        {
+                            "count": 1,
+                            "filenames": [safe_name],
+                            "text_chars": len(attachment_text),
+                        }
+                        if attachment_file is not None
+                        else None
+                    ),
+                )
+                PredictionHistory.objects.create(
+                    application=application,
+                    kind=PredictionHistory.Kind.AUTO,
+                    new_category=category,
+                    confidence_score=confidence if category else None,
+                    actor=request.user,
+                )
+        except Exception:
+            _delete_storage_refs(created_files)
+            raise
 
         return Response(
             EmailApplicationDetailSerializer(application).data,

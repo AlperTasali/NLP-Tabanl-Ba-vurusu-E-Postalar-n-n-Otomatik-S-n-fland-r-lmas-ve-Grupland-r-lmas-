@@ -477,6 +477,7 @@
     background: var(--paper);
     padding: var(--space-3);
     margin-bottom: var(--space-2);
+    min-width: 0;
   }
 
   .workspace-block select {
@@ -487,6 +488,9 @@
     min-height: 48px;
     padding: 0 var(--space-3);
     font-size: 15px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
 
   .workspace-hint,

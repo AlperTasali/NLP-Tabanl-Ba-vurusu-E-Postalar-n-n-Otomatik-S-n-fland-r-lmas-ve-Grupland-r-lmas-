@@ -1,5 +1,6 @@
 <script>
   import { effectiveKeyFor, metaFor, taxonomy } from '../taxonomy.js';
+  import { initialsOf } from '../initials.js';
   import { formatDateTime, formatPercent } from '../tr.js';
   import CategoryChip from './CategoryChip.svelte';
   import CategoryIcon from './CategoryIcon.svelte';
@@ -8,15 +9,7 @@
   let { item, onopen = () => {}, isNewFlag = false, learned = false } = $props();
   const meta = $derived(metaFor($taxonomy, item.manual_category === 'unclassified' ? '' : item.manual_category || item.predicted_category));
   const catKey = $derived(effectiveKeyFor($taxonomy, item));
-  const initials = $derived(
-    (item.sender_name || item.sender_email || '?')
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((w) => w[0])
-      .join('')
-      .toLocaleUpperCase('tr-TR'),
-  );
+  const initials = $derived(initialsOf(item));
 </script>
 
 <button type="button" class="card cat-{catKey}" data-cat={catKey} onclick={() => onopen(item)}>
@@ -25,6 +18,7 @@
       <PhotoAvatar
         applicationId={item.id}
         attachmentId={item.photo_attachment_id}
+        senderAvatarUrl={item.sender_avatar_url}
         {initials}
         tone="var(--ink)"
       />

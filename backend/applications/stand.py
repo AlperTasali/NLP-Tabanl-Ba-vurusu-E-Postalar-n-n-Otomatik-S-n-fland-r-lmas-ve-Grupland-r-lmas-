@@ -13,6 +13,7 @@ Public uçlar (AllowAny, 30/dk, token ile):
 import secrets
 import uuid
 
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers, status
@@ -26,6 +27,7 @@ from companies.models import Company
 from .classifier import adapter_label, classify
 from .extraction import extract_structured
 from .models import EmailApplication, PredictionHistory
+from .statuses import default_status_key
 from .taxonomy import categories_for_company, is_valid_company_category
 from .views import _log_pipeline_events
 
@@ -224,40 +226,42 @@ class StandSubmitView(APIView):
         extracted = extract_structured(classification_text)
         adapter = adapter_label(classification_text, profile)
 
-        application = EmailApplication.objects.create(
-            company=company,
-            sender_name=sender_name[:60],
-            sender_email="ziyaretci@sergi.local",
-            subject=subject[:200],
-            body_text=body,
-            clean_text=clean,
-            predicted_category=category,
-            confidence_score=confidence if category else None,
-            prediction_reason=reasons,
-            extracted_data=extracted,
-            source=EmailApplication.Source.STAND,
-            decision_trace=decision_trace,
-            message_id=f"<stand-{uuid.uuid4().hex}@sergi.local>",
-            sent_at=timezone.now(),
-        )
-        _log_pipeline_events(
-            application,
-            source_label="stand",
-            received_detail={"channel": "stand", "sender_name": sender_name},
-            classified_detail={
-                "adapter": adapter,
-                "category": category or "Sınıflandırılmamış",
-                "confidence": confidence if category else 0,
-                "reasons": reasons,
-            },
-            extracted=extracted,
-        )
-        PredictionHistory.objects.create(
-            application=application,
-            kind=PredictionHistory.Kind.AUTO,
-            new_category=category,
-            confidence_score=confidence if category else None,
-        )
+        with transaction.atomic():
+            application = EmailApplication.objects.create(
+                company=company,
+                status=default_status_key(company),
+                sender_name=sender_name[:60],
+                sender_email="ziyaretci@sergi.local",
+                subject=subject[:200],
+                body_text=body,
+                clean_text=clean,
+                predicted_category=category,
+                confidence_score=confidence if category else None,
+                prediction_reason=reasons,
+                extracted_data=extracted,
+                source=EmailApplication.Source.STAND,
+                decision_trace=decision_trace,
+                message_id=f"<stand-{uuid.uuid4().hex}@sergi.local>",
+                sent_at=timezone.now(),
+            )
+            _log_pipeline_events(
+                application,
+                source_label="stand",
+                received_detail={"channel": "stand", "sender_name": sender_name},
+                classified_detail={
+                    "adapter": adapter,
+                    "category": category or "Sınıflandırılmamış",
+                    "confidence": confidence if category else 0,
+                    "reasons": reasons,
+                },
+                extracted=extracted,
+            )
+            PredictionHistory.objects.create(
+                application=application,
+                kind=PredictionHistory.Kind.AUTO,
+                new_category=category,
+                confidence_score=confidence if category else None,
+            )
 
         return Response(
             {

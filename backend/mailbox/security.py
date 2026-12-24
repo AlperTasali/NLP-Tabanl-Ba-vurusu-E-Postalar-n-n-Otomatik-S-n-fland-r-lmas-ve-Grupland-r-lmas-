@@ -10,6 +10,10 @@ class InvalidImapHost(ValueError):
     """IMAP sunucusu güvenli/genel bir hedef değil."""
 
 
+class InvalidMailboxName(ValueError):
+    """IMAP posta kutusu adı komut enjeksiyonu içeriyor."""
+
+
 _HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")
 
 
@@ -31,12 +35,12 @@ def _allow_private_hosts() -> bool:
     )
 
 
-def validate_imap_host(host: str) -> str:
-    """Genel internete açık, özel olmayan bir IMAP sunucusu döndürür.
+def resolve_imap_host(host: str) -> tuple[str, list[str]]:
+    """Geçerli genel IMAP hedefini ve bağlanılacak IP listesini tek seferde döner.
 
-    - Sadece ASCII hostname / IP kabul eder (URL, kullanıcı@host, boşluk yok).
-    - localhost, .local/.internal ve özel/loopback/link-local IP'leri reddeder.
-    - Alan adını DNS'te çözer ve tüm cevapların genel IP olduğunu doğrular.
+    DNS çözümü yalnızca burada yapılır; bağlantı katmanı bu IP'lere doğrudan
+    bağlanır (DNS-rebinding TOCTOU engeli). Boş/geçersiz veya özel/yerel
+    adreste ``InvalidImapHost`` yükseltir.
     """
     value = (host or "").strip().lower().rstrip(".")
     if not value:
@@ -58,24 +62,52 @@ def validate_imap_host(host: str) -> str:
     if literal is not None:
         if not _allow_private_hosts() and not _is_public_ip(literal):
             raise InvalidImapHost("Özel veya yerel IP adresleri IMAP sunucusu olarak kullanılamaz.")
-        return value
+        return value, [str(literal)]
 
     try:
-        infos = socket.getaddrinfo(value, None)
+        infos = socket.getaddrinfo(value, None, type=socket.SOCK_STREAM)
     except (socket.gaierror, OSError, UnicodeError) as exc:
         raise InvalidImapHost("IMAP sunucusu çözümlenemedi.") from exc
     if not infos:
         raise InvalidImapHost("IMAP sunucusu çözümlenemedi.")
-    if _allow_private_hosts():
-        return value
+    addresses: list[str] = []
     for info in infos:
         try:
             address = str(info[4][0]).split("%")[0]
             ip = ipaddress.ip_address(address)
         except (ValueError, IndexError, TypeError) as exc:
             raise InvalidImapHost("IMAP sunucusu çözümlenemedi.") from exc
-        if not _is_public_ip(ip):
+        if not _allow_private_hosts() and not _is_public_ip(ip):
             raise InvalidImapHost(
                 "IMAP sunucusu özel veya yerel bir adrese çözümleniyor; reddedildi."
             )
+        if address not in addresses:
+            addresses.append(address)
+    if not addresses:
+        raise InvalidImapHost("IMAP sunucusu çözümlenemedi.")
+    return value, addresses
+
+
+def validate_imap_host(host: str) -> str:
+    """Genel internete açık, özel olmayan bir IMAP sunucusu döndürür.
+
+    - Sadece ASCII hostname / IP kabul eder (URL, kullanıcı@host, boşluk yok).
+    - localhost, .local/.internal ve özel/loopback/link-local IP'leri reddeder.
+    - Alan adını DNS'te çözer ve tüm cevapların genel IP olduğunu doğrular.
+    """
+    resolved, _addresses = resolve_imap_host(host)
+    return resolved
+
+
+def validate_mailbox_name(mailbox: str) -> str:
+    """IMAP posta kutusu adını doğrular; komut enjeksiyonu karakterlerini reddeder."""
+    value = (mailbox or "").strip()
+    if not value:
+        return "INBOX"
+    if len(value) > 255:
+        raise InvalidMailboxName("Posta kutusu adı çok uzun.")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise InvalidMailboxName("Posta kutusu adı kontrol karakteri içeremez.")
+    if '"' in value or "\\" in value:
+        raise InvalidMailboxName("Posta kutusu adı tırnak veya ters bölü içeremez.")
     return value

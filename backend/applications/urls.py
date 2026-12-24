@@ -1,6 +1,10 @@
 from django.urls import path
 
 from .analytics import AnalyticsView
+from .status_views import (
+    ApplicationStatusDetailView,
+    ApplicationStatusListCreateView,
+)
 from .stand import (
     StandCardDeleteView,
     StandClearView,
@@ -49,6 +53,16 @@ urlpatterns = [
         "summary/",
         ApplicationsSummaryView.as_view(),
         name="application-summary",
+    ),
+    path(
+        "statuses/",
+        ApplicationStatusListCreateView.as_view(),
+        name="application-status-list",
+    ),
+    path(
+        "statuses/<int:pk>/",
+        ApplicationStatusDetailView.as_view(),
+        name="application-status-detail",
     ),
     path(
         "taxonomy/",

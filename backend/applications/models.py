@@ -96,10 +96,10 @@ class EmailApplication(models.Model):
         "kaynak", max_length=16, choices=Source.choices, default=Source.MANUAL
     )
 
-    # Süreç durumu (İK aşaması)
+    # Süreç durumu (varsayılan İK aşaması; şirket bazlı özelleştirilebilir)
     status = models.CharField(
         "durum",
-        max_length=20,
+        max_length=32,
         choices=Status.choices,
         default=Status.NEW,
     )
@@ -174,8 +174,8 @@ class PredictionHistory(models.Model):
     kind = models.CharField("tür", max_length=16, choices=Kind.choices)
     old_category = models.CharField("eski kategori", max_length=64, blank=True)
     new_category = models.CharField("yeni kategori", max_length=64, blank=True)
-    old_status = models.CharField("eski durum", max_length=20, blank=True)
-    new_status = models.CharField("yeni durum", max_length=20, blank=True)
+    old_status = models.CharField("eski durum", max_length=32, blank=True)
+    new_status = models.CharField("yeni durum", max_length=32, blank=True)
     confidence_score = models.FloatField("güven skoru", null=True, blank=True)
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -252,6 +252,53 @@ class ApplicationAttachment(models.Model):
 
     def __str__(self):
         return self.filename
+
+
+class ApplicationStatus(models.Model):
+    """Şirket bazlı özelleştirilebilir başvuru durumu.
+
+    Varsayılanlar ilk kullanımda ``applications.statuses.ensure_statuses`` ile
+    oluşturulur; kullanıcı yeni durum ekleyebilir, adını/tonunu değiştirebilir
+    veya silebilir. Silinen durumdaki başvurular kalan ilk duruma taşınır.
+    """
+
+    class Tone(models.TextChoices):
+        NEUTRAL = "neutral", "Nötr"
+        INFO = "info", "Bilgi"
+        WARNING = "warning", "Uyarı"
+        SUCCESS = "success", "Olumlu"
+        DANGER = "danger", "Olumsuz"
+
+    company = models.ForeignKey(
+        "companies.Company",
+        on_delete=models.CASCADE,
+        related_name="application_statuses",
+    )
+    key = models.CharField("durum kodu", max_length=32)
+    label = models.CharField("durum adı", max_length=60)
+    tone = models.CharField(
+        "ton",
+        max_length=16,
+        choices=Tone.choices,
+        default=Tone.NEUTRAL,
+    )
+    position = models.PositiveSmallIntegerField("sıra", default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["position", "id"]
+        verbose_name = "Başvuru durumu"
+        verbose_name_plural = "Başvuru durumları"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "key"],
+                name="uniq_application_status_company_key",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.company_id} · {self.key} · {self.label}"
 
 
 class WorkspaceCategory(models.Model):

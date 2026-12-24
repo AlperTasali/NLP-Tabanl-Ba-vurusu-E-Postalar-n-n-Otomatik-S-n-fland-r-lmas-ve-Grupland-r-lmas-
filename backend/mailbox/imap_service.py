@@ -27,10 +27,16 @@ from applications.models import (
     PredictionHistory,
     ProcessingEvent,
 )
+from applications.statuses import default_status_key
 from companies.models import Company
 
 from .models import ImapCursor
-from .security import InvalidImapHost, validate_imap_host
+from .security import (
+    InvalidImapHost,
+    InvalidMailboxName,
+    resolve_imap_host,
+    validate_mailbox_name,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -102,26 +108,76 @@ def connect(config: ImapConfig, retries: int = 3) -> imaplib.IMAP4:
     raise last_exc
 
 
+def _connect_pinned(addresses: list[str], port: int, timeout):
+    """Doğrulanmış IP'lerden birine doğrudan TCP bağlantısı açar (DNS yok)."""
+    last_exc = None
+    for address in addresses:
+        try:
+            return socket.create_connection((address, port), timeout)
+        except OSError as exc:
+            last_exc = exc
+    if last_exc is not None:
+        raise last_exc
+    raise OSError("Bağlanılacak adres bulunamadı.")
+
+
+class _PinnedIMAP4(imaplib.IMAP4):
+    """Hostname çözümü yapmadan, önceden doğrulanmış IP'ye bağlanan IMAP4."""
+
+    def __init__(self, host, port, timeout, addresses):
+        self._addresses = tuple(addresses)
+        super().__init__(host, port, timeout=timeout)
+
+    def _create_socket(self, timeout):
+        return _connect_pinned(self._addresses, self.port, timeout)
+
+
+class _PinnedIMAP4_SSL(imaplib.IMAP4_SSL):
+    """PINLENMİŞ IP'ye bağlanıp TLS'i orijinal hostname ile doğrulayan IMAP4_SSL."""
+
+    def __init__(self, host, port, ssl_context, timeout, addresses):
+        self._addresses = tuple(addresses)
+        super().__init__(host, port, ssl_context=ssl_context, timeout=timeout)
+
+    def _create_socket(self, timeout):
+        sock = _connect_pinned(self._addresses, self.port, timeout)
+        try:
+            return self.ssl_context.wrap_socket(sock, server_hostname=self.host)
+        except Exception:
+            try:
+                sock.close()
+            except OSError:
+                pass
+            raise
+
+
 def _connect_once(config: ImapConfig) -> imaplib.IMAP4:
-    """Tek denemede IMAP bağlantısı kurar ve oturum açar."""
+    """Tek denemede IMAP bağlantısı kurar ve oturum açar.
+
+    Host bir kez doğrulanıp IP'leri pinlenir; bağlantı aynı IP'lere yapılır.
+    """
     try:
-        validate_imap_host(config.host)
+        host, addresses = resolve_imap_host(config.host)
     except InvalidImapHost as exc:
         raise ImapConnectionError(str(exc)) from exc
     try:
         if config.use_ssl:
             context = ssl.create_default_context()  # sertifika + hostname doğrulaması açık
-            conn = imaplib.IMAP4_SSL(
-                config.host, config.port, ssl_context=context, timeout=config.timeout
+            conn = _PinnedIMAP4_SSL(
+                host,
+                config.port,
+                ssl_context=context,
+                timeout=config.timeout,
+                addresses=addresses,
             )
         else:
-            conn = imaplib.IMAP4(
-                config.host, config.port, timeout=config.timeout
+            conn = _PinnedIMAP4(
+                host, config.port, config.timeout, addresses
             )
-    except (socket.gaierror, socket.timeout, TimeoutError, ConnectionError, OSError) as exc:
-        raise ImapConnectionError(f"Sunucuya bağlanılamadı: {exc}") from exc
     except ssl.SSLError as exc:
         raise ImapConnectionError(f"TLS hatası: {exc}") from exc
+    except (socket.gaierror, socket.timeout, TimeoutError, ConnectionError, OSError) as exc:
+        raise ImapConnectionError(f"Sunucuya bağlanılamadı: {exc}") from exc
 
     try:
         conn.login(config.username, config.password)
@@ -143,9 +199,13 @@ def _safe_logout(conn: imaplib.IMAP4_SSL) -> None:
 
 def _select_mailbox(conn: imaplib.IMAP4_SSL, mailbox: str) -> int:
     """Posta kutusunu salt-okunur açar ve UIDVALIDITY değerini döndürür."""
-    typ, _ = conn.select(f'"{mailbox}"', readonly=True)
+    try:
+        safe_mailbox = validate_mailbox_name(mailbox)
+    except InvalidMailboxName as exc:
+        raise ImapServiceError(str(exc)) from exc
+    typ, _ = conn.select(f'"{safe_mailbox}"', readonly=True)
     if typ != "OK":
-        raise ImapServiceError(f"Posta kutusu açılamadı: {mailbox}")
+        raise ImapServiceError(f"Posta kutusu açılamadı: {safe_mailbox}")
     typ, data = conn.response("UIDVALIDITY")
     try:
         return int(data[0])
@@ -291,7 +351,10 @@ def _extract_attachments(msg):
             text = extract_pdf_text(payload)
         elif content_type.startswith("text/"):
             charset = part.get_content_charset() or "utf-8"
-            text = payload.decode(charset, errors="replace")
+            try:
+                text = payload.decode(charset, errors="replace")
+            except LookupError:
+                text = payload.decode("utf-8", errors="replace")
         if text.strip():
             sections.append(f"[{filename}]\n{text.strip()}")
             total += len(text)
@@ -360,7 +423,15 @@ def save_photo_attachment(application, photo):
         size=len(data),
     )
     row.file.save(safe_name, ContentFile(data), save=False)
-    row.save()
+    try:
+        row.save()
+    except Exception:
+        try:
+            if row.file:
+                row.file.delete(save=False)
+        except Exception:
+            logger.warning("Sahipsiz fotoğraf temizlenemedi", exc_info=True)
+        raise
     return row
 
 
@@ -436,7 +507,10 @@ def save_email(
     from applications.taxonomy import is_valid_category, is_valid_company_category
 
     category, confidence, reasons, decision_trace = build_decision(
-        classification_text, profile=profile, company=company
+        classification_text,
+        profile=profile,
+        company=company,
+        sender=parsed.sender_email,
     )
     valid = (
         is_valid_company_category(company, category)
@@ -451,6 +525,7 @@ def save_email(
             extracted = extract_structured(classification_text)
             application = EmailApplication.objects.create(
                 company=company,
+                status=default_status_key(company),
                 mailbox=config.mailbox,
                 uid_validity=uid_validity,
                 uid=parsed.uid,
@@ -543,8 +618,8 @@ def save_email(
                     size=len(item["data"]),
                 )
                 attachment.file.save(safe_name, ContentFile(item["data"]), save=False)
-                attachment.save()
                 saved_files.append(attachment)
+                attachment.save()
             if parsed.photo:
                 photo_row = save_photo_attachment(application, parsed.photo)
                 if photo_row is not None:
@@ -556,14 +631,47 @@ def save_email(
                 confidence_score=confidence if category else None,
             )
         return True
-    except IntegrityError:
-        logger.info("Yinelenen e-posta atlandı: uid=%s id=%s", parsed.uid, parsed.message_id)
+    except IntegrityError as exc:
         _cleanup_saved_files(saved_files)
-        return False
+        if _is_duplicate_integrity_error(exc):
+            logger.info(
+                "Yinelenen e-posta atlandı: uid=%s id=%s",
+                parsed.uid,
+                parsed.message_id,
+            )
+            return False
+        logger.exception("E-posta kaydedilemedi (bütünlük hatası): uid=%s", parsed.uid)
+        raise
     except DatabaseError:
         logger.exception("E-posta kaydedilemedi: uid=%s", parsed.uid)
         _cleanup_saved_files(saved_files)
         return None
+    except Exception:
+        logger.exception("E-posta işlenemedi: uid=%s", parsed.uid)
+        _cleanup_saved_files(saved_files)
+        raise
+
+
+_DUPLICATE_CONSTRAINTS = (
+    "uniq_app_company_message_id",
+    "uniq_app_company_mailbox_uid",
+)
+
+
+def _is_duplicate_integrity_error(exc: IntegrityError) -> bool:
+    """Yalnızca bilinen benzersizlik kısıtlarını yinelenen e-posta sayar."""
+    cause = getattr(exc, "__cause__", None)
+    diag = getattr(cause, "diag", None)
+    constraint = getattr(diag, "constraint_name", None) or ""
+    if constraint in _DUPLICATE_CONSTRAINTS:
+        return True
+    message = str(exc).lower()
+    if any(name in message for name in _DUPLICATE_CONSTRAINTS):
+        return True
+    # SQLite: "UNIQUE constraint failed: <tablo>.message_id" / ".uid"
+    return "unique constraint failed" in message and (
+        "message_id" in message or "mailbox" in message or ".uid" in message
+    )
 
 
 def _cleanup_saved_files(rows):
@@ -778,9 +886,11 @@ def fetch_new_emails(company: Company, config: ImapConfig, limit: int = 100) -> 
                 # Bağlantı koptu: işlenenlere kadar imleç kaydedilir, kalanlar sonraki çalıştırmada
                 raise ImapConnectionError(f"Bağlantı koptu (UID {uid}): {exc}") from exc
             except Exception:
-                logger.exception("Mesaj işlenemedi: uid=%s", uid)
+                # Mesaja özgü bozuk içerik/ek işleme hatası sonraki mailleri kilitlemesin.
+                logger.exception("Mesaj işlenemedi, atlandı: uid=%s", uid)
                 summary["failed"] += 1
-                break
+                processed_uid = uid
+                continue
         return summary
 
     except (imaplib.IMAP4.abort, socket.timeout, TimeoutError, ConnectionError, ssl.SSLError) as exc:
@@ -788,11 +898,12 @@ def fetch_new_emails(company: Company, config: ImapConfig, limit: int = 100) -> 
     except imaplib.IMAP4.error as exc:
         raise ImapServiceError(f"IMAP protokol hatası: {exc}") from exc
     finally:
-        if cursor is not None and processed_uid is not None and processed_uid > (cursor.last_uid or 0):
+        if cursor is not None and processed_uid is not None:
             try:
-                ImapCursor.objects.filter(pk=cursor.pk).update(
-                    last_uid=processed_uid, updated_at=timezone_now()
-                )
+                # Monotonik ilerleme: eşzamanlı senkron imleci geri saramaz.
+                ImapCursor.objects.filter(
+                    pk=cursor.pk, last_uid__lt=processed_uid
+                ).update(last_uid=processed_uid, updated_at=timezone_now())
             except DatabaseError:
                 logger.warning("IMAP imleci güncellenemedi", exc_info=True)
         if conn is not None:

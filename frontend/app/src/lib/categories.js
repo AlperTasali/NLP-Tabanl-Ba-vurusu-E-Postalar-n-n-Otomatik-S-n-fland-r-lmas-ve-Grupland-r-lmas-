@@ -1,3 +1,5 @@
+import { DEFAULT_STATUSES } from './statuses.js';
+
 // Kategori sözlüğü: Kanban kolonları + chip renkleri (theme.css değişkenleriyle eşleşir).
 export const CATEGORIES = [
   { key: 'frontend', name: 'Frontend Developer', short: 'Frontend', icon: 'monitor' },
@@ -29,13 +31,9 @@ export function effectiveCategoryKey(item) {
   return categoryMeta(value).key;
 }
 
-export const STATUS_LABELS = {
-  new: 'Yeni',
-  reviewed: 'İncelendi',
-  interview: 'Mülakat',
-  accepted: 'Kabul',
-  rejected: 'Ret',
-};
+export const STATUS_LABELS = Object.fromEntries(
+  DEFAULT_STATUSES.map((status) => [status.key, status.label]),
+);
 
 // Şerit renk aileleri: kullanıcı 8 belirgin renk + nötr seçer. Şablonların
 // kullandığı ek anahtarlar (exam, career, club...) aynı görsel aileye bağlanır.

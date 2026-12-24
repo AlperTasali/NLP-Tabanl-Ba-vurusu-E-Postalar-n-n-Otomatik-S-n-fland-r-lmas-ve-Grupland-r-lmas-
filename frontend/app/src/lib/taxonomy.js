@@ -61,7 +61,7 @@ export function buildColumns(taxonomy) {
 
 export const HR_FALLBACK = {
   profile: 'hr',
-  loaded: false,
+  loaded: true,
   categories: HR_CATEGORIES.map((c) => ({
     code: c.name,
     label: c.short,

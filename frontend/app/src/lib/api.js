@@ -248,6 +248,16 @@ export const api = {
       request(`/workspace/templates/${key}/apply/`, { method: 'POST', body: {} }),
   },
 
+  statuses: {
+    list: () => request('/applications/statuses/'),
+    create: (payload) =>
+      request('/applications/statuses/', { method: 'POST', body: payload }),
+    update: (id, payload) =>
+      request(`/applications/statuses/${id}/`, { method: 'PATCH', body: payload }),
+    remove: (id) =>
+      request(`/applications/statuses/${id}/`, { method: 'DELETE' }),
+  },
+
   taxonomy: {
     get: () => request('/applications/taxonomy/'),
   },
