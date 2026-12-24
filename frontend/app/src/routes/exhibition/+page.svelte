@@ -9,7 +9,7 @@
   import { api } from '#lib/api.js';
   import { templatesForProfile } from '#lib/mailTemplates.js';
   import { TERMINAL_PREFIX, detailLines, timeOf } from '#lib/processing.js';
-  import { buildColumns, metaFor, taxonomy } from '#lib/taxonomy.js';
+  import { buildColumns, loadTaxonomy, metaFor, taxonomy } from '#lib/taxonomy.js';
   import { formatDateTime, formatPercent } from '#lib/tr.js';
 
   const SYNC_MIN_INTERVAL_MS = 30000;
@@ -70,6 +70,9 @@
 
   let sampleCursor = 0;
   let sampleBusy = $state(false);
+  let workspaceTemplates = $state([]);
+  let activeTemplate = $state('');
+  let templateBusy = $state(false);
 
   // Oto vitrin (attract mode): 25 sn'de bir örnek fırlat; ziyaretçi mesajı gelince durur
   let attractMode = $state(false);
@@ -177,6 +180,46 @@
       });
     } catch {
       qrSvg = '';
+    }
+  }
+
+  async function refreshTemplates() {
+    try {
+      const list = await api.workspace.templates();
+      workspaceTemplates = Array.isArray(list) ? list : [];
+      const active = workspaceTemplates.find((item) => item.active);
+      if (active) activeTemplate = active.key;
+    } catch {
+      workspaceTemplates = [];
+    }
+  }
+
+  async function changeTemplate(event) {
+    const key = event.currentTarget.value;
+    if (!key || templateBusy || key === activeTemplate) return;
+    const next = workspaceTemplates.find((item) => item.key === key);
+    const label = next?.name ?? key;
+    if (
+      !window.confirm(
+        `Şablon "${label}" olarak değişsin mi? Şeritler ve durumlar güncellenir.`,
+      )
+    ) {
+      event.currentTarget.value = activeTemplate;
+      return;
+    }
+    templateBusy = true;
+    pollError = '';
+    try {
+      await api.workspace.applyTemplate(key);
+      activeTemplate = key;
+      await loadTaxonomy();
+      await tick(true);
+      flashAttract(`Şablon değiştirildi: ${label}`);
+    } catch (err) {
+      pollError = err.message || 'Şablon değiştirilemedi.';
+      event.currentTarget.value = activeTemplate;
+    } finally {
+      templateBusy = false;
     }
   }
 
@@ -414,7 +457,7 @@
       isAdmin = false;
     }
     if (isAdmin) {
-      await refreshStandStatus();
+      await Promise.all([refreshStandStatus(), refreshTemplates()]);
       if (standEnabled) {
         pollSeconds = 3;
         nextIn = pollSeconds;
@@ -536,6 +579,21 @@
       {/if}
       {#if isAdmin}
         <div class="stand-controls" aria-label="Stant kontrolleri">
+          <label class="template-picker">
+            <span class="mono-label">Şablon</span>
+            <select
+              value={activeTemplate}
+              onchange={changeTemplate}
+              aria-label="Sergi şablonu"
+              disabled={templateBusy || !workspaceTemplates.length}
+            >
+              {#each workspaceTemplates as template (template.key)}
+                <option value={template.key}>
+                  {template.name}{template.custom ? ' · özel' : ''}{template.active ? ' ✓' : ''}
+                </option>
+              {/each}
+            </select>
+          </label>
           <button
             type="button"
             class="ctrl-btn"
@@ -1051,6 +1109,31 @@
     gap: 6px;
     flex-wrap: wrap;
     justify-content: flex-end;
+    align-items: center;
+  }
+
+  .template-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .template-picker select {
+    min-height: 40px;
+    max-width: 210px;
+    border: 1px solid var(--ink);
+    border-radius: 0;
+    background: var(--card);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 0 8px;
+  }
+
+  .template-picker select:disabled {
+    opacity: 0.55;
   }
 
   .guest-hint {
@@ -1544,6 +1627,16 @@
 
     .stand-controls {
       width: 100%;
+      justify-content: flex-start;
+    }
+
+    .template-picker {
+      flex: 1 1 100%;
+    }
+
+    .template-picker select {
+      flex: 1;
+      max-width: none;
     }
 
     .stand-controls .ctrl-btn,

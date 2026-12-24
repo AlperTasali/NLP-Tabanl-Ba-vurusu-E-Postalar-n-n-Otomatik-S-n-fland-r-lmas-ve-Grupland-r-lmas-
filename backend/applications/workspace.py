@@ -519,7 +519,11 @@ class WorkspaceTemplateApplyView(APIView):
         with transaction.atomic():
             _apply_workspace_config(company, config, actor=request.user)
             company.workspace_template = key
-            company.save(update_fields=["workspace_template"])
+            update_fields = ["workspace_template"]
+            if company.workspace_profile != "custom":
+                company.workspace_profile = "custom"
+                update_fields.append("workspace_profile")
+            company.save(update_fields=update_fields)
         return Response(
             {
                 "applied": key,

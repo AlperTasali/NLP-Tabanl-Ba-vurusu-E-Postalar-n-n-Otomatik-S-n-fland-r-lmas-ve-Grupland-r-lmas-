@@ -38,7 +38,7 @@
         first_name: form.first_name.trim(),
         last_name: form.last_name.trim(),
       });
-      goto('/applications');
+      goto('/workspace');
     } catch (err) {
       if (err.data && typeof err.data === 'object') {
         fieldErrors = Object.fromEntries(

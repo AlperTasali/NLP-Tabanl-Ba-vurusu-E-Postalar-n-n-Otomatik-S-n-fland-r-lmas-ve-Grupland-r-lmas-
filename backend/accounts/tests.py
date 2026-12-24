@@ -34,8 +34,9 @@ class AuthFlowTests(APITestCase):
         self.assertIn('refresh', res.data)
         self.assertEqual(res.data['user']['email'], 'ik@test.com')
         self.assertEqual(res.data['user']['company_name'], 'Test A.S.')
-        self.assertEqual(res.data['user']['role_code'], 'user')
+        self.assertEqual(res.data['user']['role_code'], 'admin')
         self.assertTrue(User.objects.filter(email='ik@test.com').exists())
+        self.assertEqual(User.objects.get(email='ik@test.com').company.workspace_profile, 'custom')
 
     def test_register_duplicate_email_case_insensitive_fails(self):
         self.client.post(self.register_url, self.user_payload, format='json')
@@ -55,7 +56,7 @@ class AuthFlowTests(APITestCase):
         self.assertIn('refresh', res.data)
         user = User.objects.get(email='ik@test.com')
         self.assertEqual(res.data['user']['company'], user.company_id)
-        self.assertEqual(res.data['user']['role_code'], 'user')
+        self.assertEqual(res.data['user']['role_code'], 'admin')
 
     def test_login_wrong_password_fails(self):
         self.client.post(self.register_url, self.user_payload, format='json')
@@ -93,7 +94,7 @@ class AuthFlowTests(APITestCase):
         self.assertEqual(res.status_code, 201, res.content)
         user = User.objects.get(email='yeni@test.com')
         self.assertEqual(user.company.name, 'Yeni Şirket A.Ş.')
-        self.assertEqual(user.role.code, 'user')
+        self.assertEqual(user.role.code, 'admin')
 
     def test_register_ignores_injected_role_and_existing_company(self):
         res = self.client.post(
@@ -111,7 +112,7 @@ class AuthFlowTests(APITestCase):
         user = User.objects.get(email='saldirgan@test.com')
         self.assertNotEqual(user.company_id, self.company.id)
         self.assertEqual(user.company.name, 'Saldirgan A.S.')
-        self.assertEqual(user.role.code, 'user')
+        self.assertEqual(user.role.code, 'admin')
 
     def test_register_without_company_name_auto_names_workspace(self):
         res = self.client.post(
@@ -127,7 +128,7 @@ class AuthFlowTests(APITestCase):
         self.assertEqual(res.status_code, 201, res.content)
         user = User.objects.get(email='otomatik@test.com')
         self.assertEqual(user.company.name, 'Elif Kaya Çalışma Alanı')
-        self.assertEqual(user.role.code, 'user')
+        self.assertEqual(user.role.code, 'admin')
 
         second = self.client.post(
             self.register_url,

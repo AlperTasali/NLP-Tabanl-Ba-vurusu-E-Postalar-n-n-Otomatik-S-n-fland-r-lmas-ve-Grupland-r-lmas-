@@ -13,10 +13,10 @@ User = get_user_model()
 
 
 class RegisterSerializer(serializers.ModelSerializer):
-    """Herkese açık kayıt: yeni kullanıcı yalnızca kendi yeni şirketini açar.
+    """Herkese açık kayıt: yeni kullanıcı kendi çalışma alanını açar.
 
-    Güvenlik: company/role istemciden atanamaz; rol her zaman ``user`` olur ve
-    mevcut bir şirkete katılma yalnızca yönetici davetiyle mümkündür.
+    İlk kullanıcı kendi alanının yöneticisidir (admin) ve alan Atölye profiliyle
+    başlar; company/role istemciden atanamaz, mevcut şirkete katılım yoktur.
     """
 
     password = serializers.CharField(write_only=True, min_length=8)
@@ -75,10 +75,13 @@ class RegisterSerializer(serializers.ModelSerializer):
             company_name = self._default_company_name(validated_data)
         try:
             with transaction.atomic():
-                company = Company.objects.create(name=company_name)
+                company = Company.objects.create(
+                    name=company_name,
+                    workspace_profile=Company.WorkspaceProfile.CUSTOM,
+                )
 
                 role, _created = Role.objects.get_or_create(
-                    code=Role.USER, defaults={'name': 'User'}
+                    code=Role.ADMIN, defaults={'name': 'Admin'}
                 )
 
                 return User.objects.create_user(
