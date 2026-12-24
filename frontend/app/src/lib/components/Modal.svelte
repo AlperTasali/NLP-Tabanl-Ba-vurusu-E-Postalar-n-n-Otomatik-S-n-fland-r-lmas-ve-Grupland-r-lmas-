@@ -120,8 +120,8 @@
     border: 1px solid var(--hairline);
     background: transparent;
     color: var(--ink);
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     font-size: 22px;
     line-height: 1;
     border-radius: 0;
@@ -134,6 +134,7 @@
 
   .panel-body {
     padding: var(--space-4);
+    padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
   }
 
   @media (min-width: 761px) {

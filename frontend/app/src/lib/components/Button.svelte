@@ -1,9 +1,12 @@
 <script>
+  import EyeGlyph from './EyeGlyph.svelte';
+
   let {
     variant = 'primary',
     type = 'button',
     loading = false,
     disabled = false,
+    eye = false,
     onclick = () => {},
     children,
     ...rest
@@ -21,7 +24,17 @@
   {...rest}
 >
   {#if loading}
-    <span class="spinner" aria-hidden="true"></span>
+    {#if eye}
+      <span class="btn-eye" aria-hidden="true">
+        <EyeGlyph size={18} animated />
+      </span>
+    {:else}
+      <span class="spinner" aria-hidden="true"></span>
+    {/if}
+  {:else if eye}
+    <span class="btn-eye" aria-hidden="true">
+      <EyeGlyph size={17} />
+    </span>
   {/if}
   <span class="btn-label">{@render children()}</span>
 </button>
@@ -44,24 +57,35 @@
     line-height: 1.1;
     background: var(--card);
     color: var(--ink);
-    transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    transition:
+      background-color 0.14s ease,
+      color 0.14s ease,
+      border-color 0.14s ease,
+      transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .btn-eye {
+    display: inline-flex;
+    align-items: center;
+    line-height: 0;
   }
 
   .btn:hover:not(:disabled) {
     background: var(--paper);
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 var(--hard-shadow);
   }
 
   .btn:active:not(:disabled) {
     background: var(--hairline);
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0 var(--hard-shadow);
   }
 
   .btn:focus-visible {
     outline: 2px solid var(--signal);
     outline-offset: 2px;
-  }
-
-  .btn:not(:disabled):active {
-    transform: translateY(1px);
   }
 
   .btn:disabled {

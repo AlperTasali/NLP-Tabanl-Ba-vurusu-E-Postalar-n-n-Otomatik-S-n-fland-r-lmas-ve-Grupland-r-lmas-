@@ -59,7 +59,7 @@
 <div class="login-wrap">
   <section class="hero">
     <a class="hero-link" href="/" aria-label="TASNİF ana sayfa">
-      <BrandMark size={84} />
+      <BrandMark size={84} animated />
       <h1 class="display hero-title">TASNİF</h1>
       <p class="hero-sub mono-label">Çok profilli e-posta gruplama · İK · Öğrenci · Atölye</p>
     </a>

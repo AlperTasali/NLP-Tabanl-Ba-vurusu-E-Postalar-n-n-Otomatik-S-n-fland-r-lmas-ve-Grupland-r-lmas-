@@ -373,6 +373,20 @@
 
     .templates {
       align-items: stretch;
+      padding: 14px;
+    }
+
+    .form {
+      padding: 18px 14px;
+    }
+
+    .dropzone {
+      min-height: 104px;
+      padding: 14px;
+    }
+
+    .form-actions :global(.btn) {
+      width: 100%;
     }
   }
 

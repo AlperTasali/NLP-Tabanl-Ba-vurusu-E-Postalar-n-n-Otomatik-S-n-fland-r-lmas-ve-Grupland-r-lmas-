@@ -436,6 +436,29 @@
     .grid-2 {
       grid-template-columns: 1fr;
     }
+
+    .profile-hero {
+      padding: 16px;
+    }
+
+    .emblem-sun :global(svg),
+    .emblem :global(svg) {
+      max-width: 100%;
+    }
+
+    .emblem {
+      padding: 8px 16px;
+    }
+
+    .panel-head,
+    .form,
+    .panel-body {
+      padding: 14px;
+    }
+
+    .form-actions :global(.btn) {
+      flex: 1 1 100%;
+    }
   }
 
   .switch-row {

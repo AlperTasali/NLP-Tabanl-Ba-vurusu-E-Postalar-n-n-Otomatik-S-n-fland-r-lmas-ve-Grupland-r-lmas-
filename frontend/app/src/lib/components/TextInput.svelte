@@ -1,4 +1,6 @@
 <script>
+  import EyeGlyph from './EyeGlyph.svelte';
+
   let {
     label,
     value = $bindable(''),
@@ -53,10 +55,12 @@
       <button
         type="button"
         class="toggle"
-        onclick={() => (showPassword = !showPassword)}
         aria-label={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
+        aria-pressed={showPassword}
+        title={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
+        onclick={() => (showPassword = !showPassword)}
       >
-        {showPassword ? 'Gizle' : 'Göster'}
+        <EyeGlyph size={19} state={showPassword ? 'open' : 'closed'} />
       </button>
     {/if}
   </div>
@@ -126,23 +130,28 @@
   }
 
   .toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     border: 0;
     border-left: 1px solid var(--ink);
     border-radius: 0;
     background: transparent;
     color: var(--ink);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    padding: 0 12px;
+    padding: 0;
     min-height: 44px;
-    min-width: 64px;
+    min-width: 44px;
+    width: 44px;
+    transition: background-color 0.14s ease;
   }
 
   .toggle:hover {
     background: var(--paper);
+  }
+
+  .toggle:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: -3px;
   }
 
   .error-text {

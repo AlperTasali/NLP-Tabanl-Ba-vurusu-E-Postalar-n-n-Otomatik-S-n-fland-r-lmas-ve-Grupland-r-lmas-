@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="TASNİF göz amblemi">
+  <path d="M6 32 Q32 9 58 32 Q32 55 6 32 Z" fill="#FCFAF4" stroke="#171410" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="32" cy="32" r="12" fill="#D92B1F" stroke="#171410" stroke-width="3"/>
+  <circle cx="32" cy="32" r="5" fill="#171410"/>
+  <polygon points="34,30 40,26 41.5,32" fill="#FCFAF4"/>
+</svg>

@@ -4,6 +4,7 @@
   import Banner from '#lib/components/Banner.svelte';
   import CategoryChip from '#lib/components/CategoryChip.svelte';
   import EmptyState from '#lib/components/EmptyState.svelte';
+  import EyeGlyph from '#lib/components/EyeGlyph.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { api } from '#lib/api.js';
   import { buildColumns, taxonomy } from '#lib/taxonomy.js';
@@ -105,15 +106,42 @@
     return [header, ...lines, `$ exit 0 · ${events.length} adım tamamlandı`].join('\n');
   });
 
-  let copied = $state(false);
-  async function copyTerminal() {
+  let copyState = $state(''); // '' | copied | failed
+  let copyTimer = null;
+
+  function legacyCopy(value) {
+    const area = document.createElement('textarea');
+    area.value = value;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.top = '-1000px';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    let ok = false;
     try {
-      await navigator.clipboard.writeText(terminalText);
-      copied = true;
-      setTimeout(() => (copied = false), 1800);
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    area.remove();
+    return ok;
+  }
+
+  async function copyTerminal() {
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(terminalText);
+        copied = true;
+      }
     } catch {
       copied = false;
     }
+    if (!copied) copied = legacyCopy(terminalText);
+    copyState = copied ? 'copied' : 'failed';
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => (copyState = ''), 2200);
   }
 </script>
 
@@ -301,9 +329,9 @@
 
   <section class="terminal-section" aria-label="Terminal akışı">
     <div class="terminal-head">
-      <span class="mono-label">Terminal akışı — seçili başvuru</span>
-      <button type="button" class="copy-btn" onclick={copyTerminal}>
-        {copied ? 'Kopyalandı' : 'Kopyala'}
+      <span class="mono-label terminal-title"><EyeGlyph size={14} /> Terminal akışı — seçili başvuru</span>
+      <button type="button" class="copy-btn" aria-live="polite" onclick={copyTerminal}>
+        {copyState === 'copied' ? 'Kopyalandı ✓' : copyState === 'failed' ? 'Kopyalanamadı' : 'Kopyala'}
       </button>
     </div>
     <pre class="terminal">{terminalText}</pre>
@@ -620,11 +648,6 @@
     margin-bottom: var(--space-6);
   }
 
-  .system-card .card-tag {
-    color: var(--signal-text);
-    display: block;
-    margin-bottom: var(--space-3);
-  }
 
   .system-grid {
     display: grid;
@@ -644,28 +667,17 @@
     gap: 6px;
   }
 
-  .tech-dl div {
-    display: grid;
-    grid-template-columns: 110px 1fr;
-    gap: var(--space-2);
+
+
+
+
+
+
+  .terminal-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
   }
-
-  .tech-dl dt {
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    font-size: 11px;
-    font-weight: 600;
-    padding-top: 1px;
-  }
-
-  .tech-dl dd {
-    margin: 0;
-    word-break: break-word;
-  }
-
-
-
 
   .terminal-head {
     display: flex;
@@ -687,6 +699,28 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     border-radius: 0;
+    transition:
+      background-color 0.14s ease,
+      color 0.14s ease,
+      transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .copy-btn:hover {
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: 4px 4px 0 var(--hard-shadow);
+    transform: translate(-2px, -2px);
+  }
+
+  .copy-btn:active {
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0 var(--hard-shadow);
+  }
+
+  .copy-btn:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
   }
 
   .terminal {
@@ -740,6 +774,16 @@
     padding: var(--space-3);
     color: var(--ink);
     min-height: 64px;
+    transition:
+      background-color 0.14s ease,
+      color 0.14s ease,
+      transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .selector-item:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 var(--hard-shadow);
   }
 
   .selector-item.active {
@@ -842,4 +886,53 @@
   .dist-row { grid-template-columns: 120px 1fr 34px; }
   .dist-bar { height: 6px; border: 0; background: var(--hairline); }
   .dist-fill { background: var(--ink); }
+
+
+
+  @media (max-width: 600px) {
+    .system-band,
+    .model-card {
+      padding: 14px;
+    }
+
+    .sys-numbers {
+      gap: var(--space-3) var(--space-4);
+    }
+
+    .sys-big {
+      font-size: 24px;
+    }
+
+    .sys-rows li {
+      grid-template-columns: 16px minmax(0, 1fr);
+      align-items: start;
+      gap: 4px 8px;
+      padding: 8px 0;
+    }
+
+    .sys-rows li > span:last-child {
+      grid-column: 2;
+      overflow-wrap: anywhere;
+    }
+
+    .terminal-head {
+      flex-wrap: wrap;
+    }
+
+    .terminal {
+      font-size: 11.5px;
+      padding: var(--space-3);
+    }
+
+    .timeline {
+      padding-left: var(--space-4);
+      gap: var(--space-3);
+    }
+
+    .step-num {
+      left: calc(-1 * var(--space-4) - 21px);
+      width: 34px;
+      height: 34px;
+    }
+  }
 </style>

@@ -5,6 +5,7 @@
   import Banner from '#lib/components/Banner.svelte';
   import Button from '#lib/components/Button.svelte';
   import CategoryIcon from '#lib/components/CategoryIcon.svelte';
+  import EyeGlyph from '#lib/components/EyeGlyph.svelte';
   import { api } from '#lib/api.js';
 
   const ICON_BY_COLOR_KEY = {
@@ -202,7 +203,7 @@
 <div class="stand">
   <header class="stand-head">
     <span class="eyebrow">
-      <span class="kicker-sq" aria-hidden="true"></span>
+      <EyeGlyph size={14} />
       Sergi gönderimi
     </span>
     <h1 class="display stand-title">Mesajını Büyük Ekrana Gönder</h1>
@@ -215,7 +216,9 @@
 
   {#if state === 'loading'}
     <section class="stand-card loading-card" role="status" aria-live="polite">
-      <span class="loading-mark" aria-hidden="true"></span>
+      <span class="loading-eye" aria-hidden="true">
+        <EyeGlyph size={32} animated />
+      </span>
       <p class="mono-meta">Form hazırlanıyor…</p>
     </section>
   {:else if state === 'closed'}
@@ -357,13 +360,6 @@
     text-transform: uppercase;
   }
 
-  .kicker-sq {
-    width: 9px;
-    height: 9px;
-    background: var(--signal);
-    display: inline-block;
-    flex: 0 0 auto;
-  }
 
   .stand-title {
     font-size: clamp(28px, 6vw, 36px);
@@ -390,18 +386,9 @@
     min-height: 92px;
   }
 
-  .loading-mark {
-    width: 22px;
-    height: 22px;
-    flex: 0 0 auto;
-    background: var(--signal);
-    animation: loading-step 1.4s steps(4) infinite;
-  }
-
-  @keyframes loading-step {
-    to {
-      transform: rotate(360deg);
-    }
+  .loading-eye {
+    display: inline-flex;
+    line-height: 0;
   }
 
   .loading-card p {

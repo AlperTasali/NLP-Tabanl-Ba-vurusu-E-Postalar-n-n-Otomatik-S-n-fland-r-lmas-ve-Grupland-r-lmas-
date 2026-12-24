@@ -5,6 +5,7 @@
   import Button from '#lib/components/Button.svelte';
   import CategoryChip from '#lib/components/CategoryChip.svelte';
   import CategoryIcon from '#lib/components/CategoryIcon.svelte';
+  import EyeGlyph from '#lib/components/EyeGlyph.svelte';
   import { api } from '#lib/api.js';
   import { categoryMeta } from '#lib/categories.js';
 
@@ -616,7 +617,7 @@
 
 <div class="discover">
   <header class="discover-head">
-    <p class="eyebrow"><span class="kicker-sq" aria-hidden="true"></span> Giriş gerekmez · 20 saniye</p>
+    <p class="eyebrow"><EyeGlyph size={14} /> Giriş gerekmez · 20 saniye</p>
     <h1 class="display page-title">Alanını Bul</h1>
     <p class="page-sub">
       Ne yapmaktan keyif aldığını iki cümleyle anlat. Sana en yakın alanı, nedenini ve
@@ -749,7 +750,9 @@
 
   {#if loading}
     <section class="panel loading-card" role="status" aria-live="polite">
-      <span class="loading-mark" aria-hidden="true"></span>
+      <span class="loading-eye" aria-hidden="true">
+        <EyeGlyph size={34} animated />
+      </span>
       <div>
         <h2 class="headline loading-title">Alanın çıkarılıyor…</h2>
         <p class="mono-meta">Metnindeki sinyalleri okuyup en yakın alanları sıralıyoruz.</p>
@@ -758,7 +761,7 @@
   {:else if result}
     <article class="panel result-card" tabindex="-1" bind:this={resultEl} aria-label="Alan analizi sonucu">
       <header class="result-head">
-        <span class="eyebrow"><span class="kicker-sq" aria-hidden="true"></span> Alan karnesi</span>
+        <span class="eyebrow"><EyeGlyph size={14} /> Alan karnesi</span>
         {#if displayName.trim()}
           <span class="result-name mono-meta">{displayName.trim()}</span>
         {/if}
@@ -929,13 +932,6 @@
     text-transform: uppercase;
   }
 
-  .kicker-sq {
-    width: 9px;
-    height: 9px;
-    background: var(--signal);
-    display: inline-block;
-    flex: 0 0 auto;
-  }
 
   .page-title {
     font-size: clamp(40px, 6vw, 58px);
@@ -1080,7 +1076,12 @@
     font-weight: 600;
     line-height: 1.25;
     text-align: left;
-    transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
+    transition:
+      border-color 0.14s ease,
+      background-color 0.14s ease,
+      color 0.14s ease,
+      transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.14s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .preset-check {
@@ -1093,10 +1094,13 @@
   .preset-chip:hover {
     border-color: var(--ink);
     background: var(--card);
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 var(--hard-shadow);
   }
 
   .preset-chip:active {
-    transform: translateY(1px);
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0 var(--hard-shadow);
   }
 
   .preset-chip.selected {
@@ -1245,17 +1249,10 @@
     color: var(--muted);
   }
 
-  .loading-mark {
-    width: 28px;
-    height: 28px;
+  .loading-eye {
+    display: inline-flex;
     flex: 0 0 auto;
-    background: var(--signal);
-    animation: loading-step 1.4s steps(4) infinite;
-  }
-
-  @keyframes loading-step {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
+    line-height: 0;
   }
 
   .how-section {
@@ -1580,6 +1577,15 @@
   @media (max-width: 760px) {
     .discover {
       padding-top: 4px;
+      padding-bottom: 40px;
+    }
+
+    .panel {
+      padding: 18px 16px;
+    }
+
+    .panel-heading {
+      margin-bottom: 20px;
     }
 
     .discover-head {

@@ -2,6 +2,7 @@
   import { goto } from '$app/navigation';
 
   import BrandMark from '#lib/components/BrandMark.svelte';
+  import EyeGlyph from '#lib/components/EyeGlyph.svelte';
   import Button from '#lib/components/Button.svelte';
   import PosterEye from '#lib/components/PosterEye.svelte';
   import { login, session } from '#lib/store.js';
@@ -76,7 +77,7 @@
 
   <section class="hero">
     <div class="hero-copy reveal">
-      <p class="mono-label kicker"><span class="kicker-sq" aria-hidden="true"></span> Çok profilli e-posta gruplama</p>
+      <p class="mono-label kicker"><EyeGlyph size={14} /> Çok profilli e-posta gruplama</p>
       <h1 class="display hero-title">
         Posta kutundan<br />
         karta<span class="hero-dot">.</span>
@@ -256,13 +257,6 @@
     margin: 0 0 var(--space-4);
   }
 
-  .kicker-sq {
-    width: 12px;
-    height: 12px;
-    background: var(--signal);
-    border: 2px solid var(--ink);
-    display: inline-block;
-  }
 
   .hero-title {
     font-size: clamp(46px, 7.4vw, 88px);
@@ -485,7 +479,6 @@
   .nav-cta:hover { background: var(--signal); border-color: var(--signal); }
   .hero { padding: 48px 0 40px; gap: clamp(24px, 4vw, 56px); }
   .kicker { color: var(--muted); margin-bottom: 14px; font-size: 10.5px; }
-  .kicker-sq { width: 8px; height: 8px; background: var(--signal); border: 0; }
   .hero-title { font-size: clamp(42px, 6.4vw, 76px); letter-spacing: 0.005em; margin-bottom: 16px; }
   .hero-sub { font-size: 16px; line-height: 1.6; color: var(--muted); max-width: 50ch; margin-bottom: 20px; }
   .hero-ctas { gap: 10px; }

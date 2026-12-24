@@ -63,7 +63,7 @@
 <div class="reg-wrap">
   <div class="reg-brand">
     <a class="reg-brand-link" href="/" aria-label="TASNİF ana sayfa">
-      <BrandMark size={40} />
+      <BrandMark size={40} animated />
       <span class="brand-word">TASNİF</span>
     </a>
     <span class="mono-label reg-tag">Yeni çalışma alanı</span>

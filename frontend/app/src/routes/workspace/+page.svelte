@@ -712,5 +712,11 @@
   .cat-name { font-size: 17px; }
   .kw-chip { border: 1px solid var(--hairline); background: var(--paper); font-size: 10.5px; padding: 1px 6px; }
   @media (max-width: 960px) { .template-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 640px) { .template-grid { grid-template-columns: 1fr; } .cat-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 640px) {
+    .template-grid, .cat-grid { grid-template-columns: 1fr; }
+    .cat-form, .settings-form { padding: 16px; }
+    .section-head { align-items: flex-start; }
+    .color-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .form-actions :global(.btn) { flex: 1 1 100%; }
+  }
 </style>

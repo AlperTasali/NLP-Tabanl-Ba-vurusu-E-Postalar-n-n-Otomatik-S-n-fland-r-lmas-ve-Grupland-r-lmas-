@@ -557,7 +557,7 @@
       {#if $session.user?.role_code === 'admin'}
         <Button type="button" variant="outline" loading={exportBusy} onclick={exportCsv}>CSV indir</Button>
       {/if}
-      <Button type="button" variant="outline" loading={syncBusy} onclick={syncNow}>Senkronize et</Button>
+      <Button type="button" variant="outline" eye loading={syncBusy} onclick={syncNow}>Senkronize et</Button>
     </div>
   </div>
 </form>
@@ -1506,6 +1506,23 @@
     outline-offset: -3px;
   }
 
+  .picker-block {
+    transition:
+      background-color 0.14s ease,
+      transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .picker-block:hover:not(:disabled) {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 var(--hard-shadow);
+  }
+
+  .picker-block:active:not(:disabled) {
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0 var(--hard-shadow);
+  }
+
   .picker-block:disabled {
     opacity: 0.6;
     cursor: not-allowed;
@@ -1864,9 +1881,6 @@
     outline-offset: 1px;
     border-color: var(--ink);
   }
-  .toolbar .btn {
-    min-height: 42px;
-  }
   .toolbar-actions {
     display: flex;
     gap: 8px;
@@ -2113,9 +2127,6 @@
     border: 1px solid var(--paper);
     font-size: 13px;
   }
-  .bulk-bar .btn {
-    min-height: 42px;
-  }
 
   @media (max-width: 760px) {
     .page-head {
@@ -2173,9 +2184,6 @@
     .toolbar-actions {
       width: 100%;
       margin-left: 0;
-    }
-    .toolbar-actions .btn {
-      flex: 1 1 auto;
     }
     .result-count {
       align-self: flex-start;

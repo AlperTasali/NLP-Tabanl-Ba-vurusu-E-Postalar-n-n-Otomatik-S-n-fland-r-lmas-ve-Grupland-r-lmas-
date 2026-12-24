@@ -7,6 +7,7 @@
   import { onMount } from 'svelte';
 
   import BrandMark from '#lib/components/BrandMark.svelte';
+  import EyeGlyph from '#lib/components/EyeGlyph.svelte';
   import { initSession, logout, session } from '#lib/store.js';
   import { loadTaxonomy, resetTaxonomy, taxonomy } from '#lib/taxonomy.js';
 
@@ -233,7 +234,7 @@
   </main>
 {:else}
   <div class="boot" role="status" aria-label="Yükleniyor">
-    <span class="boot-mark" aria-hidden="true"></span>
+    <EyeGlyph size={44} animated />
     <span class="mono-label">Yükleniyor</span>
   </div>
 {/if}
@@ -264,23 +265,6 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-3);
-  }
-
-  .boot-mark {
-    width: 40px;
-    height: 40px;
-    background: var(--signal);
-    border: var(--border);
-    animation: boot-sq 0.9s steps(4) infinite;
-  }
-
-  @keyframes boot-sq {
-    0% {
-      transform: rotate(0deg);
-    }
-    100% {
-      transform: rotate(360deg);
-    }
   }
 
   .public-topbar {
@@ -365,22 +349,36 @@
 
   @media (max-width: 720px) {
     .public-topbar {
-      padding: 0 var(--space-3);
+      flex-wrap: wrap;
+      min-height: 52px;
+      padding: 4px var(--space-3) 0;
       gap: 0 8px;
     }
 
-    .public-nav {
-      justify-content: flex-start;
-    }
-
-    .public-nav a {
-      min-height: 48px;
-      padding: 0 9px;
+    .public-topbar .brand {
+      min-height: 44px;
     }
 
     .public-topbar .theme-btn {
-      width: 36px;
-      height: 36px;
+      width: 40px;
+      height: 40px;
+      margin-left: auto;
+    }
+
+    .public-nav {
+      order: 3;
+      flex-basis: 100%;
+      justify-content: flex-start;
+      margin: 0 calc(-1 * var(--space-3));
+      padding: 0 var(--space-3);
+      border-top: 1px solid var(--hairline);
+      scroll-padding-inline: var(--space-3);
+    }
+
+    .public-nav a {
+      min-height: 44px;
+      padding: 0 10px;
+      font-size: 10.5px;
     }
   }
 
@@ -776,10 +774,10 @@
       padding: 0 2px;
     }
     .page {
-      padding: 16px 12px 40px;
+      padding: 16px 16px calc(40px + env(safe-area-inset-bottom));
     }
     .page-landing {
-      padding-inline: 12px;
+      padding-inline: 16px;
     }
   }
 

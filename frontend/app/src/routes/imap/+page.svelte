@@ -218,11 +218,11 @@
     {/if}
 
     <div class="actions">
-      <Button type="button" variant="outline" loading={busy === 'test'} disabled={!!busy} onclick={testConnection}>
+      <Button type="button" variant="outline" eye loading={busy === 'test'} disabled={!!busy} onclick={testConnection}>
         Bağlantıyı test et
       </Button>
       <Button type="submit" variant="primary" loading={busy === 'save'} disabled={!!busy}>Kaydet</Button>
-      <Button type="button" variant="ink" loading={busy === 'sync'} disabled={!!busy} onclick={sync}>
+      <Button type="button" variant="ink" eye loading={busy === 'sync'} disabled={!!busy} onclick={sync}>
         Şimdi senkronize et
       </Button>
     </div>
@@ -386,6 +386,16 @@
     flex-wrap: wrap;
     gap: var(--space-3);
     margin-top: var(--space-4);
+  }
+
+  @media (max-width: 560px) {
+    .form {
+      padding: 18px 14px;
+    }
+
+    .actions :global(.btn) {
+      flex: 1 1 100%;
+    }
   }
 
   .permission-card {

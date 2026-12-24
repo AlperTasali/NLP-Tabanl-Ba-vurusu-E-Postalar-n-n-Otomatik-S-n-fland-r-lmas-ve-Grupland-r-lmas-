@@ -5,6 +5,7 @@
   import BrandMark from '#lib/components/BrandMark.svelte';
   import CategoryChip from '#lib/components/CategoryChip.svelte';
   import CategoryIcon from '#lib/components/CategoryIcon.svelte';
+  import EyeGlyph from '#lib/components/EyeGlyph.svelte';
   import { api } from '#lib/api.js';
   import { templatesForProfile } from '#lib/mailTemplates.js';
   import { TERMINAL_PREFIX, detailLines, timeOf } from '#lib/processing.js';
@@ -460,7 +461,7 @@
 <div class="exhibition" bind:this={rootEl}>
   <header class="exh-header">
     <div class="brand-block">
-      <BrandMark size={32} />
+      <BrandMark size={32} animated />
       <div class="brand-copy">
         <span class="mono-label kicker">TASNİF · Sergi Modu</span>
         <h1 class="display page-title">Canlı Pipeline</h1>
@@ -487,6 +488,7 @@
         {running ? 'Duraklat' : 'Başlat'}
       </button>
       <button type="button" class="ctrl-btn ctrl-red" onclick={() => tick(true)}>
+        <EyeGlyph size={16} animated={polling} />
         Şimdi Çek
       </button>
       <button type="button" class="ctrl-btn" onclick={toggleFullscreen}>
@@ -582,7 +584,7 @@
   <div class="exh-grid">
     <section class="terminal-panel" aria-label="Canlı pipeline terminali">
       <div class="panel-head terminal-head">
-        <span class="mono-label term-title">Canlı pipeline</span>
+        <span class="mono-label term-title"><EyeGlyph size={15} animated={running} /> Canlı pipeline</span>
         <span class="term-count">{events.length} satır · {running ? 'takip ediliyor' : 'duraklatıldı'}</span>
       </div>
       <div class="terminal-body" bind:this={terminalEl}>
@@ -610,7 +612,7 @@
           aria-label="Son sınıflandırılan kart"
         >
           <div class="spot-head">
-            <span class="mono-label spot-kicker">Son sınıflandırılan</span>
+            <span class="mono-label spot-kicker"><EyeGlyph size={14} /> Son sınıflandırılan</span>
             {#if isNew(spot)}<span class="new-badge">YENİ</span>{/if}
             {#if spot.source === 'stand'}
               <span class="source-flag mono-label">Ziyaretçi</span>
@@ -820,6 +822,10 @@
   }
 
   .ctrl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
     min-height: 40px;
     padding: 0 12px;
     border: 1px solid var(--ink);
@@ -831,14 +837,23 @@
     font-weight: 600;
     letter-spacing: 0.04em;
     transition:
-      background-color 0.12s ease,
-      color 0.12s ease,
-      border-color 0.12s ease;
+      background-color 0.14s ease,
+      color 0.14s ease,
+      border-color 0.14s ease,
+      transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.14s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .ctrl-btn:hover:not(:disabled) {
     background: var(--ink);
     color: var(--paper);
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 var(--hard-shadow);
+  }
+
+  .ctrl-btn:active:not(:disabled) {
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0 var(--hard-shadow);
   }
 
   .ctrl-btn:focus-visible,
@@ -1056,6 +1071,9 @@
 
   .term-title {
     color: #f4f0e6;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
   }
 
   .term-count {
@@ -1181,6 +1199,9 @@
 
   .spot-kicker {
     color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
 
   .spot-time {
@@ -1434,12 +1455,56 @@
   }
 
   @media (max-width: 680px) {
+    .exhibition {
+      gap: 10px;
+    }
+
     .brand-block {
       flex-wrap: wrap;
     }
 
     .loop-state {
       margin-left: 0;
+    }
+
+    .exh-console {
+      padding: 10px;
+      gap: 10px;
+    }
+
+    .console-left {
+      flex-basis: 100%;
+    }
+
+    .qr-box :global(svg) {
+      width: 64px;
+      height: 64px;
+    }
+
+    .console-right {
+      width: 100%;
+    }
+
+    .stand-controls {
+      width: 100%;
+    }
+
+    .stand-controls .ctrl-btn,
+    .header-actions .ctrl-btn {
+      flex: 1 1 auto;
+    }
+
+    .terminal-head {
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .spot-card {
+      padding: 12px;
+    }
+
+    .spot-subject {
+      font-size: 20px;
     }
 
     .board-feed {
