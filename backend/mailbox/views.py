@@ -61,16 +61,6 @@ def _get_config_or_none(request):
     return ImapCompanyConfig.objects.filter(company=company).first()
 
 
-def _require_admin(request):
-    role_code = getattr(request.user.role, "code", None) if request.user.role else None
-    if role_code != "admin":
-        return Response(
-            {"detail": "IMAP ayarları yalnızca şirket yöneticisine açıktır."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
-    return None
-
-
 def _build_imap_config(company_config, overrides=None):
     overrides = overrides or {}
     saved_host = company_config.host if company_config else ""
@@ -118,9 +108,6 @@ class ImapSettingsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        denied = _require_admin(request)
-        if denied:
-            return denied
         config = _get_config_or_none(request)
         if config is None:
             return Response(
@@ -140,9 +127,6 @@ class ImapSettingsView(APIView):
     def put(self, request):
         from applications.demo import demo_guard
 
-        denied = _require_admin(request)
-        if denied:
-            return denied
         denied = demo_guard(request)
         if denied:
             return denied
@@ -204,9 +188,6 @@ class ImapTestConnectionView(APIView):
     def post(self, request):
         from applications.demo import demo_guard
 
-        denied = _require_admin(request)
-        if denied:
-            return denied
         denied = demo_guard(request)
         if denied:
             return denied
@@ -281,9 +262,6 @@ class ImapSyncView(APIView):
     def post(self, request):
         from applications.demo import demo_guard
 
-        denied = _require_admin(request)
-        if denied:
-            return denied
         denied = demo_guard(request)
         if denied:
             return denied

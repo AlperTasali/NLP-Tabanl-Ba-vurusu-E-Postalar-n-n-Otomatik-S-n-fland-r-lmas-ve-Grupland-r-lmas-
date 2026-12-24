@@ -131,9 +131,7 @@
         <a href="/applications" class:active={isActive('/applications')} aria-current={isActive('/applications') ? 'page' : undefined}>Başvurular</a>
         <a href="/test-email" class:active={isActive('/test-email')} aria-current={isActive('/test-email') ? 'page' : undefined}>Test E-postası</a>
         <a href="/logs" class:active={isActive('/logs')} aria-current={isActive('/logs') ? 'page' : undefined}>İşlem Günlüğü</a>
-        {#if $session.user.role_code === 'admin'}
-          <a href="/imap" class:active={isActive('/imap')} aria-current={isActive('/imap') ? 'page' : undefined}>IMAP</a>
-        {/if}
+        <a href="/imap" class:active={isActive('/imap')} aria-current={isActive('/imap') ? 'page' : undefined}>IMAP</a>
         <a href="/profile" class:active={isActive('/profile')} aria-current={isActive('/profile') ? 'page' : undefined}>Şirket</a>
         {#if $taxonomy.profile === 'custom'}
           <a href="/workspace" class:active={isActive('/workspace')} aria-current={isActive('/workspace') ? 'page' : undefined}>Atölye</a>

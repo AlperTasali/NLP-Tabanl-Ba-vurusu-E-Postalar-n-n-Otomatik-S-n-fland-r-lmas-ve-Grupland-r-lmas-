@@ -556,8 +556,8 @@
     <div class="toolbar-actions">
       {#if $session.user?.role_code === 'admin'}
         <Button type="button" variant="outline" loading={exportBusy} onclick={exportCsv}>CSV indir</Button>
-        <Button type="button" variant="outline" loading={syncBusy} onclick={syncNow}>Senkronize et</Button>
       {/if}
+      <Button type="button" variant="outline" loading={syncBusy} onclick={syncNow}>Senkronize et</Button>
     </div>
   </div>
 </form>

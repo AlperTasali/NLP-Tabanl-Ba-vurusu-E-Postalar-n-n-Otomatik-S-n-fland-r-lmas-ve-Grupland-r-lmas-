@@ -152,13 +152,18 @@
         url,
       };
     } else if (mailboxAddress && /^\S+@\S+\.\S+$/.test(mailboxAddress)) {
-      const url = `mailto:${mailboxAddress}?subject=Sergi%20Testi`;
+      // Başlık/gövde, HR profilindeki iş başvurusu ön filtresinden geçecek şekilde hazırlanır.
+      const mailSubject = encodeURIComponent('İş Başvurusu · Sergi Testi');
+      const mailBody = encodeURIComponent(
+        'Merhaba, sergi standından başvurum. Bu maili canlı pipeline akışını denemek için gönderiyorum.',
+      );
+      const url = `mailto:${mailboxAddress}?subject=${mailSubject}&body=${mailBody}`;
       target = url;
       meta = {
         mode: 'mail',
         label: 'Sergi postası',
         address: mailboxAddress,
-        hint: 'QR’ı okutup bu adrese mail at → ekranda kart olarak belirsin.',
+        hint: 'QR’ı okutup bu adrese mail at → terminalde adım adım işlenişi ve kartını gör.',
         url,
       };
     }

@@ -373,16 +373,14 @@ class ImapSettingsApiTests(TestCase):
         config = ImapCompanyConfig.objects.get(company=self.company_a)
         self.assertEqual(config.host, "imap.ornek.com")
 
-    def test_non_admin_cannot_access_imap_endpoints(self):
+    def test_any_company_user_can_access_imap_endpoints(self):
         plain = Role.objects.create(code="user", name="User")
         self.user_a.role = plain
         self.user_a.save(update_fields=["role"])
         res = self.client.get("/api/mailbox/settings/")
-        self.assertEqual(res.status_code, 403)
+        self.assertEqual(res.status_code, 200)
         res = self.client.post("/api/mailbox/sync/", {}, format="json")
-        self.assertEqual(res.status_code, 403)
-        res = self.client.post("/api/mailbox/test-connection/", {}, format="json")
-        self.assertEqual(res.status_code, 403)
+        self.assertEqual(res.status_code, 400)  # ayar yok: 403 değil
 
     def test_private_imap_hosts_rejected(self):
         from .security import InvalidImapHost, validate_imap_host
