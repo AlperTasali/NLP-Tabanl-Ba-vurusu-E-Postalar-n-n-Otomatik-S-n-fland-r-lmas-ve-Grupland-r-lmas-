@@ -10,7 +10,7 @@
   let gazeY = $state(0);
 
   function handlePointerMove(event) {
-    if (!svgEl || eyeClosed) return;
+    if (!svgEl) return;
     const rect = svgEl.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const dx = event.clientX - (rect.left + rect.width / 2);
@@ -24,10 +24,15 @@
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reduced) return;
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    // Mobilde tek dokunuşta da göz dokunulan noktaya baksın
+    window.addEventListener('pointerdown', handlePointerMove, { passive: true });
   });
 
   onDestroy(() => {
-    if (animated) window.removeEventListener('pointermove', handlePointerMove);
+    if (animated) {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerdown', handlePointerMove);
+    }
   });
 </script>
 
