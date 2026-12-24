@@ -112,7 +112,7 @@
   {#if $session.user}
     <header class="topbar">
       <a class="brand" href="/" aria-label="Ana sayfa">
-        <BrandMark size={28} />
+        <BrandMark size={28} animated />
         <span class="brand-word">TASNİF</span>
         <span
           class="profile-badge badge-{$taxonomy.profile === 'student'
@@ -182,7 +182,7 @@
   {:else}
     <header class="public-topbar">
       <a class="brand" href="/" aria-label="TASNİF ana sayfa">
-        <BrandMark size={26} />
+        <BrandMark size={26} animated />
         <span class="brand-word">TASNİF</span>
       </a>
       <nav class="public-nav" aria-label="Genel menü">

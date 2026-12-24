@@ -1,5 +1,8 @@
 <script>
+  import { passwordFocused } from '../passwordFocus.js';
+
   let { size = 28, animated = false, class: className = '' } = $props();
+  const eyeClosed = $derived(animated && $passwordFocused);
 </script>
 
 <!-- TASNİF amblemi: zarfla gelen göz + prizma kanalı (yeni zarf-kapaklı tasarım) -->
@@ -25,18 +28,37 @@
     <polygon points="20.7,28.5 25.4,28.5 45.5,51.7 40.3,51.7" fill="#16233F" stroke="#171410" stroke-width="2.6" />
     <polygon points="27.5,28.5 33.1,28.5 51.7,48.8 51.7,51.7 48.2,51.7" fill="#E0A800" stroke="#171410" stroke-width="2.6" />
     <polygon points="35.1,28.5 40.4,28.5 51.7,40.3 51.7,45.7" fill="#D92B1F" stroke="#171410" stroke-width="2.6" />
-    <g class="brand-eye">
-      <path
-        d="M 15.4 26.5 Q 20.5 20.9 26.8 20.3 Q 33.2 20.5 38.2 26.9 Q 33 32.5 26.4 33 Q 19.8 32.6 15.4 26.5 Z"
-        fill="#F4F0E6"
-        stroke="#171410"
-        stroke-width="2.5"
-        stroke-linejoin="round"
-      />
-      <circle cx="27.1" cy="26.55" r="5.45" fill="#D92B1F" stroke="#171410" stroke-width="1.35" />
-      <circle cx="27.1" cy="26.55" r="2.15" fill="#171410" />
-      <polygon points="27.45,25.95 29.45,24.65 29.95,26.55" fill="#F4F0E6" />
-    </g>
+    {#if eyeClosed}
+      <g class="brand-eye closed">
+        <path
+          d="M 15.8 27 Q 26.8 34 37.8 27.2"
+          fill="none"
+          stroke="#171410"
+          stroke-width="2.6"
+          stroke-linecap="round"
+        />
+        <path
+          d="M 19.4 29.8 L 18.2 32.3 M 24 31.4 L 23.5 34 M 28.8 31.8 L 28.8 34.4 M 33.6 30.8 L 34.4 33.3 M 37.2 28.8 L 38.6 30.9"
+          fill="none"
+          stroke="#171410"
+          stroke-width="1.7"
+          stroke-linecap="round"
+        />
+      </g>
+    {:else}
+      <g class="brand-eye open">
+        <path
+          d="M 15.4 26.5 Q 20.5 20.9 26.8 20.3 Q 33.2 20.5 38.2 26.9 Q 33 32.5 26.4 33 Q 19.8 32.6 15.4 26.5 Z"
+          fill="#F4F0E6"
+          stroke="#171410"
+          stroke-width="2.5"
+          stroke-linejoin="round"
+        />
+        <circle cx="27.1" cy="26.55" r="5.45" fill="#D92B1F" stroke="#171410" stroke-width="1.35" />
+        <circle cx="27.1" cy="26.55" r="2.15" fill="#171410" />
+        <polygon points="27.45,25.95 29.45,24.65 29.95,26.55" fill="#F4F0E6" />
+      </g>
+    {/if}
   </g>
   <rect x="11.45" y="11.45" width="41.1" height="41.1" fill="none" stroke="#171410" stroke-width="1.9" />
 </svg>
@@ -48,16 +70,33 @@
     transform-origin: center;
   }
 
-  .brand-mark.animated .brand-eye {
-    animation: brand-blink 7s ease-in-out infinite;
+  .brand-eye.closed {
+    animation: brand-eye-close 180ms var(--ease-out-expo, ease-out) both;
   }
 
-  @keyframes brand-blink {
-    0%, 91%, 100% {
+  .brand-eye.open {
+    animation: brand-eye-open 180ms var(--ease-out-expo, ease-out) both;
+  }
+
+  @keyframes brand-eye-close {
+    from {
       transform: scaleY(1);
+      opacity: 0.5;
     }
-    94%, 96% {
-      transform: scaleY(0.08);
+    to {
+      transform: scaleY(1);
+      opacity: 1;
+    }
+  }
+
+  @keyframes brand-eye-open {
+    from {
+      transform: scaleY(0.25);
+      opacity: 0.5;
+    }
+    to {
+      transform: scaleY(1);
+      opacity: 1;
     }
   }
 </style>

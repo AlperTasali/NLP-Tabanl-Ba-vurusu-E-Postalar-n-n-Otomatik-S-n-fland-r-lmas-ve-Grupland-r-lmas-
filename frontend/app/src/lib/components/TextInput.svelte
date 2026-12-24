@@ -1,4 +1,7 @@
 <script>
+  import { onDestroy } from 'svelte';
+
+  import { passwordFocused, syncPasswordFocus } from '../passwordFocus.js';
   import EyeGlyph from './EyeGlyph.svelte';
 
   let {
@@ -19,6 +22,20 @@
   const effectiveType = $derived(
     type === 'password' && showPassword ? 'text' : type,
   );
+  const isPassword = $derived(type === 'password');
+
+  function handleFocus() {
+    if (isPassword) passwordFocused.set(true);
+  }
+
+  function handleBlur() {
+    if (!isPassword) return;
+    setTimeout(syncPasswordFocus, 0);
+  }
+
+  onDestroy(() => {
+    if (isPassword) setTimeout(syncPasswordFocus, 0);
+  });
 </script>
 
 <div class="field">
@@ -47,6 +64,9 @@
         {required}
         {disabled}
         autocomplete={autocomplete}
+        data-password-field={isPassword ? 'true' : undefined}
+        onfocus={handleFocus}
+        onblur={handleBlur}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={error ? `${inputId}-error` : undefined}
       />
