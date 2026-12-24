@@ -63,7 +63,7 @@
   {#if !$session.user}
     <header class="landing-bar">
       <a class="brand" href="/" aria-label="TASNİF ana sayfa">
-        <BrandMark size={34} animated />
+        <BrandMark size={68} animated />
         <span class="brand-word">TASNİF</span>
       </a>
       <nav class="landing-nav" aria-label="Genel menü">
@@ -181,13 +181,20 @@
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: 12px;
+    gap: 14px;
     color: var(--ink);
     text-decoration: none;
   }
 
   .brand :global(svg) {
     flex: 0 0 auto;
+  }
+
+  @media (max-width: 720px) {
+    .landing-bar .brand :global(svg) {
+      width: 56px;
+      height: 56px;
+    }
   }
 
   .brand-word {
