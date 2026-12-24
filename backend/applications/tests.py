@@ -785,11 +785,25 @@ class StudentInboxTests(TestCase):
         )
 
     def test_imap_filter_differs_by_profile(self):
-        from mailbox.imap_service import _should_skip_message
+        from mailbox.imap_service import ParsedEmail, _should_skip_message
 
-        parsed = self._parsed()
-        self.assertTrue(_should_skip_message(self.hr_company, parsed))
-        self.assertFalse(_should_skip_message(self.student_company, parsed))
+        promo = self._parsed()
+        self.assertTrue(_should_skip_message(self.hr_company, promo))
+        self.assertTrue(_should_skip_message(self.student_company, promo))
+
+        academic = ParsedEmail(
+            uid=2,
+            message_id="<sinav@uni.local>",
+            sender_name="Öğrenci İşleri",
+            sender_email="ogrenciisleri@uni.edu.tr",
+            subject="BIL 201 Vize Sınavı Programı",
+            sent_at=None,
+            body_text="Sınav 14 Ocak saat 10.00'da A-201 salonunda yapılacaktır.",
+            body_html="",
+            clean_text="Sınav 14 Ocak saat 10.00'da A-201 salonunda yapılacaktır.",
+        )
+        self.assertTrue(_should_skip_message(self.hr_company, academic))
+        self.assertFalse(_should_skip_message(self.student_company, academic))
 
     def test_student_classification_uses_student_taxonomy(self):
         from .classifier import classify

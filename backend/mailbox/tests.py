@@ -557,3 +557,187 @@ class BackendP0RegressionTests(TestCase):
         self.assertFalse(
             _is_duplicate_integrity_error(IntegrityError("FOREIGN KEY constraint failed"))
         )
+
+class ProfileAndTemplateFilterTests(TestCase):
+    """Profil ve Atölye şablonu filtreleri: ilgisiz kutuyu Kanban'a dökmemeli."""
+
+    def _parsed(self, **overrides):
+        data = {
+            "uid": 1,
+            "message_id": "<f@ornek.com>",
+            "sender_name": "Gönderen",
+            "sender_email": "bilgi@ornek.com",
+            "subject": "",
+            "sent_at": None,
+            "body_text": "",
+            "body_html": "",
+            "clean_text": "",
+        }
+        data.update(overrides)
+        return ParsedEmail(**data)
+
+    def test_student_filters_promos_but_keeps_academic_mail(self):
+        from .imap_service import _should_skip_message
+
+        company = Company.objects.create(
+            name="Öğrenci Filtre", email="ogrenci-filtre@test.com",
+            workspace_profile="student",
+        )
+        promo = self._parsed(
+            sender_email="bulten@magaza.com",
+            subject="Bu hafta kampanya",
+            body_text="İndirim var",
+            clean_text="İndirim var",
+        )
+        self.assertTrue(_should_skip_message(company, promo))
+
+        exam = self._parsed(
+            sender_email="hoca@uni.edu.tr",
+            subject="Vize sınavı duyurusu",
+            body_text="Sınav programı ektedir.",
+            clean_text="Sınav programı ektedir.",
+        )
+        self.assertFalse(_should_skip_message(company, exam))
+
+        external_exam = self._parsed(
+            sender_email="hoca@gmail.com",
+            subject="Ödev teslim tarihi",
+            body_text="Laboratuvar raporu uzatıldı.",
+            clean_text="Laboratuvar raporu uzatıldı.",
+        )
+        self.assertFalse(_should_skip_message(company, external_exam))
+
+    def test_custom_template_matches_category_rules(self):
+        from applications.models import WorkspaceCategory, WorkspaceSettings
+        from .imap_service import _should_skip_message
+
+        company = Company.objects.create(
+            name="Custom Şablon", email="custom-sablon@test.com",
+            workspace_profile="custom",
+        )
+        WorkspaceSettings.objects.create(
+            company=company,
+            allowed_domains=[],
+            blocked_patterns=["unsubscribe", "newsletter"],
+            require_attachment=False,
+        )
+        WorkspaceCategory.objects.create(
+            company=company,
+            code="CUSTOM_1",
+            label="Fatura",
+            description="Fatura ve ödeme bildirimleri",
+            color_key="backend",
+            keywords=["fatura", "ödeme"],
+            sender_patterns=["@banka.com"],
+            position=1,
+        )
+        WorkspaceCategory.objects.create(
+            company=company,
+            code="CUSTOM_2",
+            label="Teklif",
+            description="Yeni iş teklifi",
+            color_key="data",
+            keywords=["teklif"],
+            sender_patterns=[],
+            position=2,
+        )
+
+        keyword_mail = self._parsed(subject="Aralık faturası", body_text="Fatura ektedir.")
+        self.assertFalse(_should_skip_message(company, keyword_mail))
+
+        sender_mail = self._parsed(
+            sender_email="bildirim@banka.com", subject="Hesap hareketi", body_text="Bilgi"
+        )
+        self.assertFalse(_should_skip_message(company, sender_mail))
+
+        irrelevant = self._parsed(
+            sender_email="promo@magaza.com",
+            subject="Kampanya indirimi",
+            body_text="Hemen kaçırma",
+        )
+        self.assertTrue(_should_skip_message(company, irrelevant))
+
+        blocked = self._parsed(
+            subject="Fatura bilgisi", body_text="Abonelikten çıkın",
+            sender_email="newsletter@banka.com",
+        )
+        self.assertTrue(_should_skip_message(company, blocked))
+
+    def test_github_template_accepts_github_skips_unrelated(self):
+        from applications.models import WorkspaceCategory, WorkspaceSettings
+        from applications.workspace import TEMPLATES
+        from .imap_service import _should_skip_message
+
+        company = Company.objects.create(
+            name="GitHub Filtre", email="github-filtre@test.com",
+            workspace_profile="custom",
+        )
+        template = TEMPLATES["github"]
+        WorkspaceSettings.objects.create(company=company, **template["settings"])
+        for index, item in enumerate(template["categories"], start=1):
+            WorkspaceCategory.objects.create(
+                company=company,
+                code=f"CUSTOM_{index}",
+                label=item["label"],
+                description=item["description"],
+                color_key=item["color_key"],
+                keywords=item["keywords"],
+                sender_patterns=item["sender_patterns"],
+                position=index,
+            )
+
+        github_mail = self._parsed(
+            sender_email="notifications@github.com",
+            subject="[repo] Pull request #42: fix filter",
+            body_text="A new pull request was opened.",
+            clean_text="A new pull request was opened.",
+        )
+        self.assertFalse(_should_skip_message(company, github_mail))
+
+        unrelated = self._parsed(
+            sender_email="bulten@magaza.com",
+            subject="Hafta sonu indirimi",
+            body_text="Kampanya başladı.",
+            clean_text="Kampanya başladı.",
+        )
+        self.assertTrue(_should_skip_message(company, unrelated))
+
+    def test_custom_requires_attachment_when_configured(self):
+        from applications.models import WorkspaceCategory, WorkspaceSettings
+        from .imap_service import _should_skip_message
+
+        company = Company.objects.create(
+            name="Ek Filtre", email="ek-filtre@test.com",
+            workspace_profile="custom",
+        )
+        WorkspaceSettings.objects.create(
+            company=company, allowed_domains=[], blocked_patterns=[], require_attachment=True
+        )
+        WorkspaceCategory.objects.create(
+            company=company,
+            code="CUSTOM_1",
+            label="Başvuru",
+            description="Başvuru ve CV",
+            color_key="frontend",
+            keywords=["başvuru"],
+            sender_patterns=[],
+            position=1,
+        )
+        no_file = self._parsed(subject="Başvuru", body_text="Merhaba")
+        self.assertTrue(_should_skip_message(company, no_file))
+        with_file = self._parsed(
+            subject="Başvuru",
+            body_text="Merhaba",
+            attachments=[{"filename": "cv.pdf", "content_type": "application/pdf", "data": b"%PDF"}],
+        )
+        self.assertFalse(_should_skip_message(company, with_file))
+
+    def test_unconfigured_custom_workspace_skips_mailbox(self):
+        from .imap_service import _should_skip_message
+
+        company = Company.objects.create(
+            name="Kurulumsuz Custom", email="bos-custom@test.com",
+            workspace_profile="custom",
+        )
+        parsed = self._parsed(subject="Rastgele mail", body_text="Merhaba")
+        self.assertTrue(_should_skip_message(company, parsed))

@@ -30,6 +30,11 @@ from applications.models import (
 from applications.statuses import default_status_key
 from companies.models import Company
 
+from .filters import (
+    _looks_like_job_application,
+    _should_skip_message,
+    build_message_filter,
+)
 from .models import ImapCursor
 from .security import (
     InvalidImapHost,
@@ -684,138 +689,7 @@ def _cleanup_saved_files(rows):
             logger.warning("Sahipsiz ek temizlenemedi", exc_info=True)
 
 
-# ---------------------------------------------------------------- Başvuru filtresi (v2)
-# Kural (herhangi biri yeterli):  a) belge eki (PDF/TXT/DOC…)  b) konuda güçlü
-# başvuru ifadesi  c) gövdenin ilk 800 karakterinde başvuru niyeti.
-# Buna karşılık bülten/bildirim gönderenleri (no-reply, newsletter,
-# notifications…) kural b/c'yi geçemez; belge eki varsa her zaman geçer.
-# Gerekçe: v1 gövde genelinde geniş kelime taraması yaptığı için pazarlama
-# maillerinin alt bilgi metinlerindeki "career/position/application"
-# kelimeleri yanlış pozitif üretiyordu (canlı kutuda 30/30 çöp geçti).
-SUBJECT_KEYWORDS = (
-    "başvuru",
-    "basvuru",
-    "özgeçmiş",
-    "ozgecmis",
-    "resume",
-    "application",
-    "applied",
-    "cv",
-)
-
-BODY_INTENT_PHRASES = (
-    # Birinci sahis niyet: "son basvuru tarihi" gibi duyuru dili gecemez
-    "başvuruyorum",
-    "başvurmak istiyorum",
-    "başvurum",
-    "başvuruda bulunuyorum",
-    "özgeçmiş",
-    "ozgecmis",
-    "cv'm",
-    "ekteki cv",
-    "adayım",
-    "i am applying",
-    "i'm applying",
-    "applying for",
-    "apply for the",
-    "my resume",
-    "application for",
-)
-
-# Bülten/bildirim gönderen kalıpları (kullanıcı adı + alan adı birlikte)
-SENDER_DENY_SUBSTRINGS = (
-    "no-reply",
-    "noreply",
-    "donotreply",
-    "do-not-reply",
-    "newsletter",
-    "notification",
-    "mailer-daemon",
-    "postmaster",
-)
-
-_DOCUMENT_CONTENT_TYPES = {
-    "application/pdf",
-    "text/plain",
-    "application/msword",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "application/vnd.oasis.opendocument.text",
-    "application/rtf",
-}
-
-_DOCUMENT_EXTENSIONS = (".pdf", ".txt", ".doc", ".docx", ".odt", ".rtf")
-
-
-def _filter_normalize(text: str) -> str:
-    return (text or "").replace("İ", "i").replace("I", "ı").lower()
-
-
-def _has_document_attachment(parsed: ParsedEmail) -> bool:
-    for item in parsed.attachments or []:
-        filename = _filter_normalize(item.get("filename", ""))
-        if item.get("content_type") in _DOCUMENT_CONTENT_TYPES or filename.endswith(
-            _DOCUMENT_EXTENSIONS
-        ):
-            return True
-    return False
-
-
-def _looks_like_job_application(parsed: ParsedEmail) -> bool:
-    """Hızlı ön eleme; bkz. bölüm başlığı. Yanlış pozitif kabul,
-    yanlış negatif (kaçan gerçek başvuru) kabul edilmez."""
-    if _has_document_attachment(parsed):
-        return True
-
-    sender = _filter_normalize(parsed.sender_email)
-    if any(pattern in sender for pattern in SENDER_DENY_SUBSTRINGS):
-        return False
-
-    subject = _filter_normalize(parsed.subject)
-    if any(keyword in subject for keyword in SUBJECT_KEYWORDS):
-        return True
-
-    body_head = _filter_normalize((parsed.clean_text or parsed.body_text or "")[:800])
-    return any(phrase in body_head for phrase in BODY_INTENT_PHRASES)
-
-
 # ---------------------------------------------------------------- Ana akış
-def _should_skip_message(company: Company, parsed: ParsedEmail) -> bool:
-    """İş başvurusu filtresi yalnızca hr profilinde uygulanır.
-
-    Öğrenci profilinde genel postalar (bülten/reklam dahil) sınıflandırılmak
-    üzere geçer; böylece "Bülten & Gürültü" şeridi de canlı görünür.
-    """
-    profile = getattr(company, "workspace_profile", "hr")
-    if profile == "student":
-        return False
-    if profile == "custom":
-        settings_obj = getattr(company, "workspace_settings", None)
-        if settings_obj is None:
-            return False
-        sender = (parsed.sender_email or "").lower()
-        subject = (parsed.subject or "").lower()
-        for pattern in settings_obj.blocked_patterns or []:
-            pat = (pattern or "").lower()
-            if pat and (pat in sender or pat in subject):
-                return True
-        allowed = [
-            d.strip().lower().lstrip("@")
-            for d in (settings_obj.allowed_domains or [])
-            if d and d.strip()
-        ]
-        if allowed:
-            sender_domain = sender.rsplit("@", 1)[1] if "@" in sender else ""
-            if not any(
-                sender_domain == domain or sender_domain.endswith("." + domain)
-                for domain in allowed
-            ):
-                return True
-        if settings_obj.require_attachment and not parsed.attachments:
-            return True
-        return False
-    return not _looks_like_job_application(parsed)
-
-
 def fetch_new_emails(company: Company, config: ImapConfig, limit: int = 100) -> dict:
     """İmleçten sonraki ``limit`` postayı eski→yeni işler; başvuru filtresi uygular.
 
@@ -853,6 +727,7 @@ def fetch_new_emails(company: Company, config: ImapConfig, limit: int = 100) -> 
         uids = sorted(
             (int(u) for u in data[0].split() if int(u) >= start)
         )[:limit]
+        should_skip = build_message_filter(company)
 
         for uid in uids:
             try:
@@ -868,7 +743,7 @@ def fetch_new_emails(company: Company, config: ImapConfig, limit: int = 100) -> 
                     break
                 summary["fetched"] += 1
                 parsed = parse_email(uid, raw)
-                if _should_skip_message(company, parsed):
+                if should_skip(parsed):
                     summary["filtered"] += 1
                     processed_uid = uid
                     continue
