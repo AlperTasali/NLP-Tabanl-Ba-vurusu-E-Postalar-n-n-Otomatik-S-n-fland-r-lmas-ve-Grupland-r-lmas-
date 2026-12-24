@@ -5,6 +5,7 @@
   import BrandMark from '#lib/components/BrandMark.svelte';
   import Button from '#lib/components/Button.svelte';
   import TextInput from '#lib/components/TextInput.svelte';
+  import { DEMO_ACCOUNTS } from '#lib/demoAccounts.js';
   import { login } from '#lib/store.js';
 
   let email = $state('');
@@ -15,12 +16,7 @@
 
   async function quickLogin(kind) {
     if (loading || quickBusy) return;
-    const creds =
-      kind === 'student'
-        ? { email: 'ogrenci@demo.test', password: 'OgrenciDemo123!' }
-        : kind === 'custom'
-          ? { email: 'atolye@demo.test', password: 'AtolyeDemo123!' }
-          : { email: 'demo@basvuru.test', password: 'GucluParola123!' };
+    const creds = DEMO_ACCOUNTS[kind] ?? DEMO_ACCOUNTS.hr;
     email = creds.email;
     password = creds.password;
     error = '';
@@ -102,7 +98,7 @@
       </div>
     </div>
 
-    <p class="footer-line">
+    <p class="form-footer">
       Hesabın yok mu?
       <a href="/register">Kayıt ol</a>
     </p>
@@ -110,23 +106,8 @@
 </div>
 
 <style>
-  .back-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 36px;
-    margin-bottom: 10px;
-    color: var(--muted);
-    text-decoration: none;
-  }
-
-  .back-link:hover {
-    color: var(--ink);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-
   .login-wrap {
-    border: var(--border);
+    border: 1px solid var(--hairline);
     background: var(--card);
   }
 
@@ -135,7 +116,7 @@
     color: var(--ink);
     text-align: center;
     padding: var(--space-6) var(--space-4) var(--space-5);
-    border-bottom: var(--border);
+    border-bottom: 1px solid var(--hairline);
     position: relative;
     overflow: hidden;
   }
@@ -153,7 +134,7 @@
   }
 
   .hero-title {
-    font-size: 44px;
+    font-size: var(--text-2xl);
     margin-top: var(--space-3);
     color: var(--ink);
   }
@@ -163,7 +144,6 @@
     color: var(--muted);
     line-height: 1.5;
   }
-  .login-wrap { border: 1px solid var(--hairline); }
 
   .form {
     padding: var(--space-5) var(--space-4) var(--space-6);
@@ -200,16 +180,5 @@
   .demo-row :global(.btn) {
     flex: 1;
     padding: 0 var(--space-2);
-  }
-
-  .footer-line {
-    margin-top: var(--space-4);
-    text-align: center;
-    color: var(--muted);
-  }
-
-  .footer-line a {
-    font-weight: 700;
-    color: var(--signal-text);
   }
 </style>

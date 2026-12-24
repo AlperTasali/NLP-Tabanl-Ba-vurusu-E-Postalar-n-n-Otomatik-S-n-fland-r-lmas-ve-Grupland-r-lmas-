@@ -116,7 +116,7 @@
 
     <Button type="submit" loading={loading} variant="primary">Kayıt ol</Button>
 
-    <p class="footer-line">
+    <p class="form-footer">
       Hesabın var mı?
       <a href="/login">Giriş yap</a>
     </p>
@@ -124,21 +124,6 @@
 </div>
 
 <style>
-  .back-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 36px;
-    margin-bottom: 10px;
-    color: var(--muted);
-    text-decoration: none;
-  }
-
-  .back-link:hover {
-    color: var(--ink);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-
   .reg-brand {
     display: flex;
     align-items: center;
@@ -146,7 +131,7 @@
     gap: var(--space-3);
     padding-bottom: var(--space-4);
     margin-bottom: var(--space-4);
-    border-bottom: var(--border);
+    border-bottom: 1px solid var(--hairline);
   }
 
   .reg-brand-link {
@@ -161,7 +146,7 @@
     font-weight: 900;
     font-stretch: 125%;
     letter-spacing: 0.08em;
-    font-size: 18px;
+    font-size: var(--text-lg);
   }
 
   .reg-tag {
@@ -169,7 +154,7 @@
   }
 
   .page-title {
-    font-size: 28px;
+    font-size: var(--text-xl);
     font-stretch: 115%;
   }
 
@@ -179,7 +164,7 @@
   }
 
   .reg-wrap {
-    border: var(--border);
+    border: 1px solid var(--hairline);
     background: var(--card);
     padding: var(--space-5) var(--space-4);
   }
@@ -188,16 +173,5 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-  }
-
-  .footer-line {
-    margin-top: var(--space-4);
-    text-align: center;
-    color: var(--muted);
-  }
-
-  .footer-line a {
-    font-weight: 700;
-    color: var(--signal-text);
   }
 </style>

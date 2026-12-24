@@ -2,9 +2,10 @@
   import { goto } from '$app/navigation';
 
   import BrandMark from '#lib/components/BrandMark.svelte';
-  import EyeGlyph from '#lib/components/EyeGlyph.svelte';
   import Button from '#lib/components/Button.svelte';
+  import EyeGlyph from '#lib/components/EyeGlyph.svelte';
   import PosterEye from '#lib/components/PosterEye.svelte';
+  import { DEMO_ACCOUNTS } from '#lib/demoAccounts.js';
   import { login, session } from '#lib/store.js';
 
   let demoBusy = $state('');
@@ -14,14 +15,9 @@
     if (demoBusy) return;
     demoBusy = kind;
     demoError = '';
-    const credentials =
-      kind === 'student'
-        ? { email: 'ogrenci@demo.test', password: 'OgrenciDemo123!' }
-        : kind === 'custom'
-          ? { email: 'atolye@demo.test', password: 'AtolyeDemo123!' }
-          : { email: 'demo@basvuru.test', password: 'GucluParola123!' };
+    const creds = DEMO_ACCOUNTS[kind] ?? DEMO_ACCOUNTS.hr;
     try {
-      await login(credentials.email, credentials.password);
+      await login(creds.email, creds.password);
       goto('/applications');
     } catch (err) {
       demoError = err.message || 'Demo girişi başarısız oldu. Lütfen tekrar deneyin.';
@@ -52,7 +48,6 @@
       text: 'Kartları sürükleyin, durum verin, not ekleyin; Atölye profilinde her düzeltme modeli yeniden eğitir.',
     },
   ];
-
 </script>
 
 <svelte:head>
@@ -69,8 +64,8 @@
       <nav class="landing-nav" aria-label="Genel menü">
         <a class="nav-link" href="/discover">Alanını Bul</a>
         <a class="nav-link" href="/downloads/tasnif.apk" download>Android APK</a>
-        <a class="nav-link" href="/login">Giriş yap</a>
-        <a class="nav-link nav-cta" href="/register">Kayıt ol</a>
+        <Button href="/login" variant="outline">Giriş yap</Button>
+        <Button href="/register" variant="ink">Kayıt ol</Button>
       </nav>
     </header>
   {/if}
@@ -123,7 +118,7 @@
     <div class="flow-grid">
       {#each FLOW as step, i}
         <article class="flow-card reveal" style="--d:{i * 90}ms">
-          <span class="display flow-no">{step.no}</span>
+          <span class="flow-no">{step.no}</span>
           <h3 class="headline flow-name">{step.title}</h3>
           <p class="flow-text">{step.text}</p>
         </article>
@@ -166,7 +161,7 @@
   .landing {
     max-width: 1280px;
     margin: 0 auto;
-    padding: 0 0 var(--space-7);
+    padding: 0 0 40px;
   }
 
   .landing-bar {
@@ -174,27 +169,21 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
-    padding: var(--space-4) 64px var(--space-4) 0;
-    border-bottom: var(--border);
+    padding: 16px 60px 16px 0;
+    border-bottom: 1px solid var(--ink);
   }
 
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: 14px;
+    gap: var(--space-3);
+    flex: 0 0 auto;
     color: var(--ink);
     text-decoration: none;
   }
 
   .brand :global(svg) {
     flex: 0 0 auto;
-  }
-
-  @media (max-width: 720px) {
-    .landing-bar .brand :global(svg) {
-      width: 56px;
-      height: 56px;
-    }
   }
 
   .brand-word {
@@ -206,52 +195,42 @@
 
   .landing-nav {
     display: flex;
-    gap: var(--space-4);
-    align-items: center;
     flex-wrap: wrap;
+    align-items: center;
     justify-content: flex-end;
+    gap: var(--space-2) var(--space-5);
   }
 
   .nav-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--muted);
     font-family: var(--font-mono);
-    font-size: 13px;
+    font-size: var(--text-md);
     font-weight: 600;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: var(--ink);
     text-decoration: none;
-    padding: var(--space-2) 0;
+    border-bottom: 1px solid transparent;
+    transition:
+      color 0.12s ease,
+      border-color 0.12s ease;
   }
 
   .nav-link:hover {
-    color: var(--signal-text);
-    text-decoration: underline;
-    text-decoration-thickness: 2px;
-    text-underline-offset: 4px;
+    color: var(--ink);
+    border-bottom-color: var(--ink);
   }
 
-  .nav-cta {
-    border: var(--border);
-    background: var(--ink);
-    color: var(--paper);
-    padding: 8px 12px;
-    min-height: 40px;
-    display: inline-flex;
-    align-items: center;
-    transition: background-color 0.12s ease, color 0.12s ease;
-  }
-
-  .nav-cta:hover {
-    background: var(--signal);
-    border-color: var(--ink);
-    color: #fff;
-    text-decoration: none;
+  .landing-nav :global(.btn) {
+    padding: 0 18px;
   }
 
   .hero {
     display: grid;
-    grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
-    gap: clamp(28px, 5vw, 64px);
+    grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+    gap: clamp(24px, 4vw, 56px);
     align-items: center;
     padding: var(--space-7) 0 var(--space-6);
   }
@@ -260,15 +239,16 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
-    color: var(--signal-text);
-    margin: 0 0 var(--space-4);
+    margin: 0 0 var(--space-3);
+    color: var(--muted);
+    font-size: var(--text-xs);
   }
 
-
   .hero-title {
-    font-size: clamp(46px, 7.4vw, 88px);
-    line-height: 0.98;
     margin: 0 0 var(--space-4);
+    font-size: clamp(42px, 5.9vw, 76px);
+    letter-spacing: 0.005em;
+    line-height: 0.98;
   }
 
   .hero-dot {
@@ -276,34 +256,33 @@
   }
 
   .hero-sub {
-    font-size: 18px;
-    line-height: 1.55;
-    max-width: 52ch;
-    margin: 0 0 var(--space-5);
+    max-width: 50ch;
+    margin: 0 0 var(--space-4);
+    color: var(--muted);
+    font-size: var(--text-base);
+    line-height: 1.6;
   }
 
   .demo-error {
-    color: var(--error-text);
+    margin: 0 0 var(--space-3);
+    padding: var(--space-2) var(--space-3);
     border: 2px solid var(--error-text);
     background: var(--error-bg);
-    padding: var(--space-2) var(--space-3);
-    margin: 0 0 var(--space-3);
+    color: var(--error-text);
+    font-size: var(--text-sm);
   }
 
   .hero-ctas {
     display: flex;
-    gap: var(--space-3);
     flex-wrap: wrap;
     align-items: center;
-  }
-
-  .hero-ctas :global(.btn-ghost) {
-    padding-left: 0;
+    gap: var(--space-3);
   }
 
   .hero-note {
-    color: var(--muted);
     margin: var(--space-3) 0 0;
+    color: var(--muted);
+    font-size: var(--text-xs);
     line-height: 1.6;
   }
 
@@ -317,18 +296,13 @@
     justify-self: end;
   }
 
-
-
-  /* WCAG 2.2.2: hareketli içerik hover/odakta durur */
-
-  .section-title {
-    font-size: 30px;
-    font-stretch: 115%;
-    margin-bottom: var(--space-4);
+  .flow {
+    margin-bottom: var(--space-6);
   }
 
-  .flow {
-    margin-bottom: var(--space-7);
+  .section-title {
+    margin-bottom: var(--space-3);
+    font-size: 24px;
   }
 
   .flow-grid {
@@ -338,73 +312,69 @@
   }
 
   .flow-card {
-    border: var(--border);
-    background: var(--card);
     padding: var(--space-4);
-    transition:
-      transform 0.14s var(--ease-out-expo),
-      box-shadow 0.14s var(--ease-out-expo);
+    border: 1px solid var(--hairline);
+    background: var(--card);
+    transition: border-color 0.12s ease;
   }
 
   .flow-card:hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 5px 5px 0 var(--hard-shadow);
+    border-color: var(--ink);
   }
 
   .flow-no {
-    font-size: 34px;
-    color: var(--signal);
     display: block;
-    line-height: 1;
     margin-bottom: var(--space-2);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-lg);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.02em;
   }
 
   .flow-name {
-    font-size: 19px;
-    margin-bottom: var(--space-2);
+    margin-bottom: var(--space-1);
+    font-size: var(--text-lg);
   }
 
   .flow-text {
     margin: 0;
     color: var(--muted);
-    line-height: 1.55;
+    font-size: var(--text-base);
+    line-height: 1.6;
   }
-
-
-
-
-
-
-
-
-
-
 
   .stats-band {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--space-4);
-    border: var(--border);
-    border-top: 8px solid var(--signal);
-    background: var(--card);
-    padding: var(--space-5) var(--space-4);
     margin-bottom: var(--space-4);
+    padding: var(--space-4);
+    border: 1px solid var(--hairline);
+    border-top: 2px solid var(--ink);
+    background: var(--card);
   }
 
   .big-stat {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--space-1);
+  }
+
+  .big-stat .mono-label {
+    color: var(--muted);
   }
 
   .big-num {
-    font-size: 42px;
+    font-size: var(--text-xl);
     line-height: 1;
   }
 
   .proof-line {
-    color: var(--muted);
     margin: 0 0 var(--space-6);
+    color: var(--muted);
+    font-size: var(--text-xs);
     line-height: 1.6;
   }
 
@@ -414,20 +384,18 @@
   }
 
   .landing-foot {
-    border-top: var(--border);
-    padding-top: var(--space-3);
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: var(--space-3);
-    flex-wrap: wrap;
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--hairline);
     color: var(--muted);
+    font-size: var(--text-xs);
   }
 
   @media (max-width: 1100px) {
-    .flow-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
+    .flow-grid,
     .stats-band {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -449,15 +417,45 @@
     .landing-bar {
       flex-direction: column;
       align-items: flex-start;
-      padding-right: 0;
       gap: var(--space-2);
+      padding: var(--space-3) 56px var(--space-3) 0;
+    }
+
+    .landing-bar .brand :global(svg) {
+      width: 56px;
+      height: 56px;
+    }
+
+    .brand-word {
+      font-size: 21px;
     }
 
     .landing-nav {
-      justify-content: flex-start;
-      gap: var(--space-3);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      justify-content: stretch;
+      justify-items: stretch;
+      gap: var(--space-2) var(--space-3);
+      width: 100%;
     }
 
+    .nav-link {
+      justify-content: flex-start;
+      font-size: var(--text-sm);
+    }
+
+    .landing-nav :global(.btn) {
+      width: 100%;
+      padding: 0 14px;
+    }
+
+    .hero {
+      padding: var(--space-6) 0 var(--space-5);
+    }
+
+    .section-title {
+      font-size: 22px;
+    }
   }
 
   @media (max-width: 560px) {
@@ -466,55 +464,18 @@
       grid-template-columns: 1fr;
     }
 
-    .big-num {
-      font-size: 36px;
+    .hero-ctas {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .section-title {
-      font-size: 26px;
+    .hero-ctas :global(.btn) {
+      width: 100%;
+      padding: 0 var(--space-2);
     }
-  }
 
-  /* sade landing */
-  .landing { max-width: 1240px; padding-bottom: 40px; }
-  .landing-bar { padding: 18px 56px 18px 0; border-bottom: 1px solid var(--ink); }
-  .brand-word { font-size: 23px; letter-spacing: 0.06em; }
-  .landing-nav { gap: 24px; }
-  .nav-link { font-size: 13px; letter-spacing: 0.04em; color: var(--muted); }
-  .nav-link:hover { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--ink); }
-  .nav-cta { border: 1px solid var(--ink); background: var(--ink); color: var(--paper); padding: 10px 16px; font-size: 12.5px; min-height: 46px; }
-  .nav-cta:hover { background: var(--signal); border-color: var(--signal); }
-  .hero { padding: 48px 0 40px; gap: clamp(24px, 4vw, 56px); }
-  .kicker { color: var(--muted); margin-bottom: 14px; font-size: 10.5px; }
-  .hero-title { font-size: clamp(42px, 6.4vw, 76px); letter-spacing: 0.005em; margin-bottom: 16px; }
-  .hero-sub { font-size: 16px; line-height: 1.6; color: var(--muted); max-width: 50ch; margin-bottom: 20px; }
-  .hero-ctas { gap: 10px; }
-  .hero-note { margin-top: 14px; font-size: 11.5px; }
-  .hero-visual { max-width: 640px; }
-  .section-title { font-size: 24px; margin-bottom: 14px; }
-  .flow { margin-bottom: 36px; }
-  .flow-grid { gap: 10px; }
-  .flow-card { border: 1px solid var(--hairline); background: var(--card); padding: 16px; transition: border-color 0.12s ease; }
-  .flow-card:hover { border-color: var(--ink); transform: none; box-shadow: none; }
-  .flow-no { font-size: 22px; color: var(--muted); margin-bottom: 10px; }
-  .flow-name { font-size: 17px; margin-bottom: 6px; }
-  .flow-text { color: var(--muted); font-size: 14px; line-height: 1.5; }
-  .stats-band { border: 1px solid var(--hairline); border-top: 2px solid var(--ink); background: var(--card); padding: 20px 16px; gap: 16px; margin-bottom: 16px; }
-  .big-num { font-size: 34px; }
-  .proof-line { font-size: 11.5px; margin-bottom: 28px; }
-  .landing-foot { border-top: 1px solid var(--hairline); padding-top: 12px; font-size: 11px; }
-  @media (max-width: 720px) {
-    .landing-bar { align-items: flex-start; padding-right: 56px; gap: 10px; }
-    .brand-word { font-size: 21px; }
-    .landing-nav { gap: 12px 16px; }
-    .nav-link { font-size: 12px; }
-    .nav-cta { font-size: 12px; padding: 8px 14px; min-height: 44px; }
-    .hero { padding: 32px 0 28px; }
-    .hero-sub { font-size: 15px; }
-    .stats-band { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (max-width: 480px) {
-    .stats-band { grid-template-columns: 1fr; }
-    .hero-ctas :global(.btn) { flex: 1 1 auto; }
+    .hero-ctas :global(.btn:last-child:nth-child(odd)) {
+      grid-column: 1 / -1;
+    }
   }
 </style>

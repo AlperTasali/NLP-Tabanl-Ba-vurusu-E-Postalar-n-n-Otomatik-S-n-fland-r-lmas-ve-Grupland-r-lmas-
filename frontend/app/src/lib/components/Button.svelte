@@ -4,25 +4,28 @@
   let {
     variant = 'primary',
     type = 'button',
+    href = undefined,
     loading = false,
     disabled = false,
     eye = false,
-    onclick = () => {},
+    onclick = undefined,
+    class: className = '',
     children,
     ...rest
   } = $props();
 
-  const disabledState = $derived(disabled || loading);
+  const disabledState = $derived(Boolean(disabled || loading));
+
+  function handleClick(event) {
+    if (disabledState) {
+      event.preventDefault();
+      return;
+    }
+    onclick?.(event);
+  }
 </script>
 
-<button
-  {type}
-  class="btn btn-{variant}"
-  disabled={disabledState}
-  aria-busy={loading ? 'true' : undefined}
-  onclick={onclick}
-  {...rest}
->
+{#snippet content()}
   {#if loading}
     {#if eye}
       <span class="btn-eye" aria-hidden="true">
@@ -37,7 +40,30 @@
     </span>
   {/if}
   <span class="btn-label">{@render children()}</span>
-</button>
+{/snippet}
+
+{#if href}
+  <a
+    {href}
+    class="btn btn-{variant} {className}"
+    aria-disabled={disabledState ? 'true' : undefined}
+    onclick={handleClick}
+    {...rest}
+  >
+    {@render content()}
+  </a>
+{:else}
+  <button
+    {type}
+    class="btn btn-{variant} {className}"
+    disabled={disabledState}
+    aria-busy={loading ? 'true' : undefined}
+    onclick={handleClick}
+    {...rest}
+  >
+    {@render content()}
+  </button>
+{/if}
 
 <style>
   .btn {
@@ -50,19 +76,22 @@
     border: var(--border);
     border-radius: 0;
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--text-sm);
     font-weight: 600;
     letter-spacing: 0.05em;
     text-transform: uppercase;
     line-height: 1.1;
+    text-decoration: none;
+    white-space: nowrap;
     background: var(--card);
     color: var(--ink);
+    cursor: pointer;
     transition:
       background-color 0.14s ease,
       color 0.14s ease,
       border-color 0.14s ease,
-      transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+      transform 0.14s var(--ease-out-expo),
+      box-shadow 0.14s var(--ease-out-expo);
   }
 
   .btn-eye {
@@ -71,24 +100,21 @@
     line-height: 0;
   }
 
-  .btn:hover:not(:disabled) {
+  .btn:hover:not(:disabled):not([aria-disabled='true']) {
     background: var(--paper);
     transform: translate(-2px, -2px);
-    box-shadow: 4px 4px 0 var(--hard-shadow);
+    box-shadow: var(--shadow-pop);
+    text-decoration: none;
   }
 
-  .btn:active:not(:disabled) {
+  .btn:active:not(:disabled):not([aria-disabled='true']) {
     background: var(--hairline);
     transform: translate(1px, 1px);
     box-shadow: 1px 1px 0 var(--hard-shadow);
   }
 
-  .btn:focus-visible {
-    outline: 2px solid var(--signal);
-    outline-offset: 2px;
-  }
-
-  .btn:disabled {
+  .btn:disabled,
+  .btn[aria-disabled='true'] {
     opacity: 0.45;
     cursor: not-allowed;
   }
@@ -99,14 +125,14 @@
     color: #fff;
   }
 
-  .btn-primary:hover:not(:disabled) {
-    background: #b91f14;
-    border-color: #b91f14;
+  .btn-primary:hover:not(:disabled):not([aria-disabled='true']) {
+    background: var(--signal-hover);
+    border-color: var(--signal-hover);
   }
 
-  .btn-primary:active:not(:disabled) {
-    background: #9a1b10;
-    border-color: #9a1b10;
+  .btn-primary:active:not(:disabled):not([aria-disabled='true']) {
+    background: var(--signal-active);
+    border-color: var(--signal-active);
   }
 
   .btn-ink {
@@ -115,9 +141,10 @@
     color: var(--paper);
   }
 
-  .btn-ink:hover:not(:disabled) {
-    background: #2c2620;
-    border-color: #2c2620;
+  .btn-ink:hover:not(:disabled):not([aria-disabled='true']),
+  .btn-ink:active:not(:disabled):not([aria-disabled='true']) {
+    background: var(--muted);
+    border-color: var(--muted);
   }
 
   .btn-outline {
@@ -126,8 +153,12 @@
     color: var(--ink);
   }
 
-  .btn-outline:hover:not(:disabled) {
+  .btn-outline:hover:not(:disabled):not([aria-disabled='true']) {
     background: var(--card);
+  }
+
+  .btn-outline:active:not(:disabled):not([aria-disabled='true']) {
+    background: var(--hairline);
   }
 
   .btn-ghost {
@@ -137,11 +168,18 @@
     padding: 0 var(--space-2);
   }
 
-  .btn-ghost:hover:not(:disabled) {
+  .btn-ghost:hover:not(:disabled):not([aria-disabled='true']) {
     background: transparent;
+    box-shadow: none;
+    transform: none;
     text-decoration: underline;
     text-decoration-thickness: 2px;
     text-underline-offset: 4px;
+  }
+
+  .btn-ghost:active:not(:disabled):not([aria-disabled='true']) {
+    background: transparent;
+    box-shadow: none;
   }
 
   .spinner {
