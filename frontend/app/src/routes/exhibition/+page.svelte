@@ -7,7 +7,7 @@
   import CategoryIcon from '#lib/components/CategoryIcon.svelte';
   import EyeGlyph from '#lib/components/EyeGlyph.svelte';
   import { api } from '#lib/api.js';
-  import { templatesForProfile } from '#lib/mailTemplates.js';
+  import { templatesForTaxonomy } from '#lib/mailTemplates.js';
   import { TERMINAL_PREFIX, detailLines, timeOf } from '#lib/processing.js';
   import { buildColumns, loadTaxonomy, metaFor, taxonomy } from '#lib/taxonomy.js';
   import { formatDateTime, formatPercent } from '#lib/tr.js';
@@ -188,9 +188,10 @@
       const list = await api.workspace.templates();
       workspaceTemplates = Array.isArray(list) ? list : [];
       const active = workspaceTemplates.find((item) => item.active);
-      if (active) activeTemplate = active.key;
+      activeTemplate = active?.key ?? '';
     } catch {
       workspaceTemplates = [];
+      activeTemplate = '';
     }
   }
 
@@ -211,8 +212,12 @@
     pollError = '';
     try {
       await api.workspace.applyTemplate(key);
+      workspaceTemplates = workspaceTemplates.map((item) => ({
+        ...item,
+        active: item.key === key,
+      }));
       activeTemplate = key;
-      await loadTaxonomy();
+      await Promise.all([loadTaxonomy(), refreshTemplates()]);
       await tick(true);
       flashAttract(`Şablon değiştirildi: ${label}`);
     } catch (err) {
@@ -304,9 +309,12 @@
 
   async function launchSample(manual = true) {
     if (sampleBusy) return;
+    const samples = templatesForTaxonomy($taxonomy);
+    if (!samples.length) {
+      flashAttract('Örnek için önce Atölye’de bir şablon/şerit seçin.');
+      return;
+    }
     sampleBusy = true;
-    const profile = $taxonomy.profile === 'student' ? 'student' : 'hr';
-    const samples = templatesForProfile(profile);
     const sample = samples[sampleCursor % samples.length];
     sampleCursor += 1;
     try {
@@ -463,6 +471,7 @@
         nextIn = pollSeconds;
       }
     }
+    await loadTaxonomy();
     await renderQr();
     await tick(true);
 
@@ -587,6 +596,7 @@
               aria-label="Sergi şablonu"
               disabled={templateBusy || !workspaceTemplates.length}
             >
+              <option value="" disabled>Şablon seç…</option>
               {#each workspaceTemplates as template (template.key)}
                 <option value={template.key}>
                   {template.name}{template.custom ? ' · özel' : ''}{template.active ? ' ✓' : ''}
