@@ -1,7 +1,7 @@
 <script>
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
 
-  import { passwordFocused, syncPasswordFocus } from '../passwordFocus.js';
+  import { passwordFocused, passwordShown, syncPasswordFocus } from '../passwordFocus.js';
   import EyeGlyph from './EyeGlyph.svelte';
 
   let {
@@ -25,12 +25,19 @@
   const isPassword = $derived(type === 'password');
 
   function handleFocus() {
-    if (isPassword) passwordFocused.set(true);
+    if (!isPassword) return;
+    passwordFocused.set(true);
+    passwordShown.set(showPassword);
   }
 
   function handleBlur() {
     if (!isPassword) return;
     setTimeout(syncPasswordFocus, 0);
+  }
+
+  function togglePassword() {
+    showPassword = !showPassword;
+    if (isPassword) tick().then(syncPasswordFocus);
   }
 
   onDestroy(() => {
@@ -65,6 +72,7 @@
         {disabled}
         autocomplete={autocomplete}
         data-password-field={isPassword ? 'true' : undefined}
+        data-password-visible={isPassword ? String(showPassword) : undefined}
         onfocus={handleFocus}
         onblur={handleBlur}
         aria-invalid={error ? 'true' : undefined}
@@ -78,7 +86,8 @@
         aria-label={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
         aria-pressed={showPassword}
         title={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
-        onclick={() => (showPassword = !showPassword)}
+        onmousedown={(e) => e.preventDefault()}
+        onclick={togglePassword}
       >
         <EyeGlyph size={19} state={showPassword ? 'open' : 'closed'} />
       </button>

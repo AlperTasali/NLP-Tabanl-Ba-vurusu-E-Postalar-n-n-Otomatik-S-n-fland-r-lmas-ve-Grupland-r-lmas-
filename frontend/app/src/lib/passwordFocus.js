@@ -1,9 +1,12 @@
 import { writable } from 'svelte/store';
 
-// Auth ekranlarındaki logonun gözü, herhangi bir şifre alanı odaktayken kapalı kalır.
+// Şifre alanı odaktaysa logo gözü kapanır; kullanıcı şifreyi gösterdiyse açık kalır.
 export const passwordFocused = writable(false);
+export const passwordShown = writable(false);
 
 export function syncPasswordFocus() {
   if (typeof document === 'undefined') return;
-  passwordFocused.set(!!document.querySelector('[data-password-field]:focus'));
+  const el = document.querySelector('[data-password-field]:focus');
+  passwordFocused.set(!!el);
+  passwordShown.set(!!el && el.dataset.passwordVisible === 'true');
 }

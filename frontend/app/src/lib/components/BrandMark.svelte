@@ -1,12 +1,39 @@
 <script>
-  import { passwordFocused } from '../passwordFocus.js';
+  import { onDestroy, onMount } from 'svelte';
+
+  import { passwordFocused, passwordShown } from '../passwordFocus.js';
 
   let { size = 28, animated = false, class: className = '' } = $props();
-  const eyeClosed = $derived(animated && $passwordFocused);
+  const eyeClosed = $derived(animated && $passwordFocused && !$passwordShown);
+  let svgEl = $state(null);
+  let gazeX = $state(0);
+  let gazeY = $state(0);
+
+  function handlePointerMove(event) {
+    if (!svgEl || eyeClosed) return;
+    const rect = svgEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dx = event.clientX - (rect.left + rect.width / 2);
+    const dy = event.clientY - (rect.top + rect.height / 2);
+    gazeX = Math.max(-1.5, Math.min(1.5, dx / 90));
+    gazeY = Math.max(-1.0, Math.min(1.0, dy / 80));
+  }
+
+  onMount(() => {
+    if (!animated) return;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+  });
+
+  onDestroy(() => {
+    if (animated) window.removeEventListener('pointermove', handlePointerMove);
+  });
 </script>
 
 <!-- TASNİF amblemi: zarfla gelen göz + prizma kanalı (yeni zarf-kapaklı tasarım) -->
 <svg
+  bind:this={svgEl}
   class="brand-mark {className}"
   class:animated
   width={size}
@@ -54,9 +81,14 @@
           stroke-width="2.5"
           stroke-linejoin="round"
         />
-        <circle cx="27.1" cy="26.55" r="5.45" fill="#D92B1F" stroke="#171410" stroke-width="1.35" />
-        <circle cx="27.1" cy="26.55" r="2.15" fill="#171410" />
-        <polygon points="27.45,25.95 29.45,24.65 29.95,26.55" fill="#F4F0E6" />
+        <g
+          class="brand-eye-pupil"
+          style="transform: translate({gazeX}px, {gazeY}px)"
+        >
+          <circle cx="27.1" cy="26.55" r="5.45" fill="#D92B1F" stroke="#171410" stroke-width="1.35" />
+          <circle cx="27.1" cy="26.55" r="2.15" fill="#171410" />
+          <polygon points="27.45,25.95 29.45,24.65 29.95,26.55" fill="#F4F0E6" />
+        </g>
       </g>
     {/if}
   </g>
@@ -76,6 +108,10 @@
 
   .brand-eye.open {
     animation: brand-eye-open 180ms var(--ease-out-expo, ease-out) both;
+  }
+
+  .brand-eye-pupil {
+    transition: transform 90ms linear;
   }
 
   @keyframes brand-eye-close {
