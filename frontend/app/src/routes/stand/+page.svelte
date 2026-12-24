@@ -229,7 +229,6 @@
         Bu QR kodun süresi dolmuş olabilir. Standın önündeki görevliden güncel QR’ı isteyebilirsin.
       </p>
       <div class="message-links">
-        <a class="text-link" href="/discover">Alanını Bul’u dene</a>
         <a class="text-link" href="/">Ana sayfaya dön</a>
       </div>
     </section>

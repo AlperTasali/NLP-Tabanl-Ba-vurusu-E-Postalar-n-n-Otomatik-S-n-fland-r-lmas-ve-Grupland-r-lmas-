@@ -21,7 +21,7 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     password = serializers.CharField(write_only=True, min_length=8)
     company_name = serializers.CharField(
-        write_only=True, required=True, allow_blank=False, max_length=255
+        write_only=True, required=False, allow_blank=True, max_length=255, default=""
     )
 
     class Meta:
@@ -35,12 +35,29 @@ class RegisterSerializer(serializers.ModelSerializer):
     def validate_company_name(self, value):
         name = (value or '').strip()
         if not name:
-            raise serializers.ValidationError('Şirket adı zorunludur.')
+            return ""
         if Company.objects.filter(name__iexact=name).exists():
             raise serializers.ValidationError(
                 'Bu şirket adıyla zaten bir çalışma alanı var. Yöneticinizden davet isteyin.'
             )
         return name
+
+    @staticmethod
+    def _default_company_name(validated_data) -> str:
+        """Şirket adı istenmezse kişinin adından/e-postasından benzersiz alan adı üretir."""
+        first = (validated_data.get("first_name") or "").strip()
+        last = (validated_data.get("last_name") or "").strip()
+        full_name = " ".join(part for part in (first, last) if part)
+        if not full_name:
+            full_name = (validated_data.get("email") or "kişisel").split("@")[0]
+        base = f"{full_name[:220]} Çalışma Alanı".strip()
+        candidate = base
+        counter = 2
+        while Company.objects.filter(name__iexact=candidate).exists():
+            suffix = f" {counter}"
+            candidate = f"{base[: 255 - len(suffix)]}{suffix}"
+            counter += 1
+        return candidate
 
     def validate_email(self, value):
         email = value.strip().lower()
@@ -54,6 +71,8 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         company_name = (validated_data.pop('company_name', '') or '').strip()
+        if not company_name:
+            company_name = self._default_company_name(validated_data)
         try:
             with transaction.atomic():
                 company = Company.objects.create(name=company_name)

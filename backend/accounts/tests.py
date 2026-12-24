@@ -113,6 +113,47 @@ class AuthFlowTests(APITestCase):
         self.assertEqual(user.company.name, 'Saldirgan A.S.')
         self.assertEqual(user.role.code, 'user')
 
+    def test_register_without_company_name_auto_names_workspace(self):
+        res = self.client.post(
+            self.register_url,
+            {
+                'email': 'otomatik@test.com',
+                'password': 'GucluParola123!',
+                'first_name': 'Elif',
+                'last_name': 'Kaya',
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, 201, res.content)
+        user = User.objects.get(email='otomatik@test.com')
+        self.assertEqual(user.company.name, 'Elif Kaya Çalışma Alanı')
+        self.assertEqual(user.role.code, 'user')
+
+        second = self.client.post(
+            self.register_url,
+            {
+                'email': 'otomatik2@test.com',
+                'password': 'GucluParola123!',
+                'first_name': 'Elif',
+                'last_name': 'Kaya',
+            },
+            format='json',
+        )
+        self.assertEqual(second.status_code, 201, second.content)
+        other = User.objects.get(email='otomatik2@test.com')
+        self.assertNotEqual(other.company_id, user.company_id)
+        self.assertEqual(other.company.name, 'Elif Kaya Çalışma Alanı 2')
+
+    def test_register_with_email_only_auto_names_workspace(self):
+        res = self.client.post(
+            self.register_url,
+            {'email': 'sade@test.com', 'password': 'GucluParola123!'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, 201, res.content)
+        user = User.objects.get(email='sade@test.com')
+        self.assertEqual(user.company.name, 'sade Çalışma Alanı')
+
     def test_register_duplicate_company_name_fails(self):
         res = self.client.post(
             self.register_url,

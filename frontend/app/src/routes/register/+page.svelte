@@ -12,7 +12,6 @@
     password: '',
     first_name: '',
     last_name: '',
-    company_name: '',
   });
   let fieldErrors = $state({});
   let formError = $state('');
@@ -22,7 +21,6 @@
     const errors = {};
     if (!/^\S+@\S+\.\S+$/.test(form.email)) errors.email = 'Geçerli bir e-posta girin.';
     if (form.password.length < 8) errors.password = 'Şifre en az 8 karakter olmalı.';
-    if (!form.company_name.trim()) errors.company_name = 'Şirket adı zorunludur.';
     return errors;
   }
 
@@ -39,7 +37,6 @@
         password: form.password,
         first_name: form.first_name.trim(),
         last_name: form.last_name.trim(),
-        company_name: form.company_name.trim(),
       });
       goto('/applications');
     } catch (err) {
@@ -69,7 +66,9 @@
     <span class="mono-label reg-tag">Yeni çalışma alanı</span>
   </div>
   <h1 class="headline page-title">Hesap oluştur</h1>
-  <p class="page-sub">Şirketin için ayrı bir çalışma alanı açılır. Başvurular yalnızca senin şirketine görünür.</p>
+  <p class="page-sub">
+    Kişisel çalışma alanın otomatik açılır. Başvuruların ve ayarların yalnızca sana görünür.
+  </p>
 
   <form class="form" onsubmit={handleSubmit}>
     {#if formError}
@@ -105,15 +104,6 @@
       error={fieldErrors.password ?? ''}
       required
     />
-    <TextInput
-      label="Şirket adı"
-      autocomplete="organization"
-      placeholder="Örn. ABC Teknoloji A.Ş."
-      bind:value={form.company_name}
-      error={fieldErrors.company_name ?? ''}
-      required
-    />
-
     <Button type="submit" loading={loading} variant="primary">Kayıt ol</Button>
 
     <p class="form-footer">

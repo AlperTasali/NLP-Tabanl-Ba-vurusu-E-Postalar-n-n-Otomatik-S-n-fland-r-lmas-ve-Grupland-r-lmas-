@@ -15,6 +15,14 @@
   const SYNC_MIN_INTERVAL_MS = 30000;
   const ATTRACT_INTERVAL_MS = 25000;
   const RECENT_WINDOW_MS = 15 * 60 * 1000;
+  const EXHIBITION_MAIL_ADDRESS = 'oddspruce@gmail.com';
+  const PIPELINE_STEPS = [
+    { title: 'Mail gönder', text: 'QR’ı okutup oddspruce@gmail.com adresine yaz.' },
+    { title: 'Kutuya düşer', text: 'Bağlı IMAP kutusu yeni postayı çeker.' },
+    { title: 'Ayrıştırılır', text: 'Konu, gövde ve ekler okunur.' },
+    { title: 'Sınıflandırılır', text: 'Model kategori ve güven skoru üretir.' },
+    { title: 'Kart olur', text: 'Canlı akışta ve panoda görünür.' },
+  ];
 
   const columnDefs = $derived(buildColumns($taxonomy));
 
@@ -29,18 +37,17 @@
   let pollError = $state('');
   let isFullscreen = $state(false);
 
-  let mailboxAddress = $state('');
   let imapConfigured = $state(false);
   let syncState = $state('');
   let syncInFlight = false;
 
   let qrSvg = $state('');
   let qrMeta = $state({
-    mode: 'discover',
-    label: 'Alanını Bul',
-    address: '/discover',
-    hint: 'QR’ı okutup Alanını Bul’u dene.',
-    url: '/discover',
+    mode: 'mail',
+    label: 'Sergi postası',
+    address: EXHIBITION_MAIL_ADDRESS,
+    hint: 'Telefonunla QR’ı okut, bu adrese mail gönder; canlı akışta işlenişini izle.',
+    url: `mailto:${EXHIBITION_MAIL_ADDRESS}`,
   });
 
   let events = $state([]);
@@ -133,13 +140,18 @@
     if (typeof location === 'undefined') return;
     const origin = location.origin;
     const host = location.host;
-    let target = `${origin}/discover`;
+    // Sergi ekranındaki varsayılan QR, afişteki Alanını Bul yerine canlı mail akışına katar.
+    const mailSubject = encodeURIComponent('İş Başvurusu · Sergi Testi');
+    const mailBody = encodeURIComponent(
+      'Merhaba, sergi standından başvurum. Bu maili canlı pipeline akışını denemek için gönderiyorum.',
+    );
+    let target = `mailto:${EXHIBITION_MAIL_ADDRESS}?subject=${mailSubject}&body=${mailBody}`;
     let meta = {
-      mode: 'discover',
-      label: 'Alanını Bul',
-      address: `${host}/discover`,
-      hint: 'QR’ı okutup Alanını Bul’u dene; sonucu bu ekranın akışında gör.',
-      url: `${origin}/discover`,
+      mode: 'mail',
+      label: 'Sergi postası',
+      address: EXHIBITION_MAIL_ADDRESS,
+      hint: 'Telefonunla QR’ı okut, bu adrese mail gönder; canlı akışta işlenişini izle.',
+      url: target,
     };
 
     if (isAdmin && standEnabled && standToken) {
@@ -150,21 +162,6 @@
         label: 'Ziyaretçi QR’ı açık',
         address: `${host}/stand?t=${standToken}`,
         hint: 'Telefonunla okut, mesajını yaz → kartın anında duvarda belirsin.',
-        url,
-      };
-    } else if (mailboxAddress && /^\S+@\S+\.\S+$/.test(mailboxAddress)) {
-      // Başlık/gövde, HR profilindeki iş başvurusu ön filtresinden geçecek şekilde hazırlanır.
-      const mailSubject = encodeURIComponent('İş Başvurusu · Sergi Testi');
-      const mailBody = encodeURIComponent(
-        'Merhaba, sergi standından başvurum. Bu maili canlı pipeline akışını denemek için gönderiyorum.',
-      );
-      const url = `mailto:${mailboxAddress}?subject=${mailSubject}&body=${mailBody}`;
-      target = url;
-      meta = {
-        mode: 'mail',
-        label: 'Sergi postası',
-        address: mailboxAddress,
-        hint: 'QR’ı okutup bu adrese mail at → terminalde adım adım işlenişi ve kartını gör.',
         url,
       };
     }
@@ -409,13 +406,6 @@
 
     const settings = await api.imap.getSettings().catch(() => null);
     imapConfigured = !!settings?.host;
-    const username = settings?.username ?? '';
-    const isEmail = /^\S+@\S+\.\S+$/.test(username);
-    mailboxAddress = isEmail
-      ? username
-      : imapConfigured
-        ? `demo kutusu · ${settings.host}:${settings.port}`
-        : '';
 
     try {
       const me = await api.auth.me();
@@ -497,6 +487,18 @@
     </div>
   </header>
 
+  <ol class="pipeline-steps" aria-label="Sistem nasıl çalışır">
+    {#each PIPELINE_STEPS as step, index}
+      <li class="pipeline-step">
+        <span class="step-no mono-label">{String(index + 1).padStart(2, '0')}</span>
+        <span class="step-copy">
+          <strong class="step-title">{step.title}</strong>
+          <span class="step-text mono-meta">{step.text}</span>
+        </span>
+      </li>
+    {/each}
+  </ol>
+
   <section class="exh-console" aria-label="Sergi postası ve kontroller">
     <div class="console-left">
       <div class="qr-box" class:qr-empty={!qrSvg}>
@@ -508,16 +510,18 @@
       </div>
       <div class="address-block">
         <span class="mono-label console-kicker">
-          {qrMeta.label} · {imapConfigured ? 'canlı posta kutusu' : 'demo modu'}
+          {qrMeta.label} · {qrMeta.mode === 'stand' ? 'ziyaretçi formu' : 'canlı pipeline'}
         </span>
         {#if qrMeta.mode === 'mail'}
-          <a class="strip-address" href={qrMeta.url} title="Test maili yaz">{qrMeta.address}</a>
+          <a class="strip-address" href={qrMeta.url} title="Sergi maili yaz">{qrMeta.address}</a>
         {:else}
           <a class="strip-address" href={qrMeta.url} target={qrMeta.url.startsWith('mailto:') ? undefined : '_blank'} rel="noopener">{qrMeta.address}</a>
         {/if}
         <span class="mono-meta strip-sub">{qrMeta.hint}</span>
         <div class="console-links">
-          <a class="console-link mono-label" href="/test-email">Test e-postası gönder →</a>
+          {#if isAdmin}
+            <a class="console-link mono-label" href="/test-email">Test e-postası gönder →</a>
+          {/if}
           {#if syncState}<span class="mono-meta">· {syncState}</span>{/if}
           {#if lastUpdate}
             <span class="mono-meta">· son çekim {lastUpdate.toLocaleTimeString('tr-TR', { hour12: false })}</span>
@@ -568,7 +572,7 @@
         </div>
       {:else}
         <p class="mono-meta guest-hint">
-          Akışı izle; mail göndermek için QR’ı kullan veya “Test e-postası gönder”e bas.
+          Akışı izle; katılmak için QR’ı okutup {EXHIBITION_MAIL_ADDRESS} adresine mail gönder.
         </p>
       {/if}
     </div>
@@ -678,7 +682,7 @@
       {:else}
         <article class="spot-card spot-empty">
           <span class="mono-label">Son sınıflandırılan</span>
-          <p>Henüz kart yok. Bir mail gönder, QR’ı okut veya Örnek Fırlat’a bas.</p>
+          <p>Henüz kart yok. QR’ı okutup mail gönder veya yönetici örnek fırlatsın.</p>
         </article>
       {/if}
 
@@ -890,6 +894,51 @@
   .ctrl-on:hover:not(:disabled) {
     background: var(--success-text);
     color: #fff;
+  }
+
+  .pipeline-steps {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .pipeline-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    border: 1px solid var(--hairline);
+    border-top: 2px solid var(--ink);
+    background: var(--card);
+    padding: 8px 10px;
+    min-width: 0;
+  }
+
+  .step-no {
+    color: var(--signal-text);
+    flex: 0 0 auto;
+    font-size: 10px;
+  }
+
+  .step-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .step-title {
+    font-size: 12px;
+    line-height: 1.2;
+  }
+
+  .step-text {
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
   }
 
   .exh-console {
@@ -1452,6 +1501,10 @@
     .stand-controls {
       justify-content: flex-start;
     }
+
+    .pipeline-steps {
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    }
   }
 
   @media (max-width: 680px) {
@@ -1519,6 +1572,10 @@
 
     .term-tag {
       flex-basis: auto;
+    }
+
+    .pipeline-steps {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 </style>
