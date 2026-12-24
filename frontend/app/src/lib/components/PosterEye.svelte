@@ -18,7 +18,7 @@
   <div class="art-frame" class:paused>
     <img
       class="art-img"
-      src={paused ? '/brand/afis-artwork.jpg' : '/brand/afis-animasyon-yatay.gif'}
+      src={paused ? '/brand/afis-artwork-v3.jpg' : '/brand/afis-animasyon-yatay-v3.gif'}
       {alt}
       width="640"
       height="360"
