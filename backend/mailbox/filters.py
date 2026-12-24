@@ -171,8 +171,22 @@ def _custom_relevance_terms(category) -> tuple[list[str], list[str]]:
     return keywords, sender_patterns
 
 
-def build_message_filter(company):
-    """Şirket/profil için hızlı bir ``skip(parsed) -> bool`` filtresi döndürür.
+class MessageFilter:
+    """Her mesaj için ``evaluate(parsed) -> (skip, reason)`` çalıştırır."""
+
+    def __init__(self, evaluator):
+        self._evaluator = evaluator
+
+    def evaluate(self, parsed) -> tuple[bool, str]:
+        return self._evaluator(parsed)
+
+    def __call__(self, parsed) -> bool:
+        skip, _reason = self.evaluate(parsed)
+        return skip
+
+
+def build_message_filter(company) -> MessageFilter:
+    """Şirket/profil için bir ``MessageFilter`` döndürür.
 
     Filtre bir senkron turunda bir kez kurulur; şerit/ayar sorguları her mail
     için tekrarlanmaz. HR başvuru ön elemesi, öğrenci akademik ilgi filtresi
@@ -180,9 +194,29 @@ def build_message_filter(company):
     """
     profile = getattr(company, "workspace_profile", "hr")
     if profile == "student":
-        return lambda parsed: not _looks_like_student_mail(parsed)
+        def evaluate_student(parsed):
+            if _looks_like_student_mail(parsed):
+                return False, ""
+            sender = _filter_normalize(parsed.sender_email)
+            if any(pattern in sender for pattern in SENDER_DENY_SUBSTRINGS):
+                return True, "Bülten/bildirim göndereni"
+            domain = sender.rsplit("@", 1)[1] if "@" in sender else ""
+            if domain.endswith(_ACADEMIC_DOMAIN_SUFFIXES):
+                return True, "Üniversite alanından akademik olmayan toplu mail"
+            return True, "Akademik/üniversite sinyali yok"
+
+        return MessageFilter(evaluate_student)
+
     if profile != "custom":
-        return lambda parsed: not _looks_like_job_application(parsed)
+        def evaluate_hr(parsed):
+            if _looks_like_job_application(parsed):
+                return False, ""
+            sender = _filter_normalize(parsed.sender_email)
+            if any(pattern in sender for pattern in SENDER_DENY_SUBSTRINGS):
+                return True, "Bülten/bildirim göndereni"
+            return True, "Başvuru niyeti, CV eki veya konu anahtarı yok"
+
+        return MessageFilter(evaluate_hr)
 
     settings_obj = WorkspaceSettings.objects.filter(company=company).first()
     blocked_patterns = [
@@ -207,38 +241,38 @@ def build_message_filter(company):
     )
     category_rules = [_custom_relevance_terms(category) for category in categories]
 
-    def should_skip(parsed) -> bool:
+    def evaluate_custom(parsed):
         sender = _filter_normalize(parsed.sender_email)
         subject = _filter_normalize(parsed.subject)
         for pattern in blocked_patterns:
             if pattern in sender or pattern in subject:
-                return True
+                return True, f"Engellenen kalıp: {pattern}"
         if allowed_domains:
             sender_domain = sender.rsplit("@", 1)[1] if "@" in sender else ""
             if not any(
                 sender_domain == domain or sender_domain.endswith("." + domain)
                 for domain in allowed_domains
             ):
-                return True
+                return True, f"İzin verilmeyen alan adı: {sender_domain or '-'}"
         if require_attachment and not parsed.attachments:
-            return True
+            return True, "Ek zorunlu"
 
         if category_rules:
             text = _message_text(parsed)
             for keywords, sender_patterns in category_rules:
                 if any(pattern in sender for pattern in sender_patterns):
-                    return False
+                    return False, ""
                 if any(keyword in text for keyword in keywords):
-                    return False
-            return True
+                    return False, ""
+            return True, "Hiçbir şerit/kural eşleşmedi"
 
         # Şerit tanımlanmamış custom alanda açık ayar varsa yalnız ayarları uygula;
         # hiçbir kural yoksa okunmamış tüm kutuyu Kanban'a dökmemek için atla.
         if blocked_patterns or allowed_domains or require_attachment:
-            return False
-        return True
+            return False, ""
+        return True, "Özel alanda şerit/kural tanımlı değil"
 
-    return should_skip
+    return MessageFilter(evaluate_custom)
 
 
 def _should_skip_message(company, parsed) -> bool:

@@ -854,7 +854,7 @@ class ActivityFeedView(APIView):
         limit = max(limit, 1)
 
         events_qs = ProcessingEvent.objects.filter(
-            application__company_id=company_id
+            Q(application__company_id=company_id) | Q(company_id=company_id)
         ).select_related("application")
         latest_event_id = events_qs.aggregate(m=Max("id"))["m"] or 0
 
@@ -867,22 +867,24 @@ class ActivityFeedView(APIView):
             # İlk yüklemede son N olayı, eski→yeni sırasıyla ver
             rows = list(events_qs.order_by("-id")[:limit])[::-1]
 
-        events = [
-            {
-                "id": event.id,
-                "application": {
-                    "id": event.application_id,
-                    "subject": event.application.subject,
-                    "sender_name": event.application.sender_name,
-                    "sender_email": event.application.sender_email,
-                },
-                "step": event.step,
-                "label": event.get_step_display(),
-                "detail": event.detail or {},
-                "created_at": event.created_at,
-            }
-            for event in rows
-        ]
+        events = []
+        for event in rows:
+            app = event.application
+            events.append(
+                {
+                    "id": event.id,
+                    "application": {
+                        "id": event.application_id,
+                        "subject": app.subject if app else event.subject,
+                        "sender_name": app.sender_name if app else event.sender_name,
+                        "sender_email": app.sender_email if app else event.sender_email,
+                    },
+                    "step": event.step,
+                    "label": event.get_step_display(),
+                    "detail": event.detail or {},
+                    "created_at": event.created_at,
+                }
+            )
 
         latest_applications = [
             {

@@ -5,6 +5,7 @@ import { formatPercent } from './tr.js';
 export const TERMINAL_PREFIX = {
   fetched: 'IMAP',
   received: 'IN',
+  filtered: 'FILTRE',
   parsed: 'PARSE',
   attachment_extracted: 'EKOKU',
   cleaned: 'CLEAN',
@@ -60,6 +61,13 @@ export function detailLines(event) {
       ];
     case 'saved':
       return [`Kaynak: ${d.source ?? '-'}`];
+    case 'filtered':
+      return [
+        `Konu: ${d.subject ?? '-'}`,
+        `Gönderen: ${d.sender_email || '-'}`,
+        `Neden: ${d.reason ?? 'Alakasız mail'}`,
+        'Kanban: eklenmedi',
+      ];
     case 'manual_corrected':
       return [
         `${d.from ?? '-'} → ${d.to ?? '-'}${event.actor_email ? ` · ${event.actor_email}` : ''}`,

@@ -529,6 +529,30 @@ class ExhibitionActivityTests(TestCase):
         res = self.client.get("/api/applications/activity/?limit=1")
         self.assertEqual([e["id"] for e in res.data["events"]], [self.event_a2.id])
 
+    def test_filtered_event_visible_in_activity_and_tenant_scoped(self):
+        filtered = ProcessingEvent.objects.create(
+            company=self.company_a,
+            step=ProcessingEvent.Step.FILTERED,
+            subject="Kampanya maili",
+            sender_name="Bülten",
+            sender_email="bulten@magaza.com",
+            detail={"reason": "Başvuru niyeti yok", "kept": False},
+        )
+        res = self.client.get(f"/api/applications/activity/?after={self.event_a2.id}")
+        self.assertEqual(res.status_code, 200, res.content)
+        rows = res.data["events"]
+        self.assertEqual([row["id"] for row in rows], [filtered.id])
+        self.assertEqual(rows[0]["step"], "filtered")
+        self.assertIsNone(rows[0]["application"]["id"])
+        self.assertEqual(rows[0]["application"]["subject"], "Kampanya maili")
+        self.assertEqual(rows[0]["application"]["sender_email"], "bulten@magaza.com")
+        self.assertEqual(res.data["latest_event_id"], filtered.id)
+
+        self.client.force_authenticate(self.user_b)
+        other = self.client.get("/api/applications/activity/")
+        self.assertEqual(other.status_code, 200)
+        self.assertNotIn(filtered.id, [row["id"] for row in other.data["events"]])
+
     def test_activity_invalid_after(self):
         res = self.client.get("/api/applications/activity/?after=abc")
         self.assertEqual(res.status_code, 400)

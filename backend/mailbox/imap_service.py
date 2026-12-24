@@ -690,6 +690,38 @@ def _cleanup_saved_files(rows):
 
 
 # ---------------------------------------------------------------- Ana akış
+def _log_filtered_event(
+    company: Company,
+    config: ImapConfig,
+    uid_validity: int,
+    uid: int,
+    parsed: ParsedEmail,
+    reason: str,
+) -> None:
+    """Filtreyle elenen maili canlı akış için kalıcı ProcessingEvent'e yazar."""
+    try:
+        ProcessingEvent.objects.create(
+            company=company,
+            step=ProcessingEvent.Step.FILTERED,
+            subject=(parsed.subject or "")[:998],
+            sender_name=(parsed.sender_name or "")[:255],
+            sender_email=(parsed.sender_email or "")[:320],
+            detail={
+                "source": "imap",
+                "mailbox": config.mailbox,
+                "uid": uid,
+                "uid_validity": uid_validity,
+                "subject": parsed.subject,
+                "sender_name": parsed.sender_name,
+                "sender_email": parsed.sender_email,
+                "reason": reason or "Alakasız mail",
+                "kept": False,
+            },
+        )
+    except Exception:
+        logger.warning("Filtrelenen mail olayı yazılamadı: uid=%s", uid, exc_info=True)
+
+
 def fetch_new_emails(company: Company, config: ImapConfig, limit: int = 100) -> dict:
     """İmleçten sonraki ``limit`` postayı eski→yeni işler; başvuru filtresi uygular.
 
@@ -727,7 +759,7 @@ def fetch_new_emails(company: Company, config: ImapConfig, limit: int = 100) -> 
         uids = sorted(
             (int(u) for u in data[0].split() if int(u) >= start)
         )[:limit]
-        should_skip = build_message_filter(company)
+        message_filter = build_message_filter(company)
 
         for uid in uids:
             try:
@@ -743,7 +775,11 @@ def fetch_new_emails(company: Company, config: ImapConfig, limit: int = 100) -> 
                     break
                 summary["fetched"] += 1
                 parsed = parse_email(uid, raw)
-                if should_skip(parsed):
+                skip, filter_reason = message_filter.evaluate(parsed)
+                if skip:
+                    _log_filtered_event(
+                        company, config, uid_validity, uid, parsed, filter_reason
+                    )
                     summary["filtered"] += 1
                     processed_uid = uid
                     continue

@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -528,6 +528,42 @@ class BackendP0RegressionTests(TestCase):
             result = _connect_pinned(["93.184.216.34"], 993, 10)
         self.assertIsNotNone(result)
         create.assert_called_once_with(("93.184.216.34", 993), 10)
+
+    def test_fetch_logs_filtered_mail_for_terminal(self):
+        from applications.models import ProcessingEvent
+        from .imap_service import ImapConfig, fetch_new_emails
+
+        company = Company.objects.create(
+            name="Filtre Akış", email="filtre-akis@test.com"
+        )
+        raw = (
+            b"From: Bulten <bulten@magaza.com>\r\n"
+            b"Subject: Hafta sonu kampanyasi\r\n"
+            b"Message-ID: <filtered-1@local>\r\n"
+            b"Content-Type: text/plain; charset=utf-8\r\n"
+            b"\r\n"
+            b"Indirim var.\r\n"
+        )
+        conn = MagicMock()
+        conn.select.return_value = ("OK", [b""])
+        conn.response.return_value = ("UIDVALIDITY", [b"77"])
+        conn.uid.side_effect = [
+            ("OK", [b"5"]),
+            ("OK", [(b"1 (BODY[] {1})", raw)]),
+        ]
+        config = ImapConfig(host="imap.ornek.com", username="u", password="p")
+        with patch("mailbox.imap_service.connect", return_value=conn):
+            summary = fetch_new_emails(company, config)
+        self.assertEqual(summary["filtered"], 1)
+        self.assertEqual(summary["saved"], 0)
+        event = ProcessingEvent.objects.get(
+            company=company, step=ProcessingEvent.Step.FILTERED
+        )
+        self.assertIsNone(event.application_id)
+        self.assertEqual(event.subject, "Hafta sonu kampanyasi")
+        self.assertEqual(event.sender_email, "bulten@magaza.com")
+        self.assertFalse(event.detail["kept"])
+        self.assertIn("Başvuru", event.detail["reason"])
 
     def test_unknown_charset_attachment_does_not_raise(self):
         from email.message import EmailMessage

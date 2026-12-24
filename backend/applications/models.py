@@ -215,12 +215,28 @@ class ProcessingEvent(models.Model):
         EXTRACTED = "extracted", "Yapılandırılmış alanlar çıkarıldı"
         SAVED = "saved", "Kaydedildi"
         RECEIVED = "received", "Başvuru alındı"
+        FILTERED = "filtered", "Alakasız olduğu için elendi"
         MANUAL_CORRECTED = "manual_corrected", "Manuel düzeltme"
         STATUS_CHANGED = "status_changed", "Durum değişikliği"
 
     application = models.ForeignKey(
-        EmailApplication, on_delete=models.CASCADE, related_name="processing_events"
+        EmailApplication,
+        on_delete=models.CASCADE,
+        related_name="processing_events",
+        null=True,
+        blank=True,
     )
+    # Filtrelenen (başvuru kaydı açılmayan) mailler de şirket akışında görünür.
+    company = models.ForeignKey(
+        "companies.Company",
+        on_delete=models.CASCADE,
+        related_name="processing_events",
+        null=True,
+        blank=True,
+    )
+    subject = models.CharField("konu", max_length=998, blank=True, default="")
+    sender_name = models.CharField("gönderen adı", max_length=255, blank=True, default="")
+    sender_email = models.EmailField("gönderen e-postası", max_length=320, blank=True, default="")
     step = models.CharField("adım", max_length=32, choices=Step.choices)
     detail = models.JSONField("detay", blank=True, default=dict)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -235,7 +251,8 @@ class ProcessingEvent(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.application_id} · {self.step}"
+        ref = self.application_id or self.subject or self.company_id or "-"
+        return f"{ref} · {self.step}"
 
 
 class ApplicationAttachment(models.Model):

@@ -1183,6 +1183,10 @@
     color: #f0c674;
   }
 
+  .t-filtered {
+    color: #ff9e80;
+  }
+
   .t-manual_corrected,
   .t-status_changed {
     color: #ff9e80;
