@@ -1065,6 +1065,7 @@
         <button
           type="button"
           class="picker-block pick-{col.key}"
+          data-cat={col.key}
           class:active={effectiveKeyFor($taxonomy, detail) === col.key}
           disabled={actionBusy || effectiveKeyFor($taxonomy, detail) === col.key}
           onclick={() =>
