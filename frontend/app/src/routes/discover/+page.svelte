@@ -869,7 +869,7 @@
         </div>
         <div class="result-actions-sub">
           <Button type="button" variant="outline" onclick={retry}>Yeni bir şey dene</Button>
-          <a class="apk-link mono-label" href="/downloads/tasnif.apk?v=acc1e4f" download>
+          <a class="apk-link mono-label" href="/downloads/tasnif.apk?v=91b5eed" download>
             Android uygulaması ↓
           </a>
         </div>
