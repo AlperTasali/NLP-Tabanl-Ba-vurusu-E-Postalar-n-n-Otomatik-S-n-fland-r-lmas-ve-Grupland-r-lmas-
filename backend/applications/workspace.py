@@ -240,7 +240,7 @@ TEMPLATES = {
         "name": "Oyun & Dijital Mağaza",
         "description": "Steam, Epic Games ve benzeri platformların kampanya, fatura, güvenlik ve destek mailleri.",
         "categories": [
-            {"label": "Kampanya & İndirim", "description": "Hafta sonu indirimi, ücretsiz oyun ve sezon kampanyaları", "color_key": "data", "keywords": ["indirim", "kampanya", "ücretsiz oyun", "steam", "epic games", "fırsat", "sale", "promo"], "sender_patterns": ["steampowered", "epicgames", "humble"]},
+            {"label": "Kampanya & İndirim", "description": "Hafta sonu indirimi, ücretsiz oyun ve sezon kampanyaları", "color_key": "data", "keywords": ["indirim", "kampanya", "oyun", "ücretsiz", "ücretsiz oyun", "play store", "steam", "epic games", "fırsat", "sale", "promo"], "sender_patterns": ["steampowered", "epicgames", "humble"]},
             {"label": "Fatura & Makbuz", "description": "Satın alma, fatura, makbuz ve ödeme bildirimleri", "color_key": "backend", "keywords": ["fatura", "makbuz", "satın alma", "receipt", "purchase", "ödeme", "invoice"], "sender_patterns": ["steampowered", "epicgames"]},
             {"label": "Hesap & Güvenlik", "description": "Giriş kodu, şifre sıfırlama ve hesap güvenliği", "color_key": "qa", "keywords": ["doğrulama", "giriş kodu", "şifre", "güvenlik", "verification", "security", "sign in"], "sender_patterns": []},
             {"label": "Destek & İade", "description": "Destek talepleri, iade ve oyun anahtarı sorunları", "color_key": "uiux", "keywords": ["destek", "iade", "refund", "support", "bilet", "talep"], "sender_patterns": []},

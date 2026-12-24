@@ -50,6 +50,9 @@ SENDER_DENY_SUBSTRINGS = (
     "postmaster",
 )
 
+_BODY_CV_PATTERN = re.compile(r"\bcv(?:['’][a-zçğıöşü]+)?\b")
+_BODY_PORTFOLIO_TERMS = ("özgeçmiş", "ozgecmis", "resume", "portfolyo", "portfolio")
+
 _DOCUMENT_CONTENT_TYPES = {
     "application/pdf",
     "text/plain",
@@ -113,7 +116,11 @@ def _looks_like_job_application(parsed) -> bool:
         return True
 
     body_head = _filter_normalize((parsed.clean_text or parsed.body_text or "")[:800])
-    return any(phrase in body_head for phrase in BODY_INTENT_PHRASES)
+    if any(phrase in body_head for phrase in BODY_INTENT_PHRASES):
+        return True
+    if _BODY_CV_PATTERN.search(body_head):
+        return True
+    return any(term in body_head for term in _BODY_PORTFOLIO_TERMS)
 
 
 def _message_text(parsed) -> str:

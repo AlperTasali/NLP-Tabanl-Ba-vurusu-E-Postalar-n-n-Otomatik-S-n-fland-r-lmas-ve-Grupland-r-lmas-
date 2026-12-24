@@ -176,6 +176,22 @@ class JobApplicationFilterTests(TestCase):
         )
         self.assertFalse(_looks_like_job_application(parsed))
 
+    def test_body_cv_short_application_matches(self):
+        parsed = self._parsed(
+            subject="test",
+            body="tasnif cv backend başvuru",
+            sender_email="iletisim@etkinlikcepte.com.tr",
+        )
+        self.assertTrue(_looks_like_job_application(parsed))
+
+    def test_newsletter_cv_body_still_filtered(self):
+        parsed = self._parsed(
+            subject="Haftalık kariyer bülteni",
+            body="CV şablonlarını indir, başvuru ipuçlarına göz at.",
+            sender_email="newsletter@ornek.com",
+        )
+        self.assertFalse(_looks_like_job_application(parsed))
+
     def test_junk_mail_filtered_out(self):
         parsed = self._parsed(
             subject="Haftalik ekip raporu",
@@ -737,6 +753,48 @@ class ProfileAndTemplateFilterTests(TestCase):
             clean_text="Kampanya başladı.",
         )
         self.assertTrue(_should_skip_message(company, unrelated))
+
+    def test_switching_template_changes_filter_immediately(self):
+        from django.contrib.auth import get_user_model
+        from rest_framework.test import APIClient
+        from accounts.models import Role
+        from .imap_service import _should_skip_message
+
+        User = get_user_model()
+        company = Company.objects.create(
+            name="Şablon Geçiş", email="sablon-gecis@test.com",
+            workspace_profile="custom",
+        )
+        role = Role.objects.create(code="admin", name="Admin")
+        user = User.objects.create_user(
+            email="sablon-gecis-admin@test.com",
+            password="GucluParola123!",
+            company=company,
+            role=role,
+        )
+        client = APIClient()
+        client.force_authenticate(user)
+
+        gaming = self._parsed(
+            sender_email="iletisim@etkinlikcepte.com.tr",
+            subject="test",
+            body_text="oyunumuz geçici süreliğine ücretsiz test etmek için play store linkimize tıklayın",
+            clean_text="oyunumuz geçici süreliğine ücretsiz test etmek için play store linkimize tıklayın",
+        )
+        applied = client.post("/api/workspace/templates/gaming/apply/")
+        self.assertEqual(applied.status_code, 200, applied.content)
+        self.assertFalse(_should_skip_message(company, gaming))
+
+        applied = client.post("/api/workspace/templates/github/apply/")
+        self.assertEqual(applied.status_code, 200, applied.content)
+        self.assertTrue(_should_skip_message(company, gaming))
+        github = self._parsed(
+            sender_email="notifications@github.com",
+            subject="[repo] Pull request #7",
+            body_text="Pull request opened",
+            clean_text="Pull request opened",
+        )
+        self.assertFalse(_should_skip_message(company, github))
 
     def test_custom_requires_attachment_when_configured(self):
         from applications.models import WorkspaceCategory, WorkspaceSettings
