@@ -63,7 +63,7 @@
   {#if !$session.user}
     <header class="landing-bar">
       <a class="brand" href="/" aria-label="TASNİF ana sayfa">
-        <BrandMark size={28} />
+        <BrandMark size={34} animated />
         <span class="brand-word">TASNİF</span>
       </a>
       <nav class="landing-nav" aria-label="Genel menü">
@@ -181,7 +181,7 @@
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: 12px;
     color: var(--ink);
     text-decoration: none;
   }
@@ -193,8 +193,8 @@
   .brand-word {
     font-weight: 900;
     font-stretch: 125%;
-    letter-spacing: 0.08em;
-    font-size: 18px;
+    letter-spacing: 0.06em;
+    font-size: 23px;
   }
 
   .landing-nav {
@@ -207,7 +207,7 @@
 
   .nav-link {
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -470,12 +470,12 @@
 
   /* sade landing */
   .landing { max-width: 1240px; padding-bottom: 40px; }
-  .landing-bar { padding: 16px 56px 16px 0; border-bottom: 1px solid var(--ink); }
-  .brand-word { font-size: 17px; letter-spacing: 0.06em; }
-  .landing-nav { gap: 20px; }
-  .nav-link { font-size: 11px; letter-spacing: 0.04em; color: var(--muted); }
+  .landing-bar { padding: 18px 56px 18px 0; border-bottom: 1px solid var(--ink); }
+  .brand-word { font-size: 23px; letter-spacing: 0.06em; }
+  .landing-nav { gap: 24px; }
+  .nav-link { font-size: 13px; letter-spacing: 0.04em; color: var(--muted); }
   .nav-link:hover { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--ink); }
-  .nav-cta { border: 1px solid var(--ink); background: var(--ink); color: var(--paper); padding: 8px 12px; font-size: 11px; }
+  .nav-cta { border: 1px solid var(--ink); background: var(--ink); color: var(--paper); padding: 10px 16px; font-size: 12.5px; min-height: 46px; }
   .nav-cta:hover { background: var(--signal); border-color: var(--signal); }
   .hero { padding: 48px 0 40px; gap: clamp(24px, 4vw, 56px); }
   .kicker { color: var(--muted); margin-bottom: 14px; font-size: 10.5px; }
@@ -498,7 +498,10 @@
   .landing-foot { border-top: 1px solid var(--hairline); padding-top: 12px; font-size: 11px; }
   @media (max-width: 720px) {
     .landing-bar { align-items: flex-start; padding-right: 56px; gap: 10px; }
-    .landing-nav { gap: 14px; }
+    .brand-word { font-size: 21px; }
+    .landing-nav { gap: 12px 16px; }
+    .nav-link { font-size: 12px; }
+    .nav-cta { font-size: 12px; padding: 8px 14px; min-height: 44px; }
     .hero { padding: 32px 0 28px; }
     .hero-sub { font-size: 15px; }
     .stats-band { grid-template-columns: repeat(2, minmax(0, 1fr)); }
