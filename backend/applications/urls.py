@@ -6,6 +6,7 @@ from .status_views import (
     ApplicationStatusListCreateView,
 )
 from .stand import (
+    ExhibitionResetView,
     StandCardDeleteView,
     StandClearView,
     StandInfoView,
@@ -30,6 +31,11 @@ from .views import (
 
 urlpatterns = [
     # Stant köprüsü: özel yollar <token> yakalayıcısından ÖNCE gelmeli
+    path(
+        "exhibition/reset/",
+        ExhibitionResetView.as_view(),
+        name="exhibition-reset",
+    ),
     path("stand/status/", StandStatusView.as_view(), name="stand-status"),
     path("stand/toggle/", StandToggleView.as_view(), name="stand-toggle"),
     path("stand/clear/", StandClearView.as_view(), name="stand-clear"),

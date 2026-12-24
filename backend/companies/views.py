@@ -70,9 +70,11 @@ class CompanyDetailView(generics.RetrieveUpdateAPIView):
                 if instance.workspace_template:
                     instance.workspace_template = ""
                     instance.save(update_fields=["workspace_template"])
+                from applications.reclassify import reclassify_company_applications
                 from applications.statuses import apply_status_preset
 
                 apply_status_preset(instance, actor=request.user)
+                reclassify_company_applications(instance)
         return response
 
     def get_object(self):

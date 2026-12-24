@@ -1239,9 +1239,9 @@ class WorkspaceCustomProfileTests(TestCase):
     def test_templates_and_apply_idempotent(self):
         res = self.client.get("/api/workspace/templates/")
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(len(res.data), 6)
+        self.assertEqual(len(res.data), 8)
         keys = {row["key"] for row in res.data}
-        self.assertTrue({"gaming", "campus", "freelancer", "github"}.issubset(keys))
+        self.assertTrue({"hr", "student", "gaming", "campus", "freelancer", "github"}.issubset(keys))
         res = self.client.post("/api/workspace/templates/gaming/apply/")
         self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(WorkspaceCategory.objects.filter(company=self.company).count(), 5)
@@ -2059,6 +2059,41 @@ class WorkspaceTemplateAndLearningTests(TestCase):
         self.company.refresh_from_db()
         self.assertEqual(self.company.workspace_template, "")
 
+    def test_template_switch_reclassifies_existing_cards(self):
+        self.client.force_authenticate(self.admin)
+        game_text = (
+            "oyunumuz geçici süreliğine ücretsiz test etmek için "
+            "play store linkimize tıklayın"
+        )
+        app = EmailApplication.objects.create(
+            company=self.company,
+            subject="test",
+            body_text=game_text,
+            clean_text=game_text,
+            sender_email="iletisim@etkinlikcepte.com.tr",
+            source=EmailApplication.Source.TEST,
+            message_id="<reclass@local>",
+        )
+        gaming = self.client.post("/api/workspace/templates/gaming/apply/")
+        self.assertEqual(gaming.status_code, 200, gaming.content)
+        app.refresh_from_db()
+        self.assertNotEqual(app.predicted_category, "")
+        self.assertIsNotNone(app.confidence_score)
+
+        hr = self.client.post("/api/workspace/templates/hr/apply/")
+        self.assertEqual(hr.status_code, 200, hr.content)
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.workspace_profile, "hr")
+        app.refresh_from_db()
+        self.assertEqual(app.predicted_category, "")
+        self.assertIsNone(app.confidence_score)
+
+        gaming_again = self.client.post("/api/workspace/templates/gaming/apply/")
+        self.assertEqual(gaming_again.status_code, 200, gaming_again.content)
+        app.refresh_from_db()
+        self.assertNotEqual(app.predicted_category, "")
+        self.assertIsNotNone(app.confidence_score)
+
     def test_custom_template_permissions_and_tenant_isolation(self):
         self.client.force_authenticate(self.plain)
         self.assertEqual(
@@ -2124,3 +2159,69 @@ class WorkspaceTemplateAndLearningTests(TestCase):
         self.assertTrue(
             CategoryFeedback.objects.filter(company=self.other_company).exists()
         )
+
+class ExhibitionResetTests(TestCase):
+    """Sergi sıfırlama: demo kartları ve akış geçmişi temizlenir."""
+
+    def setUp(self):
+        self.company = Company.objects.create(name="Sergi Reset A", email="reset-a@test.com")
+        self.other = Company.objects.create(name="Sergi Reset B", email="reset-b@test.com")
+        self.admin_role = Role.objects.create(code="admin", name="Admin")
+        self.user_role = Role.objects.create(code="user", name="User")
+        self.admin = User.objects.create_user(
+            email="reset-admin@test.com", password="GucluParola123!",
+            company=self.company, role=self.admin_role,
+        )
+        self.plain = User.objects.create_user(
+            email="reset-user@test.com", password="GucluParola123!",
+            company=self.company, role=self.user_role,
+        )
+        self.client = APIClient()
+
+    def test_reset_clears_demo_cards_and_history_but_keeps_imap(self):
+        from .models import ProcessingEvent
+
+        imap_app = EmailApplication.objects.create(
+            company=self.company, subject="IMAP kart", source=EmailApplication.Source.IMAP,
+            message_id="<reset-imap@local>",
+        )
+        test_app = EmailApplication.objects.create(
+            company=self.company, subject="Test kart", source=EmailApplication.Source.TEST,
+            message_id="<reset-test@local>",
+        )
+        stand_app = EmailApplication.objects.create(
+            company=self.company, subject="Stand kart", source=EmailApplication.Source.STAND,
+            message_id="<reset-stand@local>",
+        )
+        other_app = EmailApplication.objects.create(
+            company=self.other, subject="Diğer kart", source=EmailApplication.Source.TEST,
+            message_id="<reset-other@local>",
+        )
+        ProcessingEvent.objects.create(
+            application=imap_app, step=ProcessingEvent.Step.PARSED, detail={}
+        )
+        ProcessingEvent.objects.create(
+            company=self.company, step=ProcessingEvent.Step.FILTERED,
+            subject="Filtre", detail={"reason": "alakasız"},
+        )
+        other_event = ProcessingEvent.objects.create(
+            application=other_app, step=ProcessingEvent.Step.PARSED, detail={}
+        )
+        self.client.force_authenticate(self.plain)
+        self.assertEqual(
+            self.client.post("/api/applications/exhibition/reset/").status_code, 403
+        )
+        self.client.force_authenticate(self.admin)
+        res = self.client.post("/api/applications/exhibition/reset/")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.data["cleared_cards"], 2)
+        self.assertTrue(EmailApplication.objects.filter(id=imap_app.id).exists())
+        self.assertFalse(EmailApplication.objects.filter(id__in=[test_app.id, stand_app.id]).exists())
+        self.assertFalse(
+            ProcessingEvent.objects.filter(company=self.company).exists()
+        )
+        self.assertFalse(
+            ProcessingEvent.objects.filter(application__company=self.company).exists()
+        )
+        self.assertTrue(EmailApplication.objects.filter(id=other_app.id).exists())
+        self.assertTrue(ProcessingEvent.objects.filter(id=other_event.id).exists())

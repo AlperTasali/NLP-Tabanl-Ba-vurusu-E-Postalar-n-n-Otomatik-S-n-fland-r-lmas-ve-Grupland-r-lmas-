@@ -203,6 +203,8 @@ export const api = {
         `/applications/activity/?limit=${limit}${after ? `&after=${after}` : ''}`,
       ),
     create: (payload) => request('/applications/', { method: 'POST', body: payload }),
+    exhibitionReset: () =>
+      request('/applications/exhibition/reset/', { method: 'POST', body: {} }),
     history: (id) => request(`/applications/${id}/history/`),
     notes: (id) => request(`/applications/${id}/notes/`),
     addNote: (id, text) =>

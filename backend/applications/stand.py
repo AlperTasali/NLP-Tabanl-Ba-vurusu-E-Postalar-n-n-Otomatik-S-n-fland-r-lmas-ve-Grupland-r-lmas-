@@ -26,10 +26,10 @@ from companies.models import Company
 
 from .classifier import adapter_label, classify
 from .extraction import extract_structured
-from .models import EmailApplication, PredictionHistory
+from .models import EmailApplication, PredictionHistory, ProcessingEvent
 from .statuses import default_status_key
 from .taxonomy import categories_for_company, is_valid_company_category
-from .views import _log_pipeline_events
+from .views import _delete_storage_refs, _file_ref, _log_pipeline_events
 
 
 def _require_admin(request):
@@ -272,4 +272,48 @@ class StandSubmitView(APIView):
                 "reasons": reasons,
             },
             status=status.HTTP_201_CREATED,
+        )
+
+
+class ExhibitionResetView(APIView):
+    """POST: sergi geçmişini ve test/ziyaretçi kartlarını temizler.
+
+    IMAP ve manuel başvurular korunur; terminal/aktivite geçmişi, TEST ve STAND
+    kaynaklı kartlar (ek dosyalarıyla) silinir. Yalnızca şirket admini.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        denied = _require_admin(request)
+        if denied:
+            return denied
+        company = request.user.company
+        demo_sources = (EmailApplication.Source.TEST, EmailApplication.Source.STAND)
+        applications = list(
+            EmailApplication.objects.filter(company=company, source__in=demo_sources)
+            .prefetch_related("attachments")
+        )
+        file_refs = []
+        for application in applications:
+            for attachment in application.attachments.all():
+                ref = _file_ref(attachment.file)
+                if ref is not None:
+                    file_refs.append(ref)
+        with transaction.atomic():
+            events_deleted, _ = ProcessingEvent.objects.filter(
+                Q(company=company) | Q(application__company=company)
+            ).delete()
+            card_count = len(applications)
+            if applications:
+                EmailApplication.objects.filter(
+                    id__in=[application.id for application in applications]
+                ).delete()
+            if file_refs:
+                transaction.on_commit(lambda: _delete_storage_refs(file_refs))
+        return Response(
+            {
+                "cleared_events": events_deleted,
+                "cleared_cards": card_count,
+            }
         )

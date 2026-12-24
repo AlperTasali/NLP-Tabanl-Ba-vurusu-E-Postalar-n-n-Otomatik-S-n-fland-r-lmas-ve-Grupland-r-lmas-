@@ -14,8 +14,10 @@ from .models import (
     WorkspaceSettings,
     WorkspaceTemplate,
 )
+from .reclassify import reclassify_company_applications
 from .status_presets import STATUS_PRESETS
-from .statuses import ensure_statuses, replace_statuses
+from .statuses import apply_status_preset, ensure_statuses, replace_statuses
+from .taxonomy import HR_CATEGORIES, STUDENT_CATEGORIES
 
 
 class IsWorkspaceAdmin(BasePermission):
@@ -189,6 +191,21 @@ class WorkspaceSettingsView(APIView):
         serializer.save()
         return Response(serializer.data)
 
+
+PROFILE_TEMPLATES = {
+    "hr": {
+        "name": "İK & Başvurular",
+        "description": "Yazılım İK akışı: başvuru, mülakat, kabul ve ret şeritleri.",
+        "profile": "hr",
+        "categories": HR_CATEGORIES,
+    },
+    "student": {
+        "name": "Üniversite Gelen Kutusu",
+        "description": "Sınav, ödev, staj, kulüp ve idari duyurular için öğrenci profili.",
+        "profile": "student",
+        "categories": STUDENT_CATEGORIES,
+    },
+}
 
 TEMPLATES = {
     "freelancer": {
@@ -398,7 +415,7 @@ class WorkspaceTemplatesView(APIView):
                 "custom": False,
                 "active": active == key,
             }
-            for key, value in TEMPLATES.items()
+            for key, value in {**PROFILE_TEMPLATES, **TEMPLATES}.items()
         ]
         custom = []
         for template in WorkspaceTemplate.objects.filter(company=company):
@@ -486,6 +503,21 @@ class WorkspaceTemplateApplyView(APIView):
         if denied:
             return denied
         company = _company(request)
+        if key in PROFILE_TEMPLATES:
+            profile_template = PROFILE_TEMPLATES[key]
+            with transaction.atomic():
+                company.workspace_profile = profile_template["profile"]
+                company.workspace_template = key
+                company.save(update_fields=["workspace_profile", "workspace_template"])
+                apply_status_preset(company, key, actor=request.user)
+                reclassify_company_applications(company)
+            return Response(
+                {
+                    "applied": key,
+                    "profile": profile_template["profile"],
+                    "categories": len(profile_template["categories"]),
+                }
+            )
         if key.startswith("custom-"):
             try:
                 template_id = int(key.removeprefix("custom-"))
@@ -524,6 +556,7 @@ class WorkspaceTemplateApplyView(APIView):
                 company.workspace_profile = "custom"
                 update_fields.append("workspace_profile")
             company.save(update_fields=update_fields)
+            reclassify_company_applications(company)
         return Response(
             {
                 "applied": key,

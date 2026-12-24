@@ -73,6 +73,7 @@
   let workspaceTemplates = $state([]);
   let activeTemplate = $state('');
   let templateBusy = $state(false);
+  let resetBusy = $state(false);
 
   // Oto vitrin (attract mode): 25 sn'de bir örnek fırlat; ziyaretçi mesajı gelince durur
   let attractMode = $state(false);
@@ -304,6 +305,36 @@
       pollError = err.message || 'Kart kaldırılamadı.';
     } finally {
       standBusy = false;
+    }
+  }
+
+  async function resetExhibition() {
+    if (resetBusy) return;
+    if (
+      !window.confirm(
+        'Sergi geçmişi ve test/ziyaretçi kartları silinsin mi? IMAP ve manuel başvurular korunur.',
+      )
+    )
+      return;
+    resetBusy = true;
+    pollError = '';
+    try {
+      const res = await api.applications.exhibitionReset();
+      if (attractMode) stopAttract();
+      events = [];
+      flashIds = new Set();
+      lastEventId = 0;
+      latestApps = [];
+      lastSeenAppId = null;
+      await refreshStandStatus();
+      await tick(true);
+      flashAttract(
+        `${res?.cleared_cards ?? 0} kart, ${res?.cleared_events ?? 0} geçmiş kaydı silindi.`,
+      );
+    } catch (err) {
+      pollError = err.message || 'Sergi sıfırlanamadı.';
+    } finally {
+      resetBusy = false;
     }
   }
 
@@ -636,6 +667,15 @@
             onclick={clearStand}
           >
             Ziyaretçi Temizle ({standCount}) (N)
+          </button>
+          <button
+            type="button"
+            class="ctrl-btn ctrl-red"
+            disabled={resetBusy}
+            onclick={resetExhibition}
+            title="Test/ziyaretçi kartlarını ve terminal geçmişini siler"
+          >
+            {resetBusy ? 'Sıfırlanıyor…' : 'Sergiyi Sıfırla'}
           </button>
         </div>
       {:else}
