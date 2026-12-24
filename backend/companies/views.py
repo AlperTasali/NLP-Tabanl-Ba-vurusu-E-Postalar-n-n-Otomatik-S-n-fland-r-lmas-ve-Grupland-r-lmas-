@@ -32,6 +32,7 @@ class CompanyDetailView(generics.RetrieveUpdateAPIView):
 
     def update(self, request, *args, **kwargs):
         instance = self.get_object()
+        old_profile = instance.workspace_profile
         role_code = getattr(request.user.role, "code", None) if request.user.role else None
         is_admin = role_code == "admin"
 
@@ -62,7 +63,17 @@ class CompanyDetailView(generics.RetrieveUpdateAPIView):
                     status=status.HTTP_403_FORBIDDEN,
                 )
 
-        return super().update(request, *args, **kwargs)
+        response = super().update(request, *args, **kwargs)
+        if response.status_code == 200 and "workspace_profile" in request.data:
+            instance.refresh_from_db()
+            if instance.workspace_profile != old_profile:
+                if instance.workspace_template:
+                    instance.workspace_template = ""
+                    instance.save(update_fields=["workspace_template"])
+                from applications.statuses import apply_status_preset
+
+                apply_status_preset(instance, actor=request.user)
+        return response
 
     def get_object(self):
         company_id = getattr(self.request.user, "company_id", None)

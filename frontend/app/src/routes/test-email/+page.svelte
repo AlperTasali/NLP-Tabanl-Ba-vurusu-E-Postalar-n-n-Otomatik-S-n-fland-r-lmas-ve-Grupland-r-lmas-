@@ -1,11 +1,13 @@
 <script>
+  import { onMount } from 'svelte';
+
   import Banner from '#lib/components/Banner.svelte';
   import Button from '#lib/components/Button.svelte';
   import CategoryChip from '#lib/components/CategoryChip.svelte';
   import TextInput from '#lib/components/TextInput.svelte';
   import { api } from '#lib/api.js';
-  import { STATUS_LABELS } from '#lib/categories.js';
-  import { templatesForProfile } from '#lib/mailTemplates.js';
+  import { templatesForTaxonomy } from '#lib/mailTemplates.js';
+  import { DEFAULT_STATUSES, statusLabel } from '#lib/statuses.js';
   import { taxonomy } from '#lib/taxonomy.js';
   import { formatPercent } from '#lib/tr.js';
 
@@ -20,11 +22,24 @@
   let fileError = $state('');
   let dragOver = $state(false);
   let fileInput = $state(null);
+  let statuses = $state(DEFAULT_STATUSES);
   const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
   const profileReady = $derived($taxonomy.loaded === true);
-  const isStudent = $derived($taxonomy.profile === 'student');
-  const templates = $derived(profileReady ? templatesForProfile($taxonomy.profile) : []);
+  const profile = $derived($taxonomy.profile === 'student' ? 'student' : $taxonomy.profile === 'custom' ? 'custom' : 'hr');
+  const isStudent = $derived(profile === 'student');
+  const isHr = $derived(profile === 'hr');
+  const profileName = $derived(profile === 'student' ? 'Öğrenci' : profile === 'custom' ? 'Atölye' : 'İK');
+  const templates = $derived(profileReady ? templatesForTaxonomy($taxonomy) : []);
+
+  onMount(async () => {
+    try {
+      const list = await api.statuses.list();
+      if (Array.isArray(list) && list.length) statuses = list;
+    } catch {
+      // Durum etiketi yüklenemezse varsayılan etiketlerle devam et.
+    }
+  });
 
   function applyTemplate(event) {
     const index = Number(event.currentTarget.value);
@@ -155,12 +170,11 @@
 
 <div class="page-head">
   <div>
-    <p class="mono-label kicker">Canlı akış</p>
+    <p class="mono-label kicker">Canlı akış · {profileName}</p>
     <h1 class="display page-title">Test e-postası</h1>
     <p class="page-sub">
-      {isStudent
-        ? 'Sentetik bir üniversite e-postasını sisteme sok: kaydedilir, sınıflandırılır ve panoda karta dönüşür.'
-        : 'Sentetik bir başvuruyu sisteme sok: kaydedilir, sınıflandırılır ve panoda karta dönüşür.'}
+      Her profilde çalışır: sentetik bir e-posta gönder; kaydedilir, sınıflandırılır ve
+      panoda karta dönüşür. Hazır örneklerden birini seçebilir veya formu kendin doldurabilirsin.
     </p>
   </div>
 </div>
@@ -169,30 +183,42 @@
   <Banner kind="error" title="Hata">{error}</Banner>
 {/if}
 
-<section class="templates" aria-label="Hazır e-posta şablonları">
+<section class="templates" aria-label="Hazır e-posta örnekleri">
   <div class="templates-copy">
     <label class="template-label" for="mail-template">
-      <span class="mono-label">Hazır şablon</span>
-      <select id="mail-template" onchange={applyTemplate} disabled={!profileReady}>
-        <option value="">{profileReady ? `Şablon seçin — ${templates.length} hazır mail…` : 'Yükleniyor…'}</option>
+      <span class="mono-label">Hazır e-posta örneği</span>
+      <select id="mail-template" onchange={applyTemplate} disabled={!profileReady || templates.length === 0}>
+        <option value="">
+          {profileReady
+            ? templates.length
+              ? `Örnek seçin — ${templates.length} hazır mail…`
+              : profile === 'custom'
+                ? 'Önce Atölye’de şerit tanımlayın'
+                : 'Hazır örnek yok'
+            : 'Yükleniyor…'}
+        </option>
         {#each templates as sample, index}
           <option value={index}>{sample.label}</option>
         {/each}
       </select>
     </label>
-    <p class="mono-meta template-hint">Tek tıkla formu doldurur; gönderip sınıflandırma sonucunu görürsün.</p>
+    <p class="mono-meta template-hint">
+      {profile === 'custom'
+        ? 'Örnekler aktif çalışma alanı şeritlerinden üretilir; şeritlerini Atölye’de düzenleyebilirsin.'
+        : 'Tek tıkla formu doldurur; gönderip sınıflandırma sonucunu görürsün.'}
+    </p>
   </div>
   <Button type="button" variant="ghost" onclick={clearForm}>Formu temizle</Button>
 </section>
 
 <form class="form" onsubmit={send}>
   <div class="grid-2">
-    <TextInput label="Ad soyad" bind:value={form.name} error={fieldErrors.name ?? ''} required />
+    <TextInput label="Gönderen adı" bind:value={form.name} error={fieldErrors.name ?? ''} required />
     <TextInput
-      label="E-posta"
+      label="Gönderen e-posta"
       type="email"
       bind:value={form.email}
-      placeholder="aday@ornek.com"
+      placeholder="gonderen@ornek.com"
       error={fieldErrors.email ?? ''}
       required
     />
@@ -200,13 +226,17 @@
 
   {#if !profileReady}
     <p class="mono-meta">Form alanları hazırlanıyor…</p>
-  {:else if isStudent}
-    <TextInput label="Konu (opsiyonel)" bind:value={form.subject} placeholder="Ders, sınav veya duyuru başlığı" />
-  {:else}
+  {:else if isHr}
     <div class="grid-2">
       <TextInput label="Pozisyon (opsiyonel)" bind:value={form.position} placeholder="Frontend Developer" />
       <TextInput label="Konu (opsiyonel)" bind:value={form.subject} placeholder="İş başvurusu" />
     </div>
+  {:else}
+    <TextInput
+      label="Konu (opsiyonel)"
+      bind:value={form.subject}
+      placeholder={isStudent ? 'Ders, sınav veya duyuru başlığı' : 'Konu veya bildirim başlığı'}
+    />
   {/if}
 
   <TextInput
@@ -252,7 +282,9 @@
       </button>
     {:else}
       <button type="button" class="dropzone-open" onclick={openFilePicker}>
-        <span class="dropzone-title">{isStudent ? 'PDF ekle (opsiyonel)' : 'CV ekle (PDF / TXT)'}</span>
+        <span class="dropzone-title">
+          {isHr ? 'CV ekle (PDF / TXT)' : isStudent ? 'PDF ekle (opsiyonel)' : 'Ek dosya ekle (PDF / TXT)'}
+        </span>
         <span class="mono-meta dropzone-hint">Sürükle bırak veya tıkla · en fazla 5 MB</span>
       </button>
     {/if}
@@ -275,7 +307,9 @@
     <div class="result-row">
       <CategoryChip categoryValue={result.predicted_category} />
       <span class="mono-meta">güven {formatPercent(result.confidence_score)}</span>
-      <span class="mono-meta">durum {STATUS_LABELS[result.status] ?? result.status}</span>
+      <span class="mono-meta" data-tone={statuses.find((s) => s.key === result.status)?.tone ?? 'neutral'}>
+        durum {statusLabel(statuses, result.status)}
+      </span>
       {#if result.attachment_text}
         <span class="mono-meta">PDF’ten {result.attachment_text.length} karakter</span>
       {/if}

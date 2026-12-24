@@ -3,6 +3,7 @@
 
   import Banner from '#lib/components/Banner.svelte';
   import Button from '#lib/components/Button.svelte';
+  import StatusManager from '#lib/components/StatusManager.svelte';
   import TextInput from '#lib/components/TextInput.svelte';
   import { api } from '#lib/api.js';
   import {
@@ -20,6 +21,7 @@
     confidence_threshold: 0.35,
   });
   let templates = $state([]);
+  let statuses = $state([]);
   let loading = $state(true);
   let error = $state('');
   let message = $state('');
@@ -45,12 +47,14 @@
     loading = true;
     error = '';
     try {
-      const [cats, sett, tpl] = await Promise.all([
+      const [cats, sett, tpl, statusList] = await Promise.all([
         api.workspace.categories(),
         api.workspace.settings(),
         api.workspace.templates(),
+        api.statuses.list().catch(() => []),
       ]);
       categories = cats.results ?? cats;
+      statuses = Array.isArray(statusList) ? statusList : [];
       settings = sett;
       domainsDraft = (sett.allowed_domains ?? []).join(', ');
       blockedDraft = (sett.blocked_patterns ?? []).join(', ');
@@ -177,7 +181,9 @@
     if (actionBusy) return;
     if (
       categories.length &&
-      !window.confirm(`"${name}" şablonu mevcut şeritleri değiştirir. Devam edilsin mi?`)
+      !window.confirm(
+        `"${name}" şablonu mevcut şeritleri ve durumları değiştirir. Devam edilsin mi?`,
+      )
     )
       return;
     actionBusy = true;
@@ -229,12 +235,26 @@
           <h3 class="template-name">{template.name.replace(' & ', ' ve ')}</h3>
           <p class="template-desc">{template.description}</p>
           <p class="mono-meta template-cats">{template.categories.join(' · ')}</p>
+          {#if template.statuses?.length}
+            <p class="mono-meta template-statuses">Durumlar: {template.statuses.join(' · ')}</p>
+          {/if}
           <Button variant="outline" disabled={actionBusy} onclick={() => applyTemplate(template.key, template.name.replace(' & ', ' ve '))}>
             Uygula
           </Button>
         </article>
       {/each}
     </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <h2 class="headline section-title">Başvuru durumları</h2>
+    </div>
+    <p class="section-note mono-meta">
+      Durumlar aktif profile ve uygulanan şablona göre gelir. Burada adlarını, tonlarını
+      değiştirebilir; yeni durum ekleyip kaldırabilirsin.
+    </p>
+    <StatusManager {statuses} onchanged={async (list) => (statuses = list)} />
   </section>
 
   <section class="section">
@@ -473,9 +493,20 @@
     color: var(--muted);
   }
 
-  .template-cats {
+  .template-cats,
+  .template-statuses {
     color: var(--muted);
-    margin: 0 0 var(--space-2);
+    margin: 0;
+  }
+
+  .template-statuses {
+    margin-bottom: var(--space-2);
+  }
+
+  .section-note {
+    color: var(--muted);
+    margin: -6px 0 12px;
+    line-height: 1.5;
   }
 
   .cat-form {

@@ -1579,20 +1579,23 @@ class ApplicationStatusCustomizationTests(TestCase):
         )
         self.assertEqual(bad.status_code, 400)
 
-    def test_status_mutations_admin_only_and_tenant_isolated(self):
+    def test_status_mutations_any_member_and_tenant_isolated(self):
         self.client.force_authenticate(self.plain)
-        self.assertEqual(
-            self.client.post(
-                "/api/applications/statuses/", {"label": "Yeni Durum"}, format="json"
-            ).status_code,
-            403,
+        created = self.client.post(
+            "/api/applications/statuses/", {"label": "Yeni Durum"}, format="json"
         )
+        self.assertEqual(created.status_code, 201, created.content)
+        updated = self.client.patch(
+            f"/api/applications/statuses/{created.data['id']}/",
+            {"label": "Güncel Durum"},
+            format="json",
+        )
+        self.assertEqual(updated.status_code, 200, updated.content)
         self.assertEqual(self.client.get("/api/applications/statuses/").status_code, 200)
 
         other_status = ApplicationStatus.objects.create(
             company=self.other_company, key="other", label="Diğer", position=1
         )
-        self.client.force_authenticate(self.admin)
         self.assertEqual(
             self.client.patch(
                 f"/api/applications/statuses/{other_status.id}/",
@@ -1605,6 +1608,55 @@ class ApplicationStatusCustomizationTests(TestCase):
             self.client.delete(f"/api/applications/statuses/{other_status.id}/").status_code,
             404,
         )
+
+    def test_template_apply_switches_statuses_to_template_preset(self):
+        self.company.workspace_profile = "custom"
+        self.company.save(update_fields=["workspace_profile"])
+        self.client.force_authenticate(self.admin)
+        res = self.client.post("/api/workspace/templates/github/apply/")
+        self.assertEqual(res.status_code, 200, res.content)
+        statuses = self.client.get("/api/applications/statuses/")
+        self.assertEqual(statuses.status_code, 200)
+        self.assertEqual(
+            [row["key"] for row in statuses.data],
+            ["new", "triaged", "in_progress", "resolved", "closed"],
+        )
+        self.assertEqual(statuses.data[0]["label"], "Açık")
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.workspace_template, "github")
+        # Kart durumu eski HR anahtarındaysa yeni ilk duruma taşınır
+        app = EmailApplication.objects.create(
+            company=self.company,
+            subject="Eski durum",
+            status="interview",
+            message_id="<template-status@local>",
+        )
+        self.client.post("/api/workspace/templates/freelancer/apply/")
+        app.refresh_from_db()
+        self.assertEqual(app.status, "new")
+        self.assertTrue(
+            PredictionHistory.objects.filter(
+                application=app,
+                kind=PredictionHistory.Kind.STATUS,
+                old_status="interview",
+                new_status="new",
+            ).exists()
+        )
+
+    def test_student_and_custom_profiles_use_their_own_statuses(self):
+        self.company.workspace_profile = "student"
+        self.company.save(update_fields=["workspace_profile"])
+        self.client.force_authenticate(self.admin)
+        res = self.client.get("/api/applications/statuses/")
+        self.assertEqual([row["key"] for row in res.data], ["new", "read", "important", "todo", "archived"])
+        changed = self.client.patch(
+            f"/api/companies/{self.company.id}/",
+            {"workspace_profile": "custom"},
+            format="json",
+        )
+        self.assertEqual(changed.status_code, 200, changed.content)
+        res = self.client.get("/api/applications/statuses/")
+        self.assertEqual([row["key"] for row in res.data], ["new", "in_progress", "pending", "done", "archived"])
 
     def test_cannot_delete_last_status(self):
         self.client.force_authenticate(self.admin)
@@ -1737,7 +1789,7 @@ class SecurityAndIntegrityFixTests(TestCase):
         self.client.force_authenticate(self.admin)
         res = self.client.patch(
             f"/api/applications/{app.id}/",
-            {"status": "accepted", "manual_category": "unclassified"},
+            {"status": "in_progress", "manual_category": "unclassified"},
             format="json",
         )
         self.assertEqual(res.status_code, 200, res.content)
@@ -1775,7 +1827,7 @@ class SecurityAndIntegrityFixTests(TestCase):
         self.client.force_authenticate(self.admin)
         res = self.client.post(
             "/api/applications/bulk/",
-            {"ids": [app.id], "manual_category": "CUSTOM_1", "status": "reviewed"},
+            {"ids": [app.id], "manual_category": "CUSTOM_1", "status": "in_progress"},
             format="json",
         )
         self.assertEqual(res.status_code, 200, res.content)

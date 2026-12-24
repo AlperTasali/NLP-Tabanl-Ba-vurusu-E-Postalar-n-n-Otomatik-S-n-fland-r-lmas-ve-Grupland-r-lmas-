@@ -9,6 +9,8 @@ from rest_framework.views import APIView
 from companies.models import Company
 
 from .models import WorkspaceCategory, WorkspaceSettings
+from .status_presets import STATUS_PRESETS
+from .statuses import apply_status_preset
 
 
 class IsWorkspaceAdmin(BasePermission):
@@ -267,6 +269,7 @@ class WorkspaceTemplatesView(APIView):
                     "name": value["name"],
                     "description": value["description"],
                     "categories": [c["label"] for c in value["categories"]],
+                    "statuses": [label for _key, label, _tone in STATUS_PRESETS[key]],
                 }
                 for key, value in TEMPLATES.items()
             ]
@@ -274,10 +277,11 @@ class WorkspaceTemplatesView(APIView):
 
 
 class WorkspaceTemplateApplyView(APIView):
-    """POST: şablonu uygular (mevcut özel şeritleri değiştirir, ayarları yazar).
+    """POST: şablonu uygular (şeritleri, durumları ve ayarları değiştirir).
 
     Yeni şeritler hiç kullanılmamış kodlar alır; eski başvuru/geri bildirim
-    kayıtları yeni şerit adlarıyla yanlış eşleşmez.
+    kayıtları yeni şerit adlarıyla yanlış eşleşmez. Durumlar şablona özel
+    ön ayarla sıfırlanır, uyumsuz kart durumları ilk duruma taşınır.
     """
 
     permission_classes = [IsAuthenticated]
@@ -308,6 +312,9 @@ class WorkspaceTemplateApplyView(APIView):
             for field, value in template["settings"].items():
                 setattr(settings, field, value)
             settings.save()
+            company.workspace_template = key
+            company.save(update_fields=["workspace_template"])
+            apply_status_preset(company, key, actor=request.user)
         return Response(
             {
                 "applied": key,

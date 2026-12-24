@@ -6,7 +6,6 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .demo import demo_guard
 from .models import ApplicationStatus, EmailApplication, PredictionHistory
 from .statuses import ensure_statuses, make_status_key
 
@@ -34,16 +33,6 @@ class ApplicationStatusSerializer(serializers.ModelSerializer):
         return value[:60]
 
 
-def _require_admin(request):
-    role = getattr(request.user, "role", None)
-    if getattr(role, "code", None) != "admin":
-        return Response(
-            {"detail": "Bu işlem yalnızca şirket yöneticisine açıktır."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
-    return None
-
-
 class ApplicationStatusListCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -52,9 +41,6 @@ class ApplicationStatusListCreateView(APIView):
         return Response(ApplicationStatusSerializer(statuses, many=True).data)
 
     def post(self, request):
-        denied = demo_guard(request) or _require_admin(request)
-        if denied:
-            return denied
         serializer = ApplicationStatusSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         company = request.user.company
@@ -75,9 +61,6 @@ class ApplicationStatusDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, pk):
-        denied = demo_guard(request) or _require_admin(request)
-        if denied:
-            return denied
         statuses = ensure_statuses(request.user.company)
         item = next((row for row in statuses if row.id == pk), None)
         if item is None:
@@ -88,9 +71,6 @@ class ApplicationStatusDetailView(APIView):
         return Response(ApplicationStatusSerializer(item).data)
 
     def delete(self, request, pk):
-        denied = demo_guard(request) or _require_admin(request)
-        if denied:
-            return denied
         company = request.user.company
         statuses = ensure_statuses(company)
         item = next((row for row in statuses if row.id == pk), None)

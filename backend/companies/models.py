@@ -18,6 +18,10 @@ class Company(models.Model):
     workspace_category_seq = models.PositiveSmallIntegerField(
         "kategori kod sayacı", default=0
     )
+    # Uygulanan son Atölye şablonu (durum ön ayarları için; boş olabilir)
+    workspace_template = models.CharField(
+        "çalışma alanı şablonu", max_length=32, blank=True, default=""
+    )
 
     # Sergi standı: ziyaretçi QR köprüsü (admin açar/kapatır, token döndürür)
     stand_enabled = models.BooleanField("stant açık", default=False)

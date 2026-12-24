@@ -115,6 +115,8 @@ def categories_for_company(company) -> list:
             "label": row.label,
             "description": row.description,
             "color_key": row.color_key,
+            "keywords": row.keywords or [],
+            "sender_patterns": row.sender_patterns or [],
         }
         for row in rows
     ]

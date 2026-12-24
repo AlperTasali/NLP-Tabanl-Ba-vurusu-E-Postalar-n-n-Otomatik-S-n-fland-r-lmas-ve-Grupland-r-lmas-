@@ -636,10 +636,10 @@
       {filtering || refreshing ? 'Yükleniyor…' : `${resultCount} sonuç`}
     </span>
     <div class="toolbar-actions">
+      <Button type="button" variant="outline" onclick={() => (statusManagerOpen = true)}>
+        Durumları düzenle
+      </Button>
       {#if $session.user?.role_code === 'admin'}
-        <Button type="button" variant="outline" onclick={() => (statusManagerOpen = true)}>
-          Durumları düzenle
-        </Button>
         <Button type="button" variant="outline" loading={exportBusy} onclick={exportCsv}>CSV indir</Button>
       {/if}
       <Button type="button" variant="outline" eye loading={syncBusy} onclick={syncNow}>Senkronize et</Button>
@@ -1754,6 +1754,22 @@
     letter-spacing: 0.05em;
     text-transform: uppercase;
     color: var(--ink);
+    transition:
+      transform 0.14s var(--ease-out-expo),
+      box-shadow 0.14s var(--ease-out-expo),
+      background-color 0.14s ease,
+      border-color 0.14s ease;
+  }
+
+  .status-btn:hover:not(:disabled) {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 var(--hard-shadow);
+    border-color: var(--ink);
+  }
+
+  .status-btn:active:not(:disabled) {
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0 var(--hard-shadow);
   }
 
   .status-btn .status-mark {
@@ -2254,14 +2270,16 @@
     font-weight: 600;
     color: var(--ink);
   }
-  .picker-block:hover {
-    border-color: var(--ink);
-    background: var(--paper);
+  .picker-block:hover:not(:disabled) {
+    border-color: var(--cat-color-solid, var(--ink));
+    background: var(--cat-color-tint, var(--paper));
+    color: var(--cat-color-text, var(--ink));
   }
   .picker-block.active {
-    outline: 2px solid var(--ink);
+    outline: 2px solid var(--cat-color-solid, var(--ink));
     outline-offset: -2px;
-    background: var(--paper);
+    background: var(--cat-color-tint, var(--paper));
+    color: var(--cat-color-text, var(--ink));
   }
   .status-actions {
     gap: 8px;
