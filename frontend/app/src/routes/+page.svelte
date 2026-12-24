@@ -1,7 +1,6 @@
 <script>
   import { goto } from '$app/navigation';
 
-  import BrandMark from '#lib/components/BrandMark.svelte';
   import Button from '#lib/components/Button.svelte';
   import EyeGlyph from '#lib/components/EyeGlyph.svelte';
   import PosterEye from '#lib/components/PosterEye.svelte';
@@ -55,21 +54,6 @@
 </svelte:head>
 
 <div class="landing">
-  {#if !$session.user}
-    <header class="landing-bar">
-      <a class="brand" href="/" aria-label="TASNİF ana sayfa">
-        <BrandMark size={68} animated />
-        <span class="brand-word">TASNİF</span>
-      </a>
-      <nav class="landing-nav" aria-label="Genel menü">
-        <a class="nav-link" href="/discover">Alanını Bul</a>
-        <a class="nav-link" href="/downloads/tasnif.apk?v=20261224" download>Android APK</a>
-        <Button href="/login" variant="outline">Giriş yap</Button>
-        <Button href="/register" variant="ink">Kayıt ol</Button>
-      </nav>
-    </header>
-  {/if}
-
   <section class="hero">
     <div class="hero-copy reveal">
       <p class="mono-label kicker"><EyeGlyph size={14} /> Çok profilli e-posta gruplama</p>
@@ -162,69 +146,6 @@
     max-width: 1280px;
     margin: 0 auto;
     padding: 0 0 40px;
-  }
-
-  .landing-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    padding: 16px 60px 16px 0;
-    border-bottom: 1px solid var(--ink);
-  }
-
-  .brand {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-3);
-    flex: 0 0 auto;
-    color: var(--ink);
-    text-decoration: none;
-  }
-
-  .brand :global(svg) {
-    flex: 0 0 auto;
-  }
-
-  .brand-word {
-    font-weight: 900;
-    font-stretch: 125%;
-    letter-spacing: 0.06em;
-    font-size: 23px;
-  }
-
-  .landing-nav {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--space-2) var(--space-5);
-  }
-
-  .nav-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    color: var(--muted);
-    font-family: var(--font-mono);
-    font-size: var(--text-md);
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    text-decoration: none;
-    border-bottom: 1px solid transparent;
-    transition:
-      color 0.12s ease,
-      border-color 0.12s ease;
-  }
-
-  .nav-link:hover {
-    color: var(--ink);
-    border-bottom-color: var(--ink);
-  }
-
-  .landing-nav :global(.btn) {
-    padding: 0 18px;
   }
 
   .hero {
@@ -414,43 +335,8 @@
   }
 
   @media (max-width: 720px) {
-    .landing-bar {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: var(--space-2);
-      padding: var(--space-3) 56px var(--space-3) 0;
-    }
-
-    .landing-bar .brand :global(svg) {
-      width: 56px;
-      height: 56px;
-    }
-
-    .brand-word {
-      font-size: 21px;
-    }
-
-    .landing-nav {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      justify-content: stretch;
-      justify-items: stretch;
-      gap: var(--space-2) var(--space-3);
-      width: 100%;
-    }
-
-    .nav-link {
-      justify-content: flex-start;
-      font-size: var(--text-sm);
-    }
-
-    .landing-nav :global(.btn) {
-      width: 100%;
-      padding: 0 14px;
-    }
-
     .hero {
-      padding: var(--space-6) 0 var(--space-5);
+      padding: var(--space-5) 0 var(--space-5);
     }
 
     .section-title {

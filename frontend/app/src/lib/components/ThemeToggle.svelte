@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
 
-  let { fixed = false, class: className = '' } = $props();
+  let { class: className = '' } = $props();
   let theme = $state('light');
 
   onMount(() => {
@@ -24,7 +24,6 @@
 <button
   type="button"
   class="theme-btn {className}"
-  class:theme-btn-fixed={fixed}
   onclick={toggleTheme}
   aria-label={theme === 'dark' ? 'Açık moda geç' : 'Koyu moda geç'}
   title={theme === 'dark' ? 'Açık mod' : 'Koyu mod'}
@@ -69,20 +68,5 @@
   .theme-btn:active {
     transform: translate(1px, 1px);
     box-shadow: none;
-  }
-
-  .theme-btn-fixed {
-    position: fixed;
-    top: 16px;
-    right: 16px;
-    z-index: 60;
-    background: var(--paper);
-  }
-
-  @media (max-width: 720px) {
-    .theme-btn-fixed {
-      top: 12px;
-      right: 12px;
-    }
   }
 </style>

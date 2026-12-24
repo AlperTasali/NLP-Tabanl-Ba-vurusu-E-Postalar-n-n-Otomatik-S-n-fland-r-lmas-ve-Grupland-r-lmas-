@@ -130,8 +130,6 @@
         <button type="button" class="logout-btn" onclick={handleLogout}>Çıkış</button>
       </div>
     </header>
-  {:else if path === '/'}
-    <ThemeToggle fixed />
   {:else}
     <header class="public-topbar">
       <a class="brand" href="/" aria-label="TASNİF ana sayfa">
@@ -142,20 +140,42 @@
         <a
           class="public-link"
           href="/"
+          aria-label="Ana sayfa"
           aria-current={path === '/' ? 'page' : undefined}
-        >Ana sayfa</a>
+        >
+          <span class="public-full" aria-hidden="true">Ana sayfa</span>
+          <span class="public-short" aria-hidden="true">Ana</span>
+        </a>
         <a
           class="public-link"
           href="/discover"
+          aria-label="Alanını Bul"
           class:active={isActive('/discover')}
           aria-current={isActive('/discover') ? 'page' : undefined}
-        >Alanını Bul</a>
-        <a class="public-link" href="/downloads/tasnif.apk?v=20261224" download>Android APK</a>
+        >
+          <span class="public-full" aria-hidden="true">Alanını Bul</span>
+          <span class="public-short" aria-hidden="true">Alan Bul</span>
+        </a>
+        <a
+          class="public-link"
+          href="/downloads/tasnif.apk?v=20261224"
+          aria-label="Android APK indir"
+          download
+        >
+          <span class="public-full" aria-hidden="true">Android APK</span>
+          <span class="public-short" aria-hidden="true">APK</span>
+        </a>
         {#if path !== '/login'}
-          <Button href="/login" variant="outline">Giriş yap</Button>
+          <Button href="/login" variant="outline" aria-label="Giriş yap">
+            <span class="public-full" aria-hidden="true">Giriş yap</span>
+            <span class="public-short" aria-hidden="true">Giriş</span>
+          </Button>
         {/if}
         {#if path !== '/register'}
-          <Button href="/register" variant="ink">Kayıt ol</Button>
+          <Button href="/register" variant="ink" aria-label="Kayıt ol">
+            <span class="public-full" aria-hidden="true">Kayıt ol</span>
+            <span class="public-short" aria-hidden="true">Kayıt</span>
+          </Button>
         {/if}
       </nav>
       <ThemeToggle />
@@ -304,6 +324,10 @@
   .public-link.active {
     color: var(--ink);
     border-bottom-color: var(--signal);
+  }
+
+  .public-short {
+    display: none;
   }
 
   .public-nav :global(.btn) {
@@ -495,22 +519,31 @@
     .public-nav {
       order: 3;
       flex-basis: 100%;
-      justify-content: flex-start;
+      justify-content: space-between;
+      gap: 4px;
       margin: 0 calc(-1 * var(--space-3));
       padding: 0 var(--space-3);
       border-top: 1px solid var(--hairline);
-      scroll-padding-inline: var(--space-3);
+      overflow-x: visible;
+    }
+
+    .public-full {
+      display: none;
+    }
+
+    .public-short {
+      display: inline;
     }
 
     .public-link {
       min-height: 44px;
-      padding: 0 10px;
+      padding: 0 8px;
       font-size: 10.5px;
     }
 
     .public-nav :global(.btn) {
       min-height: 44px;
-      padding: 0 12px;
+      padding: 0 10px;
       font-size: 10.5px;
     }
 
