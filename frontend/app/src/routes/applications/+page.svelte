@@ -84,6 +84,7 @@
   let bulkBusy = $state(false);
   let exportBusy = $state(false);
   let syncBusy = $state(false);
+  let learningResetBusy = $state(false);
 
   async function syncNow() {
     syncBusy = true;
@@ -354,6 +355,28 @@
     await moveItemTo(pending.itemId, pending.previousManual, pending.previousColumn, {
       undo: true,
     });
+  }
+
+  async function resetLearning() {
+    if (learningResetBusy) return;
+    if (
+      !window.confirm(
+        'Tüm öğrenme örnekleri silinsin mi? Şeritler, durumlar ve giriş ayarları değişmez.',
+      )
+    )
+      return;
+    learningResetBusy = true;
+    error = '';
+    try {
+      const res = await api.workspace.resetLearning();
+      learnedIds = new Set();
+      summary = await api.applications.summary();
+      actionMessage = `${res.cleared ?? 0} öğrenme örneği sıfırlandı.`;
+    } catch (err) {
+      error = err.message || 'Öğrenme örnekleri sıfırlanamadı.';
+    } finally {
+      learningResetBusy = false;
+    }
   }
 
   async function handleStatusesChanged(list) {
@@ -825,12 +848,26 @@
     {#if $taxonomy.profile === 'custom' && !categoryFilter}
       <div class="learn-strip" aria-live="polite">
         <span class="learn-dot" class:pulse={(summary?.feedback_examples ?? 0) > 0}></span>
-        <span class="mono-label">
+        <span class="mono-label learn-strip-text">
           {(summary?.feedback_examples ?? 0) > 0
             ? `ÖĞRENME AKTİF // ${summary.feedback_examples} ÖRNEK`
             : 'KART SÜRÜKLE → MODELİ EĞİT (0 ÖRNEK)'}
         </span>
+        <Button
+          type="button"
+          variant="outline"
+          loading={learningResetBusy}
+          disabled={!(summary?.feedback_examples ?? 0) || learningResetBusy}
+          onclick={resetLearning}
+        >
+          Öğrenmeyi sıfırla
+        </Button>
       </div>
+      <p class="learning-note mono-meta">
+        Öğrenme, elle düzelttiğin kartlardan alınan etiketli örneklerdir; model benzer yeni
+        kartlarda bu örnekleri kullanır. Yanlış taşımayı düzeltirsen örnek güncellenir veya
+        kaldırılır; kalıcı yanlış örnek birikmez.
+      </p>
     {/if}
     {#if categoryFilter}
       <p class="filter-note mono-meta">
@@ -855,30 +892,48 @@
       </div>
     {/if}
     <details class="drag-help">
-      <summary>Sürükleme nasıl çalışır? Ne olur, geri alabilir miyim?</summary>
-      <ul>
-        <li>
-          Kartı başka bir şeride bırakmak o kartın kategorisini manuel olarak değiştirir;
-          işlem başvuru geçmişine yazılır.
-        </li>
-        <li>
-          Atölye (özel) profilinde her doğru taşıma model için etiketli bir örnek olur.
-          Aynı kartı başka şeride taşırsan örnek son etiketine güncellenir, eski şeridine geri
-          taşırsan örnek kaldırılır.
-        </li>
-        <li>
-          İK ve Öğrenci profillerinde taşıma yalnızca bu kartın kategorisini düzenler; model
-          yeniden eğitilmez.
-        </li>
-        <li>
-          Yanlış taşıdıysan bildirimdeki “Geri al” düğmesine basabilir veya kart detayındaki
-          “Şu kategoriye taşı” bölümünü kullanabilirsin.
-        </li>
-        <li>
-          Telefonda şeritleri görmek için kartın üzerinde yana doğru kaydır; kart taşımak için
-          kısa süre basılı tutup sürükle.
-        </li>
-      </ul>
+      <summary>Sürükleme ve öğrenme nasıl çalışır?</summary>
+      <div class="help-grid">
+        <section class="help-item">
+          <h4>Kart taşımak ne yapar?</h4>
+          <p>
+            Kartı başka şeride bırakmak o kartın kategorisini manuel olarak değiştirir ve
+            başvuru geçmişine yazar. Kartı açıp “Şu kategoriye taşı” bölümünü de kullanabilirsin.
+          </p>
+        </section>
+        <section class="help-item">
+          <h4>Öğrenme nedir, neden önemli?</h4>
+          <p>
+            Özel Atölye profilinde her düzeltme etiketli bir örnek olur; model benzer yeni
+            kartları daha doğru sınıflandırmayı öğrenir. İK ve Öğrenci profillerinde taşıma
+            yalnızca kartı düzenler, model eğitilmez.
+          </p>
+        </section>
+        <section class="help-item">
+          <h4>Yanlış taşırsam yanlış mı öğrenir?</h4>
+          <p>
+            Kalıcı yanlış örnek birikmez: her kart için tek örnek tutulur. Kartı doğru şeride
+            taşıyınca örnek son etiketine güncellenir; tahmin edilen şeridine veya
+            “Sınıflandırılmamış”a dönersen örnek kaldırılır. Bildirimdeki “Geri al” da bunu yapar.
+          </p>
+        </section>
+        <section class="help-item">
+          <h4>Sıfırlamalı mıyım?</h4>
+          <p>
+            Genelde gerekmez; yanlış taşımayı düzeltmek yeterlidir. Tüm öğrenilen örnekleri
+            baştan temizlemek istersen “Öğrenmeyi sıfırla” düğmesi yalnızca örnekleri siler;
+            şeritler, durumlar ve giriş ayarları korunur.
+          </p>
+        </section>
+        <section class="help-item help-mobile">
+          <h4>Telefonda kullanım</h4>
+          <p>
+            Şeritlerdeki diğer kartları görmek için kartın üzerinde yana doğru kaydır. Kart
+            taşımak için kısa süre basılı tutup sürükle; böylece kaydırma sırasında yanlışlıkla
+            kart taşınmaz.
+          </p>
+        </section>
+      </div>
     </details>
   {:else}
     <ListView {items} statuses={statuses} onopen={openDetail} bind:selectedIds {isNew} />
@@ -1317,15 +1372,28 @@
   }
 
   .learn-strip {
-    display: inline-flex;
+    display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: var(--space-2);
     border: var(--border);
     background: var(--brass);
     color: var(--ink);
-    padding: var(--space-1) var(--space-3);
+    padding: var(--space-2) var(--space-3);
     align-self: flex-start;
+    max-width: 100%;
     box-shadow: 4px 4px 0 var(--ink);
+  }
+
+  .learn-strip-text {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .learning-note {
+    color: var(--muted);
+    margin: 0;
+    line-height: 1.45;
   }
 
   .learn-dot {
@@ -1578,15 +1646,33 @@
     color: var(--ink);
   }
 
-  .drag-help ul {
-    margin: 10px 0 0;
-    padding-left: 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+  .help-grid {
+    margin-top: 10px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+  }
+
+  .help-item {
+    border-left: 3px solid var(--hairline);
+    padding-left: 10px;
     color: var(--muted);
     font-size: 12.5px;
     line-height: 1.5;
+  }
+
+  .help-item h4 {
+    margin: 0 0 3px;
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .help-item p {
+    margin: 0;
   }
 
   .toast-action {
@@ -2152,9 +2238,10 @@
     border: 1px solid var(--hairline);
     background: var(--card);
     color: var(--muted);
-    padding: 6px 10px;
+    padding: 8px 10px;
     box-shadow: none;
     font-size: 11px;
+    align-self: stretch;
   }
   .learn-dot {
     width: 6px;
@@ -2366,6 +2453,12 @@
   }
 
   @media (max-width: 760px) {
+    .learn-strip :global(.btn) {
+      width: 100%;
+    }
+    .help-grid {
+      grid-template-columns: 1fr;
+    }
     .page-head {
       flex-direction: column;
       align-items: flex-start;

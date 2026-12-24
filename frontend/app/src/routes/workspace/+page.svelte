@@ -35,6 +35,9 @@
   let blockedDraft = $state('');
   let savingSettings = $state(false);
   let actionBusy = $state(false);
+  let templateName = $state('');
+  let templateDescription = $state('');
+  let savingTemplate = $state(false);
 
   function toList(value) {
     return String(value ?? '')
@@ -177,6 +180,77 @@
     }
   }
 
+  async function saveCurrentTemplate(event) {
+    event.preventDefault();
+    const name = templateName.trim();
+    if (!name || savingTemplate || actionBusy) return;
+    if (!categories.length) {
+      error = 'Şablon kaydetmek için önce en az bir şerit tanımlayın.';
+      return;
+    }
+    savingTemplate = true;
+    error = '';
+    message = '';
+    try {
+      await api.workspace.createTemplate({
+        name,
+        description: templateDescription.trim(),
+      });
+      templateName = '';
+      templateDescription = '';
+      message = `"${name}" özel şablonu kaydedildi.`;
+      await refreshAfterMutation();
+    } catch (err) {
+      error = err.message || 'Şablon kaydedilemedi.';
+    } finally {
+      savingTemplate = false;
+    }
+  }
+
+  async function refreshTemplate(template) {
+    if (actionBusy || savingTemplate) return;
+    if (
+      !window.confirm(
+        `"${template.name}" şablonu şu anki şerit, durum ve ayarlarla güncellensin mi?`,
+      )
+    )
+      return;
+    actionBusy = true;
+    error = '';
+    message = '';
+    try {
+      await api.workspace.updateTemplate(template.id, { refresh: true });
+      message = `"${template.name}" şablonu güncellendi.`;
+      await refreshAfterMutation();
+    } catch (err) {
+      error = err.message || 'Şablon güncellenemedi.';
+    } finally {
+      actionBusy = false;
+    }
+  }
+
+  async function removeTemplate(template) {
+    if (actionBusy || savingTemplate) return;
+    if (
+      !window.confirm(
+        `"${template.name}" özel şablonu silinsin mi? Mevcut çalışma alanın değişmez.`,
+      )
+    )
+      return;
+    actionBusy = true;
+    error = '';
+    message = '';
+    try {
+      await api.workspace.deleteTemplate(template.id);
+      message = `"${template.name}" silindi.`;
+      await refreshAfterMutation();
+    } catch (err) {
+      error = err.message || 'Şablon silinemedi.';
+    } finally {
+      actionBusy = false;
+    }
+  }
+
   async function applyTemplate(key, name) {
     if (actionBusy) return;
     if (
@@ -228,22 +302,89 @@
   <p class="mono-meta">Yükleniyor…</p>
 {:else}
   <section class="section">
-    <h2 class="headline section-title">Başlangıç şablonları</h2>
+    <h2 class="headline section-title">Şablonlar</h2>
+    <p class="section-note mono-meta">
+      Hazır şablonlardan birini uygula veya kendi düzenini şirketine özel şablon olarak kaydet.
+      Şablon değiştirmek mevcut şerit, durum ve giriş ayarlarını değiştirir; kartlar silinmez.
+    </p>
     <div class="template-grid">
       {#each templates as template (template.key)}
-        <article class="template-card">
-          <h3 class="template-name">{template.name.replace(' & ', ' ve ')}</h3>
-          <p class="template-desc">{template.description}</p>
+        <article class="template-card" class:custom-template={template.custom}>
+          <div class="template-head">
+            <h3 class="template-name">{template.name.replace(' & ', ' ve ')}</h3>
+            {#if template.active}
+              <span class="template-active mono-label">Aktif</span>
+            {/if}
+          </div>
+          <p class="template-desc">{template.description || 'Özel kaydedilmiş çalışma alanı.'}</p>
           <p class="mono-meta template-cats">{template.categories.join(' · ')}</p>
           {#if template.statuses?.length}
             <p class="mono-meta template-statuses">Durumlar: {template.statuses.join(' · ')}</p>
           {/if}
-          <Button variant="outline" disabled={actionBusy} onclick={() => applyTemplate(template.key, template.name.replace(' & ', ' ve '))}>
-            Uygula
-          </Button>
+          <div class="template-actions">
+            <Button
+              variant="outline"
+              disabled={actionBusy || savingTemplate}
+              onclick={() => applyTemplate(template.key, template.name.replace(' & ', ' ve '))}
+            >
+              Uygula
+            </Button>
+            {#if template.custom}
+              <Button
+                variant="ghost"
+                disabled={actionBusy || savingTemplate}
+                onclick={() => refreshTemplate(template)}
+              >
+                Güncelle
+              </Button>
+              <Button
+                variant="ghost"
+                disabled={actionBusy || savingTemplate}
+                onclick={() => removeTemplate(template)}
+              >
+                Sil
+              </Button>
+            {/if}
+          </div>
         </article>
       {/each}
     </div>
+
+    <form class="template-save-form" onsubmit={saveCurrentTemplate}>
+      <div class="template-save-copy">
+        <h3 class="headline template-save-title">Kendi şablonunu kaydet</h3>
+        <p class="mono-meta template-save-hint">
+          Şu anki şeritler, durumlar ve giriş ayarları bu şirkete özel şablon olarak saklanır.
+          Dilediğin zaman başka şablona geçip bu şablona geri dönebilirsin.
+        </p>
+      </div>
+      <div class="template-save-grid">
+        <TextInput
+          label="Şablon adı"
+          bind:value={templateName}
+          placeholder="Örn. Ajans Akışım"
+          required
+        />
+        <TextInput
+          label="Açıklama (opsiyonel)"
+          bind:value={templateDescription}
+          placeholder="Kısa açıklama"
+        />
+      </div>
+      <div class="template-save-actions">
+        {#if !categories.length}
+          <span class="mono-meta">Kaydetmek için önce en az bir şerit tanımla.</span>
+        {/if}
+        <Button
+          type="submit"
+          variant="primary"
+          loading={savingTemplate}
+          disabled={!templateName.trim() || !categories.length || actionBusy}
+        >
+          Mevcut alanı şablon kaydet
+        </Button>
+      </div>
+    </form>
   </section>
 
   <section class="section">
@@ -477,9 +618,86 @@
     height: 100%;
   }
 
-  .template-card :global(.btn) {
+  .template-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .template-active {
+    flex: 0 0 auto;
+    border: 1px solid var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+    padding: 1px 6px;
+    font-size: 9.5px;
+    letter-spacing: 0.05em;
+  }
+
+  .template-card.custom-template {
+    border-left: 4px solid var(--signal);
+  }
+
+  .template-actions {
     margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .template-actions :global(.btn) {
     width: 100%;
+  }
+
+  .template-save-form {
+    margin-top: var(--space-4);
+    border: 1px solid var(--hairline);
+    background: var(--card);
+    padding: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .template-save-title {
+    margin: 0 0 4px;
+    font-size: 17px;
+  }
+
+  .template-save-hint {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .template-save-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .template-save-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+  }
+
+  @media (max-width: 640px) {
+    .template-save-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .template-save-actions {
+      align-items: stretch;
+      flex-direction: column;
+    }
+
+    .template-save-actions :global(.btn) {
+      width: 100%;
+    }
   }
 
   .template-name {

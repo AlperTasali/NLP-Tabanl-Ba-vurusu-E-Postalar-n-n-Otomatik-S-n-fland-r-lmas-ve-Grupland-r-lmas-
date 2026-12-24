@@ -8,7 +8,7 @@
   import { api } from '#lib/api.js';
   import { templatesForTaxonomy } from '#lib/mailTemplates.js';
   import { DEFAULT_STATUSES, statusLabel } from '#lib/statuses.js';
-  import { taxonomy } from '#lib/taxonomy.js';
+  import { loadTaxonomy, taxonomy } from '#lib/taxonomy.js';
   import { formatPercent } from '#lib/tr.js';
 
   const EMPTY_FORM = { name: '', email: '', position: '', subject: '', body: '' };
@@ -33,12 +33,13 @@
   const templates = $derived(profileReady ? templatesForTaxonomy($taxonomy) : []);
 
   onMount(async () => {
-    try {
-      const list = await api.statuses.list();
-      if (Array.isArray(list) && list.length) statuses = list;
-    } catch {
-      // Durum etiketi yüklenemezse varsayılan etiketlerle devam et.
-    }
+    // Atölye'de şablon değişince bu sayfa her açılışta güncel şeritleri çeker.
+    await Promise.allSettled([
+      loadTaxonomy(),
+      api.statuses.list().then((list) => {
+        if (Array.isArray(list) && list.length) statuses = list;
+      }),
+    ]);
   });
 
   function applyTemplate(event) {
@@ -197,7 +198,7 @@
                 : 'Hazır örnek yok'
             : 'Yükleniyor…'}
         </option>
-        {#each templates as sample, index}
+        {#each templates as sample, index (`${sample.label}:${index}`)}
           <option value={index}>{sample.label}</option>
         {/each}
       </select>

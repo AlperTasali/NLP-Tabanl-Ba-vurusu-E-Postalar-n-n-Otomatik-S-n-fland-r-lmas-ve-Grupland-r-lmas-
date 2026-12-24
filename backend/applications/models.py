@@ -352,6 +352,36 @@ class WorkspaceSettings(models.Model):
         return f"{self.company_id} workspace settings"
 
 
+class WorkspaceTemplate(models.Model):
+    """Şirketin kendi kaydettiği Atölye şablonu (şeritler, ayarlar, durumlar)."""
+
+    company = models.ForeignKey(
+        "companies.Company",
+        on_delete=models.CASCADE,
+        related_name="workspace_templates",
+    )
+    name = models.CharField("şablon adı", max_length=60)
+    description = models.TextField("açıklama", blank=True, default="")
+    config = models.JSONField("şablon içeriği", default=dict, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="workspace_templates",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "Çalışma alanı şablonu"
+        verbose_name_plural = "Çalışma alanı şablonları"
+
+    def __str__(self):
+        return f"{self.company_id} · {self.name}"
+
+
 class CategoryFeedback(models.Model):
     """"Sürükle, öğrensin" örneği: kullanıcının düzelttiği kartın etiketli metni."""
 

@@ -8,9 +8,14 @@ from rest_framework.views import APIView
 
 from companies.models import Company
 
-from .models import WorkspaceCategory, WorkspaceSettings
+from .models import (
+    CategoryFeedback,
+    WorkspaceCategory,
+    WorkspaceSettings,
+    WorkspaceTemplate,
+)
 from .status_presets import STATUS_PRESETS
-from .statuses import apply_status_preset
+from .statuses import ensure_statuses, replace_statuses
 
 
 class IsWorkspaceAdmin(BasePermission):
@@ -258,31 +263,221 @@ TEMPLATES = {
 }
 
 
+SETTINGS_FIELDS = (
+    "allowed_domains",
+    "blocked_patterns",
+    "require_attachment",
+    "confidence_threshold",
+)
+
+
+def _snapshot_workspace(company) -> dict:
+    """Mevcut şerit, ayar ve durumları taşınabilir bir şablon sözlüğüne çevirir."""
+    categories = list(
+        WorkspaceCategory.objects.filter(company=company)
+        .order_by("position", "id")
+        .values(
+            "label",
+            "description",
+            "color_key",
+            "keywords",
+            "sender_patterns",
+        )
+    )
+    settings_obj = WorkspaceSettings.objects.filter(company=company).first()
+    settings_data = (
+        WorkspaceSettingsSerializer(settings_obj).data
+        if settings_obj is not None
+        else {
+            "allowed_domains": [],
+            "blocked_patterns": [],
+            "require_attachment": False,
+            "confidence_threshold": 0.35,
+        }
+    )
+    statuses = [
+        {"key": item.key, "label": item.label, "tone": item.tone}
+        for item in ensure_statuses(company)
+    ]
+    return {
+        "categories": categories,
+        "settings": {field: settings_data[field] for field in SETTINGS_FIELDS},
+        "statuses": statuses,
+    }
+
+
+def _apply_workspace_config(company, config: dict, actor=None) -> None:
+    """Şablon sözlüğünü (şeritler, ayarlar, durumlar) şirkete uygular."""
+    categories = config.get("categories") or []
+    with transaction.atomic():
+        WorkspaceCategory.objects.filter(company=company).delete()
+        for index, item in enumerate(categories, start=1):
+            code = _allocate_code(company)
+            color_key = item.get("color_key", "unclassified")
+            if color_key not in COLOR_KEYS:
+                color_key = "unclassified"
+            WorkspaceCategory.objects.create(
+                company=company,
+                code=code,
+                label=str(item.get("label") or "Şerit")[:60],
+                description=str(item.get("description") or ""),
+                color_key=color_key,
+                keywords=[str(v).strip()[:40] for v in (item.get("keywords") or []) if str(v).strip()][:20],
+                sender_patterns=[str(v).strip().lower()[:80] for v in (item.get("sender_patterns") or []) if str(v).strip()][:20],
+                position=index,
+            )
+        settings_obj, _ = WorkspaceSettings.objects.get_or_create(company=company)
+        settings_data = config.get("settings") or {}
+        serializer = WorkspaceSettingsSerializer(
+            settings_obj,
+            data={field: settings_data[field] for field in SETTINGS_FIELDS if field in settings_data},
+            partial=True,
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        replace_statuses(
+            company,
+            config.get("statuses") or STATUS_PRESETS["custom"],
+            actor=actor,
+        )
+
+
+class WorkspaceTemplateCreateSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=60)
+    description = serializers.CharField(required=False, allow_blank=True, max_length=300, default="")
+
+    def validate_name(self, value):
+        value = (value or "").strip()
+        if not value:
+            raise serializers.ValidationError("Şablon adı zorunludur.")
+        return value[:60]
+
+
+class WorkspaceTemplatePatchSerializer(serializers.Serializer):
+    name = serializers.CharField(required=False, max_length=60)
+    description = serializers.CharField(required=False, allow_blank=True, max_length=300)
+    refresh = serializers.BooleanField(required=False, default=False)
+
+    def validate_name(self, value):
+        value = (value or "").strip()
+        if not value:
+            raise serializers.ValidationError("Şablon adı zorunludur.")
+        return value[:60]
+
+
+def _template_summary(template: WorkspaceTemplate) -> dict:
+    config = template.config or {}
+    return {
+        "id": template.id,
+        "key": f"custom-{template.id}",
+        "name": template.name,
+        "description": template.description,
+        "categories": [
+            item.get("label", "") for item in (config.get("categories") or []) if item.get("label")
+        ],
+        "statuses": [
+            item.get("label", "") for item in (config.get("statuses") or []) if item.get("label")
+        ],
+        "custom": True,
+    }
+
+
 class WorkspaceTemplatesView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        return Response(
-            [
-                {
-                    "key": key,
-                    "name": value["name"],
-                    "description": value["description"],
-                    "categories": [c["label"] for c in value["categories"]],
-                    "statuses": [label for _key, label, _tone in STATUS_PRESETS[key]],
-                }
-                for key, value in TEMPLATES.items()
-            ]
+        company = _company(request)
+        active = getattr(company, "workspace_template", "") or ""
+        builtins = [
+            {
+                "key": key,
+                "name": value["name"],
+                "description": value["description"],
+                "categories": [c["label"] for c in value["categories"]],
+                "statuses": [label for _key, label, _tone in STATUS_PRESETS[key]],
+                "custom": False,
+                "active": active == key,
+            }
+            for key, value in TEMPLATES.items()
+        ]
+        custom = []
+        for template in WorkspaceTemplate.objects.filter(company=company):
+            summary = _template_summary(template)
+            summary["active"] = active == summary["key"]
+            custom.append(summary)
+        return Response([*builtins, *custom])
+
+    def post(self, request):
+        denied = _require_admin(request)
+        if denied:
+            return denied
+        company = _company(request)
+        if not WorkspaceCategory.objects.filter(company=company).exists():
+            return Response(
+                {"detail": "Şablon kaydetmek için önce en az bir şerit tanımlayın."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        serializer = WorkspaceTemplateCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        template = WorkspaceTemplate.objects.create(
+            company=company,
+            name=serializer.validated_data["name"],
+            description=serializer.validated_data.get("description", ""),
+            config=_snapshot_workspace(company),
+            created_by=request.user,
         )
+        return Response(_template_summary(template), status=status.HTTP_201_CREATED)
+
+
+class WorkspaceTemplateDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def _get(self, request, pk):
+        return WorkspaceTemplate.objects.filter(company=_company(request), pk=pk).first()
+
+    def patch(self, request, pk):
+        denied = _require_admin(request)
+        if denied:
+            return denied
+        template = self._get(request, pk)
+        if template is None:
+            return Response({"detail": "Şablon bulunamadı."}, status=status.HTTP_404_NOT_FOUND)
+        serializer = WorkspaceTemplatePatchSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        if data.get("refresh"):
+            if not WorkspaceCategory.objects.filter(company=_company(request)).exists():
+                return Response(
+                    {"detail": "Güncellemek için önce en az bir şerit tanımlayın."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            template.config = _snapshot_workspace(_company(request))
+        if "name" in data:
+            template.name = data["name"]
+        if "description" in data:
+            template.description = data["description"]
+        template.save()
+        return Response(_template_summary(template))
+
+    def delete(self, request, pk):
+        denied = _require_admin(request)
+        if denied:
+            return denied
+        template = self._get(request, pk)
+        if template is None:
+            return Response({"detail": "Şablon bulunamadı."}, status=status.HTTP_404_NOT_FOUND)
+        company = _company(request)
+        key = f"custom-{template.id}"
+        with transaction.atomic():
+            template.delete()
+            if company.workspace_template == key:
+                company.workspace_template = ""
+                company.save(update_fields=["workspace_template"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class WorkspaceTemplateApplyView(APIView):
-    """POST: şablonu uygular (şeritleri, durumları ve ayarları değiştirir).
-
-    Yeni şeritler hiç kullanılmamış kodlar alır; eski başvuru/geri bildirim
-    kayıtları yeni şerit adlarıyla yanlış eşleşmez. Durumlar şablona özel
-    ön ayarla sıfırlanır, uyumsuz kart durumları ilk duruma taşınır.
-    """
+    """POST: yerleşik veya kullanıcının kaydettiği şablonu uygular."""
 
     permission_classes = [IsAuthenticated]
 
@@ -290,34 +485,55 @@ class WorkspaceTemplateApplyView(APIView):
         denied = _require_admin(request)
         if denied:
             return denied
-        template = TEMPLATES.get(key)
-        if template is None:
-            return Response({"detail": "Şablon bulunamadı."}, status=status.HTTP_404_NOT_FOUND)
         company = _company(request)
+        if key.startswith("custom-"):
+            try:
+                template_id = int(key.removeprefix("custom-"))
+            except ValueError:
+                template_id = None
+            template = (
+                WorkspaceTemplate.objects.filter(company=company, pk=template_id).first()
+                if template_id is not None
+                else None
+            )
+            if template is None:
+                return Response({"detail": "Şablon bulunamadı."}, status=status.HTTP_404_NOT_FOUND)
+            config = template.config or {}
+        else:
+            template = TEMPLATES.get(key)
+            if template is None:
+                return Response({"detail": "Şablon bulunamadı."}, status=status.HTTP_404_NOT_FOUND)
+            config = {
+                "categories": template["categories"],
+                "settings": template["settings"],
+                "statuses": [
+                    {"key": k, "label": label, "tone": tone}
+                    for k, label, tone in STATUS_PRESETS[key]
+                ],
+            }
+        if not (config.get("categories") or []):
+            return Response(
+                {"detail": "Bu şablonda uygulanacak şerit yok."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         with transaction.atomic():
-            WorkspaceCategory.objects.filter(company=company).delete()
-            for index, item in enumerate(template["categories"], start=1):
-                code = _allocate_code(company)
-                WorkspaceCategory.objects.create(
-                    company=company,
-                    code=code,
-                    label=item["label"],
-                    description=item.get("description", ""),
-                    color_key=item.get("color_key", "unclassified"),
-                    keywords=item.get("keywords", []),
-                    sender_patterns=item.get("sender_patterns", []),
-                    position=index,
-                )
-            settings, _ = WorkspaceSettings.objects.get_or_create(company=company)
-            for field, value in template["settings"].items():
-                setattr(settings, field, value)
-            settings.save()
+            _apply_workspace_config(company, config, actor=request.user)
             company.workspace_template = key
             company.save(update_fields=["workspace_template"])
-            apply_status_preset(company, key, actor=request.user)
         return Response(
             {
                 "applied": key,
                 "categories": WorkspaceCategory.objects.filter(company=company).count(),
             }
         )
+
+
+class WorkspaceLearningResetView(APIView):
+    """POST: şirketin öğrenilen tüm geri bildirim örneklerini temizler."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        company = _company(request)
+        deleted, _details = CategoryFeedback.objects.filter(company=company).delete()
+        return Response({"cleared": deleted})

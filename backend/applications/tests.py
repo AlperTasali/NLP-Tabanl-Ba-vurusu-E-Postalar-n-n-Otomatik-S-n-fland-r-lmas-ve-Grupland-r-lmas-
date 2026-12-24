@@ -20,6 +20,7 @@ from .models import (
     ProcessingEvent,
     WorkspaceCategory,
     WorkspaceSettings,
+    WorkspaceTemplate,
 )
 
 User = get_user_model()
@@ -1906,3 +1907,182 @@ class SecurityAndIntegrityFixTests(TestCase):
         dist = res.data["category_distribution"]
         self.assertTrue(any(row["code"] == "CUSTOM_99" for row in dist))
         self.assertAlmostEqual(sum(row["share"] for row in dist), 1.0, places=2)
+
+class WorkspaceTemplateAndLearningTests(TestCase):
+    """Özel şablon kaydetme/geçiş ve öğrenme sıfırlama davranışı."""
+
+    def setUp(self):
+        self.company = Company.objects.create(
+            name="Şablon Şirketi", email="sablon@test.com", workspace_profile="custom"
+        )
+        self.other_company = Company.objects.create(
+            name="Diğer Şablon", email="diger-sablon@test.com", workspace_profile="custom"
+        )
+        self.admin_role = Role.objects.create(code="admin", name="Admin")
+        self.user_role = Role.objects.create(code="user", name="User")
+        self.admin = User.objects.create_user(
+            email="sablon-admin@test.com",
+            password="GucluParola123!",
+            company=self.company,
+            role=self.admin_role,
+        )
+        self.plain = User.objects.create_user(
+            email="sablon-user@test.com",
+            password="GucluParola123!",
+            company=self.company,
+            role=self.user_role,
+        )
+        self.other_admin = User.objects.create_user(
+            email="diger-admin@test.com",
+            password="GucluParola123!",
+            company=self.other_company,
+            role=self.admin_role,
+        )
+        self.client = APIClient()
+
+    def test_custom_template_save_switch_and_refresh(self):
+        self.client.force_authenticate(self.admin)
+        applied = self.client.post("/api/workspace/templates/github/apply/")
+        self.assertEqual(applied.status_code, 200, applied.content)
+        cat = self.client.post(
+            "/api/workspace/categories/",
+            {"label": "Özel Şerit", "description": "özel", "color_key": "uiux", "keywords": ["özel"]},
+            format="json",
+        )
+        self.assertEqual(cat.status_code, 201, cat.content)
+        settings = self.client.patch(
+            "/api/workspace/settings/", {"confidence_threshold": 0.45}, format="json"
+        )
+        self.assertEqual(settings.status_code, 200, settings.content)
+        status = self.client.post(
+            "/api/applications/statuses/", {"label": "Bekliyor", "tone": "warning"}, format="json"
+        )
+        self.assertEqual(status.status_code, 201, status.content)
+
+        saved = self.client.post(
+            "/api/workspace/templates/",
+            {"name": "Benim GitHub Akışım", "description": "Özel şeritli"},
+            format="json",
+        )
+        self.assertEqual(saved.status_code, 201, saved.content)
+        self.assertTrue(saved.data["key"].startswith("custom-"))
+        template_id = saved.data["id"]
+        self.assertTrue(WorkspaceTemplate.objects.filter(company=self.company, id=template_id).exists())
+
+        listed = self.client.get("/api/workspace/templates/")
+        self.assertEqual(listed.status_code, 200)
+        custom_rows = [row for row in listed.data if row.get("custom")]
+        self.assertEqual(len(custom_rows), 1)
+        self.assertEqual(custom_rows[0]["name"], "Benim GitHub Akışım")
+
+        switched = self.client.post("/api/workspace/templates/freelancer/apply/")
+        self.assertEqual(switched.status_code, 200, switched.content)
+        self.assertIn(
+            "Müşteri",
+            WorkspaceCategory.objects.filter(company=self.company).values_list("label", flat=True),
+        )
+
+        restored = self.client.post(
+            f"/api/workspace/templates/{saved.data['key']}/apply/"
+        )
+        self.assertEqual(restored.status_code, 200, restored.content)
+        labels = set(
+            WorkspaceCategory.objects.filter(company=self.company).values_list("label", flat=True)
+        )
+        self.assertEqual(labels, {"Pull Request", "Issue", "CI/CD", "Güvenlik", "Özel Şerit"})
+        statuses = self.client.get("/api/applications/statuses/").data
+        self.assertIn("Açık", [row["label"] for row in statuses])
+        self.assertIn("Bekliyor", [row["label"] for row in statuses])
+        settings_obj = WorkspaceSettings.objects.get(company=self.company)
+        self.assertEqual(settings_obj.confidence_threshold, 0.45)
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.workspace_template, saved.data["key"])
+
+        # Şablonu mevcut çalışma alanıyla yenile
+        self.client.post(
+            "/api/workspace/categories/",
+            {"label": "Sonraki Şerit", "description": "yeni", "color_key": "qa", "keywords": ["sonraki"]},
+            format="json",
+        )
+        refreshed = self.client.patch(
+            f"/api/workspace/templates/{template_id}/", {"refresh": True}, format="json"
+        )
+        self.assertEqual(refreshed.status_code, 200, refreshed.content)
+        self.assertIn("Sonraki Şerit", refreshed.data["categories"])
+        self.client.post("/api/workspace/templates/freelancer/apply/")
+        self.client.post(f"/api/workspace/templates/{saved.data['key']}/apply/")
+        labels = set(
+            WorkspaceCategory.objects.filter(company=self.company).values_list("label", flat=True)
+        )
+        self.assertIn("Sonraki Şerit", labels)
+
+        deleted = self.client.delete(f"/api/workspace/templates/{template_id}/")
+        self.assertEqual(deleted.status_code, 204, deleted.content)
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.workspace_template, "")
+
+    def test_custom_template_permissions_and_tenant_isolation(self):
+        self.client.force_authenticate(self.plain)
+        self.assertEqual(
+            self.client.post(
+                "/api/workspace/templates/", {"name": "Yetkisiz"}, format="json"
+            ).status_code,
+            403,
+        )
+        self.client.force_authenticate(self.admin)
+        WorkspaceCategory.objects.create(
+            company=self.company, code="CUSTOM_1", label="Şerit", color_key="frontend"
+        )
+        created = self.client.post(
+            "/api/workspace/templates/", {"name": "Şablon"}, format="json"
+        )
+        self.assertEqual(created.status_code, 201, created.content)
+        template_id = created.data["id"]
+        self.assertEqual(
+            self.client.patch(
+                f"/api/workspace/templates/{template_id}/",
+                {"name": "Yeni Ad"},
+                format="json",
+            ).status_code,
+            200,
+        )
+        self.client.force_authenticate(self.other_admin)
+        self.assertEqual(
+            self.client.delete(f"/api/workspace/templates/{template_id}/").status_code, 404
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/workspace/templates/custom-{template_id}/apply/"
+            ).status_code,
+            404,
+        )
+
+    def test_learning_reset_clears_only_own_company_feedback(self):
+        other_app = EmailApplication.objects.create(
+            company=self.other_company, subject="Diğer kart", message_id="<other-learn@local>"
+        )
+        own_app = EmailApplication.objects.create(
+            company=self.company, subject="Kendi kart", message_id="<own-learn@local>"
+        )
+        CategoryFeedback.objects.create(
+            company=self.company, application=own_app, text="örnek", category_code="CUSTOM_1"
+        )
+        CategoryFeedback.objects.create(
+            company=self.company, application=own_app, text="örnek 2", category_code="CUSTOM_1"
+        )
+        CategoryFeedback.objects.create(
+            company=self.other_company,
+            application=other_app,
+            text="diğer",
+            category_code="CUSTOM_1",
+        )
+        self.client.force_authenticate(self.plain)
+        res = self.client.post("/api/workspace/learning/reset/", {}, format="json")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.data["cleared"], 2)
+        self.assertFalse(
+            CategoryFeedback.objects.filter(company=self.company).exists()
+        )
+        self.assertTrue(
+            CategoryFeedback.objects.filter(company=self.other_company).exists()
+        )

@@ -244,8 +244,16 @@ export const api = {
     saveSettings: (payload) =>
       request('/workspace/settings/', { method: 'PATCH', body: payload }),
     templates: () => request('/workspace/templates/'),
+    createTemplate: (payload) =>
+      request('/workspace/templates/', { method: 'POST', body: payload }),
+    updateTemplate: (id, payload) =>
+      request(`/workspace/templates/${id}/`, { method: 'PATCH', body: payload }),
+    deleteTemplate: (id) =>
+      request(`/workspace/templates/${id}/`, { method: 'DELETE' }),
     applyTemplate: (key) =>
       request(`/workspace/templates/${key}/apply/`, { method: 'POST', body: {} }),
+    resetLearning: () =>
+      request('/workspace/learning/reset/', { method: 'POST', body: {} }),
   },
 
   statuses: {
