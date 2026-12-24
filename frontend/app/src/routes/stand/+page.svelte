@@ -7,6 +7,7 @@
   import CategoryIcon from '#lib/components/CategoryIcon.svelte';
   import EyeGlyph from '#lib/components/EyeGlyph.svelte';
   import { api } from '#lib/api.js';
+  import { templatesForCategories } from '#lib/mailTemplates.js';
 
   const ICON_BY_COLOR_KEY = {
     frontend: 'monitor',
@@ -89,7 +90,15 @@
   let subjectEl = $state(null);
   let resultEl = $state(null);
 
-  const presets = $derived(PRESETS[info?.profile === 'student' ? 'student' : 'hr']);
+  const presets = $derived.by(() => {
+    if (info?.profile === 'custom') {
+      return templatesForCategories(info.categories ?? []).slice(0, 6);
+    }
+    return PRESETS[info?.profile === 'student' ? 'student' : 'hr'] ?? PRESETS.hr;
+  });
+  const subjectPlaceholder = $derived(
+    presets[0]?.subject ? `Örn. ${presets[0].subject}` : 'Konu başlığı',
+  );
 
   const resultCategory = $derived.by(() => {
     const code = result?.predicted_category || '';
@@ -209,7 +218,11 @@
     <h1 class="display stand-title">Mesajını Büyük Ekrana Gönder</h1>
     {#if info}
       <p class="mono-meta stand-sub">
-        {info.company_name} · {info.profile === 'student' ? 'Öğrenci Postası' : 'Başvuru Duvarı'}
+        {info.company_name} · {info.profile === 'student'
+          ? 'Öğrenci Postası'
+          : info.profile === 'custom'
+            ? 'Atölye Duvarı'
+            : 'Başvuru Duvarı'}
       </p>
     {/if}
   </header>
@@ -267,16 +280,18 @@
         oninput={formInput}
       />
 
-      <div class="preset-block">
-        <span class="field-label mono-label">Hazır örnek</span>
-        <div class="preset-row" role="group" aria-label="Hazır örnek mesajlar">
-          {#each presets as preset}
-            <button type="button" class="preset-chip" onclick={() => applyPreset(preset)}>
-              {preset.label}
-            </button>
-          {/each}
+      {#if presets.length}
+        <div class="preset-block">
+          <span class="field-label mono-label">Hazır örnek</span>
+          <div class="preset-row" role="group" aria-label="Hazır örnek mesajlar">
+            {#each presets as preset}
+              <button type="button" class="preset-chip" onclick={() => applyPreset(preset)}>
+                {preset.label}
+              </button>
+            {/each}
+          </div>
         </div>
-      </div>
+      {/if}
 
       <label class="field-label mono-label" for="subject">Konu</label>
       <input
@@ -285,7 +300,7 @@
         maxlength="200"
         bind:this={subjectEl}
         bind:value={form.subject}
-        placeholder="Örn. Vize sınavı ne zaman?"
+        placeholder={subjectPlaceholder}
         oninput={formInput}
       />
 

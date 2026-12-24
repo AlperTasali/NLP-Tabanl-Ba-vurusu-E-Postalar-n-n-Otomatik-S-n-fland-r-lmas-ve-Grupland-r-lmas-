@@ -160,19 +160,24 @@ export function templatesForProfile(profile) {
   return MAIL_TEMPLATES[profile === 'student' ? 'student' : 'hr'];
 }
 
+// Şerit/kategori listesinden örnek mail üretir (custom şablonlar için ortak).
+export function templatesForCategories(categories = []) {
+  return (categories ?? []).map((category) => ({
+    label: category.label,
+    name: 'Örnek Gönderen',
+    email: 'ornek@ornek.com',
+    position: '',
+    subject: `${category.label} bildirimi`,
+    body: [category.description, ...(category.keywords ?? []), category.label]
+      .filter(Boolean)
+      .join('. '),
+  }));
+}
+
 // Aktif taksonomiye göre örnekler: özel atölyede şeritlerden dinamik üretir.
 export function templatesForTaxonomy(taxonomy) {
   if (taxonomy?.profile === 'custom') {
-    return (taxonomy.categories ?? []).map((category) => ({
-      label: category.label,
-      name: 'Örnek Gönderen',
-      email: 'ornek@ornek.com',
-      position: '',
-      subject: `${category.label} bildirimi`,
-      body: [category.description, ...(category.keywords ?? []), category.label]
-        .filter(Boolean)
-        .join('. '),
-    }));
+    return templatesForCategories(taxonomy.categories ?? []);
   }
   return templatesForProfile(taxonomy?.profile === 'student' ? 'student' : 'hr');
 }

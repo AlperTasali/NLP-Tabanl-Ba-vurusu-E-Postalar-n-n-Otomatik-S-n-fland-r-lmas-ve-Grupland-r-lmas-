@@ -1072,6 +1072,51 @@ class StandBridgeTests(TestCase):
         self.assertEqual(app.sender_email, "ziyaretci@sergi.local")
         self.assertTrue(app.processing_events.filter(step="classified").exists())
 
+    def test_public_submit_hr_filters_irrelevant_game_mail(self):
+        token = self._enable().data["token"]
+        self.client.force_authenticate(None)
+        res = self.client.post(
+            f"/api/applications/stand/{token}/submit/",
+            {
+                "subject": "test",
+                "body": "oyunumuz geçici süreliğine ücretsiz test etmek için play store linkimize tıklayın",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual(res.data["predicted_category"], "")
+        self.assertIsNone(res.data["confidence_score"])
+
+    def test_public_submit_custom_gaming_template(self):
+        WorkspaceCategory.objects.filter(company=self.company).delete()
+        self.client.force_authenticate(self.admin)
+        applied = self.client.post("/api/workspace/templates/gaming/apply/")
+        self.assertEqual(applied.status_code, 200, applied.content)
+        token = self._enable().data["token"]
+        self.client.force_authenticate(None)
+        info = self.client.get(f"/api/applications/stand/{token}/")
+        self.assertEqual(info.status_code, 200, info.content)
+        self.assertEqual(info.data["profile"], "custom")
+        self.assertTrue(any(row["description"] for row in info.data["categories"]))
+        self.assertTrue(any(row["keywords"] for row in info.data["categories"]))
+        labels = [row["label"] for row in info.data["categories"]]
+        self.assertIn("Kampanya & İndirim", labels)
+
+        res = self.client.post(
+            f"/api/applications/stand/{token}/submit/",
+            {
+                "subject": "Oyun duyurusu",
+                "body": "oyunumuz geçici süreliğine ücretsiz test etmek için play store linkimize tıklayın",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertNotEqual(res.data["predicted_category"], "")
+        category = WorkspaceCategory.objects.get(
+            company=self.company, code=res.data["predicted_category"]
+        )
+        self.assertIn("Kampanya", category.label)
+
     def test_public_submit_student_profile(self):
         self.company.workspace_profile = "student"
         self.company.save()

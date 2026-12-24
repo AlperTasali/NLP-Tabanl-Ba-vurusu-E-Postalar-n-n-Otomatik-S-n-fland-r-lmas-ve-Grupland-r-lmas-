@@ -12,6 +12,7 @@ Public uçlar (AllowAny, 30/dk, token ile):
 
 import secrets
 import uuid
+from types import SimpleNamespace
 
 from django.db import transaction
 from django.db.models import Q
@@ -23,6 +24,8 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from companies.models import Company
+
+from mailbox.filters import build_message_filter
 
 from .classifier import adapter_label, classify
 from .extraction import extract_structured
@@ -169,7 +172,9 @@ class StandInfoView(APIView):
                     {
                         "code": c["code"],
                         "label": c["label"],
+                        "description": c.get("description", ""),
                         "color_key": c["color_key"],
+                        "keywords": c.get("keywords", []),
                     }
                     for c in categories_for_company(company)
                 ],
@@ -212,17 +217,30 @@ class StandSubmitView(APIView):
         clean = body.strip()
         classification_text = f"{subject}\n{clean}"
         profile = company.workspace_profile
-
-        from .decision import build_decision
-
-        category, confidence, reasons, decision_trace = build_decision(
-            classification_text,
-            profile=profile,
-            company=company,
-            sender="ziyaretci@sergi.local",
+        message_filter = build_message_filter(company)
+        skipped, _filter_reason = message_filter.evaluate(
+            SimpleNamespace(
+                sender_email="ziyaretci@sergi.local",
+                subject=subject,
+                clean_text=clean,
+                body_text=body,
+                attachment_text="",
+                attachments=[],
+            )
         )
-        if not is_valid_company_category(company, category):
-            category, confidence, reasons = "", 0.0, []
+        if skipped:
+            category, confidence, reasons, decision_trace = "", 0.0, [], None
+        else:
+            from .decision import build_decision
+
+            category, confidence, reasons, decision_trace = build_decision(
+                classification_text,
+                profile=profile,
+                company=company,
+                sender="ziyaretci@sergi.local",
+            )
+            if not is_valid_company_category(company, category):
+                category, confidence, reasons = "", 0.0, []
         extracted = extract_structured(classification_text)
         adapter = adapter_label(classification_text, profile)
 
