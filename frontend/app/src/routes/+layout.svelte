@@ -158,7 +158,7 @@
         </a>
         <a
           class="public-link"
-          href="/downloads/tasnif.apk?v=96e73e1"
+          href="/downloads/tasnif.apk?v=acc1e4f"
           aria-label="Android APK indir"
           download
         >
