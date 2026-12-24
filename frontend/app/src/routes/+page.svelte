@@ -63,7 +63,7 @@
       </a>
       <nav class="landing-nav" aria-label="Genel menü">
         <a class="nav-link" href="/discover">Alanını Bul</a>
-        <a class="nav-link" href="/downloads/tasnif.apk" download>Android APK</a>
+        <a class="nav-link" href="/downloads/tasnif.apk?v=20261224" download>Android APK</a>
         <Button href="/login" variant="outline">Giriş yap</Button>
         <Button href="/register" variant="ink">Kayıt ol</Button>
       </nav>

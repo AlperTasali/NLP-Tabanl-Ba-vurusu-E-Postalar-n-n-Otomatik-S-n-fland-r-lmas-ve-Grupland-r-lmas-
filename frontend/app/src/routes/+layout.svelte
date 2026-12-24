@@ -150,7 +150,7 @@
           class:active={isActive('/discover')}
           aria-current={isActive('/discover') ? 'page' : undefined}
         >Alanını Bul</a>
-        <a class="public-link" href="/downloads/tasnif.apk" download>Android APK</a>
+        <a class="public-link" href="/downloads/tasnif.apk?v=20261224" download>Android APK</a>
         {#if path !== '/login'}
           <Button href="/login" variant="outline">Giriş yap</Button>
         {/if}
